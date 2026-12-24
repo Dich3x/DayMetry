@@ -1,3 +1,4 @@
+import {plan,goal} from "./plans"
 import {task,project} from "./tasks"
 import {daySchema,today} from "./day"
 import {defaults,observation,template} from "./survey"
@@ -16,6 +17,7 @@ export const entry=z.object({links:z.record(z.string(),z.string()).optional(),in
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ plans:z.array(plan).default([]),goals:z.array(goal).default([]),
  tasks:z.array(task).default([]),projects:z.array(project).default([]),
  timer:z.object({activity,intervals,notified:z.boolean()}).optional(),
  pending:z.object({id:z.string(),version:z.string(),next:activity.optional()}).optional(),

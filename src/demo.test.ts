@@ -32,3 +32,12 @@ test('паузы исключаются, отсчёт после цели про
  pauseTimer(t,1000);expect(elapsed(t,6000)).toBe(1000)
  pauseTimer(t,6000);expect(elapsed(t,3600000)).toBe(3595000)
 })
+import {bounds,clip,lanes} from './plans'
+test('неделя начинается в понедельник, февраль учитывает високосный год',()=>{
+ expect(bounds('2024-02-29','Неделя')).toEqual(['2024-02-26','2024-03-03'])
+ expect(bounds('2024-02-12','Месяц')).toEqual(['2024-02-01','2024-02-29'])
+})
+test('шкала разделяет пересечения и сохраняет паузы',()=>{
+ expect(lanes([{start:300,end:380},{start:345,end:400}]).count).toBe(2)
+ expect(clip([{...initialEntries[0],intervals:[[0,120000],[240000,360000]]}],60000,300000)[0].duration).toBe(2)
+})

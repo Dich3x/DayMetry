@@ -1,3 +1,4 @@
+import {Calendar} from "./Calendar"
 import {Tasks} from "./Tasks"
 import {FinishForm,SessionForm,useTimer} from "./Sessions"
 import {Catalog} from "./Catalog"
@@ -85,7 +86,8 @@ function JournalApp({data}:{data:Journal}){
     <StateCards values={values} edit={()=>open('Моё состояние')}/>
     <div className="columns"><Timeline entries={entries} edit={edit} preview/><Breakdown entries={entries}/></div>
    </>}
-   {(path==='/activities'||path==='/calendar')&&<Timeline entries={entries} edit={edit}/>}
+   {path==='/calendar'&&<Calendar data={data} start={start} edit={edit}/> }
+   {path==='/activities'&&<Timeline entries={entries} edit={edit}/>}
    {path==='/activities'&&<Catalog data={data} start={start}/>}
    {path==='/analytics'&&<Breakdown entries={entries}/>}
    {path==='/metrics'&&<Builder data={data} run={t=>{setForm(t);open(t.name)}}/>}
