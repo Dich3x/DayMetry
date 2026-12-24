@@ -1,0 +1,101 @@
+import { useState, useRef } from 'react'
+import { ChevronLeft, ChevronRight, Clock3, Pencil, Play, Sparkles, Pause, Square, ArrowRight, GraduationCap, ListFilter } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { duration, hhmm, groups, metrics, distribution, type Entry, type Activity } from './demo'
+
+export function Hero({cards, start, active, seconds, paused, pause, stop}: {
+  cards: readonly Activity[], start: (a:Activity)=>void, active?:Activity, seconds:number, paused:boolean, pause:()=>void, stop:()=>void
+}) {
+  const [index, setIndex] = useState(0)
+  const touch = useRef(0)
+  const current = index % cards.length
+  const item = active ?? cards[current]
+  const move = (delta:number) => setIndex((current+delta+cards.length)%cards.length)
+  return <section className="hero" aria-label="Рекомендации"
+    onTouchStart={e => touch.current = e.touches[0].clientX}
+    onTouchEnd={e => {const dx = touch.current - e.changedTouches[0].clientX; if(!active && Math.abs(dx)>50) move(Math.sign(dx))}}>
+    <div className="flex items-center gap-2 font-semibold text-sm text-accent"><Sparkles size={18}/>{active ? paused ? 'На паузе' : 'Сейчас в работе' : 'Рекомендуем сейчас'}</div>
+    <h2 aria-live="polite">{item.title}</h2>
+    <div className="meta flex items-center gap-2">
+      {item.group==='study'? <GraduationCap size={18}/> : <item.icon size={17}/>}
+      {groups[item.group].name}<span>·</span>{item.subject}
+      <i/><Clock3 size={15}/>{item.minutes} мин
+    </div>
+    <div className="flex items-center gap-3 mt-6">
+     {active ? <>
+       <strong className="text-xl tabular-nums">{hhmm(Math.floor(seconds/60))}:{String(seconds%60).padStart(2,'0')}</strong>
+       <button className="round" onClick={pause} aria-label={paused?'Продолжить':'Пауза'}>{paused?<Play/>:<Pause/>}</button>
+       <button className="round" onClick={stop} aria-label="Остановить"><Square/></button>
+      </> : <>
+      <button className="primary mr-3" onClick={()=>start(item)}><Play size={16} fill="currentColor"/>Начать</button>
+      <button aria-label="Предыдущая рекомендация" className="round" onClick={()=>move(-1)}><ChevronLeft/></button>
+      <div className="flex gap-1.5">{cards.map((a,i)=><span key={a.title} className={'dot '+(current===i?'selected':'')}/>)}</div>
+      <button aria-label="Следующая рекомендация" className="round" onClick={()=>move(1)}><ChevronRight/></button>
+     </>}
+    </div>
+  </section>
+}
+
+function Sparkline({values, id}:{values:number[],id:number}) {
+  const pts=values.map((n,i)=>[i*10,34-n*3.1])
+  const curve = pts.slice(1).reduce((path,[x,y],i)=>path+' C'+(x-5)+' '+pts[i][1]+' '+(x-5)+' '+y+' '+x+' '+y, 'M0 '+pts[0][1])
+  return <svg viewBox="0 0 70 35" className="sparkline" aria-hidden="true">
+    <defs><linearGradient id={'g'+id} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".23"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
+    <path d={curve+' V35H0Z'} fill={'url(#g'+id+')'}/>
+    <path d={curve} stroke="currentColor" fill="none" strokeLinecap="round" strokeWidth="2"/>
+  </svg>
+}
+
+export function StateCards({values,edit}:{values:number[],edit:()=>void}) {
+  return <section className="state">
+    <div className="heading"><h2>Моё состояние</h2><button className="link" onClick={edit}><Pencil size={15}/>Обновить</button></div>
+    <div className="metrics">{metrics.map(({label,color,icon:Icon,values:history},i)=>
+      <button key={label} className="panel metric" onClick={edit}>
+        <div className="flex items-center gap-2"><Icon size={19} style={{color}}/>{label}</div>
+        <div className="flex items-end justify-between"><span><b>{values[i]}</b> / 10</span>
+        <span style={{color}}><Sparkline values={[...history.slice(0,-1), values[i]]} id={i}/></span></div>
+      </button>)}</div>
+  </section>
+}
+
+export function Timeline({entries,edit,preview=false}:{entries:Entry[],edit:(e:Entry)=>void,preview?:boolean}) {
+ const [filter,setFilter]=useState(false)
+ const [group,setGroup]=useState('')
+ const rows=entries.filter(e=>!group||e.activity.group===group).sort((a,b)=>b.start-a.start)
+ return <section className="panel box">
+  <div className="heading"><h2>Лента дня</h2>{preview?<Link className="link" to="/activities">Все записи <ArrowRight size={16}/></Link>:
+    <button className="link" onClick={()=>setFilter(!filter)}><ListFilter size={16}/>Фильтр</button>}</div>
+  {filter && <select aria-label="Группа" value={group} onChange={e=>setGroup(e.target.value)}><option value="">Все группы</option>{Object.entries(groups).map(([k,g])=><option key={k} value={k}>{g.name}</option>)}</select>}
+  {rows.slice(0,preview ? 4 : undefined).map(e=>{
+    const g=groups[e.activity.group]
+    return <button className="entry" key={e.id} onClick={()=>edit(e)}>
+     <span className="symbol" style={{color:g.color}}><e.activity.icon size={19}/></span>
+     <span className="grow"><b>{e.activity.title}</b><small>{g.name}</small></span>
+     <span className="times">{hhmm(e.start)} – {hhmm(e.start+e.duration)}</span>
+     <span className="w-21 text-right">{duration(e.duration)}</span>
+    </button>
+  })}
+  {!rows.length && <p>Нет записей за этот день</p>}
+ </section>
+}
+
+export function Breakdown({entries}:{entries:Entry[]}) {
+ const stats=distribution(entries)
+ const total=stats.reduce((n,g)=>n+g.minutes,0)
+ let offset=0
+ return <section className="panel box"><div className="heading"><h2>Распределение времени</h2></div>
+ <div className="chart">
+  <div className="donut">
+   <svg viewBox="0 0 120 120" className="-rotate-90" aria-hidden="true">
+    {stats.map(g=>{
+      const size=g.minutes/total*100
+      const segment=<circle key={g.name} cx="60" cy="60" r="52" pathLength="100" fill="none" stroke={g.color} strokeWidth="12" strokeDasharray={Math.max(.05,size-(stats.length>1?Math.min(size/3,.85):0))+' 100'} strokeDashoffset={-offset}/>
+      offset+=size
+      return segment
+    })}
+   </svg>
+   <div><b>{duration(total)}</b><small>Всего</small></div>
+  </div>
+  <div className="grow">{stats.map(g=><div className="legend" key={g.name}><span style={{background:g.color}}/>{g.name}<b>{duration(g.minutes)}</b></div>)}</div>
+ </div></section>
+}
