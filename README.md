@@ -23,6 +23,7 @@ DayMetry помогает выбрать следующее занятие, за
 
 Локальный запуск — `bun install --frozen-lockfile`, затем `bun run dev`. Проверки — `bun run typecheck`, `bun run test`, `bun run build` и `bun run test:e2e` (локально требуется Google Chrome).
 
+- [Контекст проекта](PROJECT_CONTEXT.md) описывает текущую структуру, правила данных и проверки.
 - [Техническое задание](docs/requirements.md) описывает экраны, действия пользователя и правила расчётов.
 - [Архитектура и данные](docs/architecture.md) описывает компоненты React, хранение в IndexedDB и границы будущего API.
 

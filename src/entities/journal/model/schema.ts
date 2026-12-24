@@ -1,0 +1,72 @@
+import { plan, goal } from './plans'
+import { task, project } from './tasks'
+import { daySchema } from './day'
+import { defaults, observation, template } from './survey'
+import { z } from 'zod'
+import { activities } from './activities'
+export const activity = z.object({
+  taskId: z.string().optional(),
+  title: z.string().min(1),
+  subject: z.string(),
+  group: z.string().min(1),
+  groupName: z.string().optional(),
+  color: z.string().optional(),
+  template: z.string().optional(),
+  minutes: z.number().positive(),
+  icon: z.enum([
+    'BookOpen',
+    'CodeXml',
+    'Coffee',
+    'Footprints',
+    'Dumbbell',
+    'Headphones',
+    'Sigma',
+    'Sun',
+  ]),
+})
+const intervals = z.array(z.tuple([z.number(), z.number().nullable()])).min(1)
+export const entry = z.object({
+  links: z.record(z.string(), z.string()).optional(),
+  intervals: intervals.optional(),
+  note: z.string().optional(),
+  id: z.string(),
+  activity,
+  start: z.number().min(0),
+  duration: z.number().positive(),
+  date: z.string().optional(),
+})
+export type Entry = z.infer<typeof entry>
+export type Activity = z.infer<typeof activity>
+export const schema = z.object({
+  available: z.number().default(0),
+  weights: z.array(z.number()).length(10).default(Array(10).fill(1)),
+  plans: z.array(plan).default([]),
+  goals: z.array(goal).default([]),
+  tasks: z.array(task).default([]),
+  projects: z.array(project).default([]),
+  timer: z.object({ activity, intervals, notified: z.boolean() }).optional(),
+  pending: z.object({ id: z.string(), version: z.string(), next: activity.optional() }).optional(),
+  catalog: z.array(activity).default(activities),
+  customGroups: z.record(z.string(), z.object({ name: z.string(), color: z.string() })).default({}),
+  days: z.array(daySchema).default([]),
+  morning: z.string().default(''),
+  evening: z.string().default(''),
+  templates: z.array(template).min(1).default(defaults),
+  observations: z.array(observation).default([]),
+  entries: z.array(entry),
+  values: z.array(z.number().min(0).max(10).nullable()).length(5),
+})
+export type Journal = z.infer<typeof schema>
+export function validate(raw: unknown) {
+  const data = schema.parse(raw)
+  for (const t of defaults)
+    if (!data.templates.some((x) => x.id === t.id)) throw Error('Отсутствует шаблон')
+  if (
+    !data.catalog.length ||
+    (data.pending &&
+      (!data.entries.some((e) => e.id === data.pending?.id) ||
+        !data.templates.some((t) => t.version === data.pending?.version)))
+  )
+    throw Error('Неверные связи')
+  return data
+}

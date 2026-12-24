@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 import tailwind from '@tailwindcss/vite'
@@ -5,6 +6,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   base: '/DayMetry/',
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     react(),
     tailwind(),
