@@ -1,41 +1,103 @@
-import {minutesOfDay} from './demo'
-import {today} from './day'
-import {activityFor,blocked,type Task} from './tasks'
-import {occurs,progress} from './plans'
-import type {Journal,Activity} from './db'
-export const factors=['Важность','Срок','Очередь','Время','Энергия','Концентрация','Мотивация','Нагрузка','Цели','История']
-export function recommendations(data:Journal,now:Date){
- const date=today(now)
- const plans=data.plans.filter(p=>occurs(p,date))
- const minute=minutesOfDay(now)
- const remaining=Math.min(data.available||Infinity,...plans.filter(p=>p.start>minute).map(p=>p.start-minute))
- const [energy,motivation,focus]=data.values
- const work=data.entries.filter(e=>e.date===date&&e.activity.group!=='rest').reduce((s,e)=>s+e.duration,0)
- const last=data.entries.filter(e=>e.date===date).sort((a,b)=>b.start-a.start)[0]
- function rank(a:Activity,t?:Task){
-   const parts:{reason:string;value:number}[]=[]
-   function add(index:number,value:number,reason:string){parts.push({reason,value:value*data.weights[index]})}
-   const rest=a.group==='rest'
-   if(t){
-    add(0,({P0:10,P1:5,P2:2})[t.importance],'Приоритет '+t.importance)
-    if(t.due)add(1,t.due<=date?12:Math.max(0,7-(Date.parse(t.due)-Date.parse(date))/86400000),'Срок '+t.due)
-    add(2,5/Math.max(1,t.rank),'По очереди проекта')
-   }
-   if(plans.some(p=>(t?p.task===t.id:p.name===a.title)&&p.start<=minute&&p.start+p.minutes>minute))add(3,14,'По плану сейчас')
-   if(isFinite(remaining))add(3,a.minutes<=remaining?5:-9,'Помещается в свободное время')
-   const need=t?.energy??(rest?1:5)
-   if(energy!==null)add(4,energy>=need?2:-5,'Хватает энергии')
-   if(focus!==null&&!rest)add(5,focus>=(t?.focus??5)?3:-4,'Подходит по концентрации')
-   if(motivation!==null)add(6,motivation>=6&&!rest?2:motivation<5&&a.minutes<=25?3:0,'Подходит по мотивации')
-   if(work>=90&&rest&&last?.activity.group!=='rest')add(7,Math.min(14,work/15),'Время для перерыва')
-   for(const g of data.goals.filter(g=>g.target===a.title||g.target===a.group)){
-     const done=progress(data,g,date)
-     add(8,g.limit==='Минимум'?Math.max(0,1-done/g.amount)*7:done>=g.amount?-10:0,'Помогает выполнить цель')
-   }
-   const previous=data.entries.filter(e=>e.activity.title===a.title).map(e=>e.date??date).sort().at(-1)
-   add(9,previous?Math.min(3,(Date.parse(date)-Date.parse(previous))/86400000):2,previous?'Давно не было занятия':'Новое занятие')
-   return {...a,score:parts.reduce((s,p)=>s+p.value,0),reason:parts.filter(p=>p.value>0).sort((a,b)=>b.value-a.value).slice(0,2).map(p=>p.reason).join(' · ')}
- }
- return [...data.tasks.filter(t=>!blocked(data,t)).map(t=>rank(activityFor(data,t),t)),...data.catalog.map(a=>rank(a))]
-   .sort((a,b)=>b.score-a.score).slice(0,5)
+import { minutesOfDay } from './demo'
+import { today } from './day'
+import { activityFor, blocked, type Task } from './tasks'
+import { occurs, progress } from './plans'
+import type { Journal, Activity } from './db'
+export const factors = [
+  'Важность',
+  'Срок',
+  'Очередь',
+  'Время',
+  'Энергия',
+  'Концентрация',
+  'Мотивация',
+  'Нагрузка',
+  'Цели',
+  'История',
+]
+export function recommendations(data: Journal, now: Date) {
+  const date = today(now)
+  const plans = data.plans.filter((p) => occurs(p, date))
+  const minute = minutesOfDay(now)
+  const remaining = Math.min(
+    data.available || Infinity,
+    ...plans.filter((p) => p.start > minute).map((p) => p.start - minute),
+  )
+  const [energy, motivation, focus] = data.values
+  const work = data.entries
+    .filter((e) => e.date === date && e.activity.group !== 'rest')
+    .reduce((s, e) => s + e.duration, 0)
+  const last = data.entries.filter((e) => e.date === date).sort((a, b) => b.start - a.start)[0]
+  function rank(a: Activity, t?: Task) {
+    const parts: { reason: string; value: number }[] = []
+    function add(index: number, value: number, reason: string) {
+      parts.push({ reason, value: value * data.weights[index] })
+    }
+    const rest = a.group === 'rest'
+    if (t) {
+      add(0, { P0: 10, P1: 5, P2: 2 }[t.importance], 'Приоритет ' + t.importance)
+      if (t.due)
+        add(
+          1,
+          t.due <= date ? 12 : Math.max(0, 7 - (Date.parse(t.due) - Date.parse(date)) / 86400000),
+          'Срок ' + t.due,
+        )
+      add(2, 5 / Math.max(1, t.rank), 'По очереди проекта')
+    }
+    if (
+      plans.some(
+        (p) =>
+          (t ? p.task === t.id : p.name === a.title) &&
+          p.start <= minute &&
+          p.start + p.minutes > minute,
+      )
+    )
+      add(3, 14, 'По плану сейчас')
+    if (isFinite(remaining)) add(3, a.minutes <= remaining ? 5 : -9, 'Помещается в свободное время')
+    const need = t?.energy ?? (rest ? 1 : 5)
+    if (energy !== null) add(4, energy >= need ? 2 : -5, 'Хватает энергии')
+    if (focus !== null && !rest) add(5, focus >= (t?.focus ?? 5) ? 3 : -4, 'Подходит по концентрации')
+    if (motivation !== null)
+      add(
+        6,
+        motivation >= 6 && !rest ? 2 : motivation < 5 && a.minutes <= 25 ? 3 : 0,
+        'Подходит по мотивации',
+      )
+    if (work >= 90 && rest && last?.activity.group !== 'rest')
+      add(7, Math.min(14, work / 15), 'Время для перерыва')
+    for (const g of data.goals.filter((g) => g.target === a.title || g.target === a.group)) {
+      const done = progress(data, g, date)
+      add(
+        8,
+        g.limit === 'Минимум' ? Math.max(0, 1 - done / g.amount) * 7 : done >= g.amount ? -10 : 0,
+        'Помогает выполнить цель',
+      )
+    }
+    const previous = data.entries
+      .filter((e) => e.activity.title === a.title)
+      .map((e) => e.date ?? date)
+      .sort()
+      .at(-1)
+    add(
+      9,
+      previous ? Math.min(3, (Date.parse(date) - Date.parse(previous)) / 86400000) : 2,
+      previous ? 'Давно не было занятия' : 'Новое занятие',
+    )
+    return {
+      ...a,
+      score: parts.reduce((s, p) => s + p.value, 0),
+      reason: parts
+        .filter((p) => p.value > 0)
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 2)
+        .map((p) => p.reason)
+        .join(' · '),
+    }
+  }
+  return [
+    ...data.tasks.filter((t) => !blocked(data, t)).map((t) => rank(activityFor(data, t), t)),
+    ...data.catalog.map((a) => rank(a)),
+  ]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
 }

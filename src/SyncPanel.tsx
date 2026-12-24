@@ -1,54 +1,109 @@
-import {NotionPanel} from "./NotionPanel"
-import {useEffect,useState} from 'react'
-import {connect,download,synchronize,resolveConflict,useSyncState,validate,type Journal} from './db'
-import {endpoint} from './sync'
+import { NotionPanel } from './NotionPanel'
+import { useEffect, useState } from 'react'
+import {
+  connect,
+  download,
+  synchronize,
+  resolveConflict,
+  useSyncState,
+  validate,
+  type Journal,
+} from './db'
+import { endpoint } from './sync'
 
-export function useSync(){
- const meta=useSyncState()
- useEffect(()=>{
-  if(!meta||meta.conflict)return
-  const run=()=>void synchronize()
-  const t=setTimeout(run,800)
-  const interval=setInterval(run,meta.error?60000:30000)
-  window.addEventListener('focus',run)
-  window.addEventListener('online',run)
-  return ()=>{clearTimeout(t);clearInterval(interval);window.removeEventListener('focus',run);window.removeEventListener('online',run)}
- },[meta?.endpoint,meta?.pending,!!meta?.error,!!meta?.conflict])
+export function useSync() {
+  const meta = useSyncState()
+  useEffect(() => {
+    if (!meta || meta.conflict) return
+    const run = () => void synchronize()
+    const t = setTimeout(run, 800)
+    const interval = setInterval(run, meta.error ? 60000 : 30000)
+    window.addEventListener('focus', run)
+    window.addEventListener('online', run)
+    return () => {
+      clearTimeout(t)
+      clearInterval(interval)
+      window.removeEventListener('focus', run)
+      window.removeEventListener('online', run)
+    }
+  }, [meta?.endpoint, meta?.pending, !!meta?.error, !!meta?.conflict])
 }
-export function SyncPanel({data}:{data:Journal}){
- const meta=useSyncState()
- const [error,warn]=useState('')
- return <section className="panel box stack">
-  <h2>Синхронизация устройств</h2>
-  {!meta?<form className="stack" onSubmit={async e=>{
-    e.preventDefault()
-    try{
-     const url=endpoint(String(new FormData(e.currentTarget).get('server')))
-     if(confirm('Передавать весь личный дневник, включая сведения о здоровье, на '+url+'?'))await connect(url)
-    }catch{warn('Проверьте HTTPS-адрес сервера.')}
-   }}>
-    <small>Отключена. Для подключения потребуется свой сервер DayMetry с активной авторизацией. Ему будет доступен весь личный дневник.</small>
-    <input type="url" required name="server" placeholder="https://…" aria-label="Адрес API"/>
-    {error&&<p role="alert">{error}</p>}
-    <button className="secondary">Подключить сервер</button>
-   </form>:<>
-    <p>{meta.endpoint}</p>
-    <small>{meta.at?'Обмен · '+new Date(meta.at).toLocaleString('ru'):'Нет подтверждённых обновлений'} {meta.pending&&'· Ожидается отправка'}</small>
-    {meta.error&&<p role="alert">{meta.error}</p>}
-    {meta.conflict?<div className="stack">
-     <h3>Дневник изменён на двух устройствах</h3>
-     <p>Выберите версию целиком. Вторая версия будет скачана отдельным файлом.</p>
-     {[false,true].map(remote=>{
-      const copy=remote?validate(meta.conflict!.data):data
-      return <button key={String(remote)} className="secondary" onClick={async()=>{
-       if(!confirm('Подтвердить замену другой версии дневника?'))return
-       download('other-version.json',JSON.stringify({version:1,data:remote?data:meta.conflict!.data}))
-       await resolveConflict(remote)
-      }}>{remote?'Сервер':'Это устройство'} · {copy.entries.length} записей {copy.timer?.activity.title}</button>
-     })}
-    </div>:<button className="link" onClick={synchronize}>Обновить сейчас</button>}
-    {!meta.conflict&&<NotionPanel server={meta.endpoint} data={data}/>}
-    <button className="secondary" onClick={()=>connect()}>Отключить сервер</button>
-   </>}
- </section>
+export function SyncPanel({ data }: { data: Journal }) {
+  const meta = useSyncState()
+  const [error, warn] = useState('')
+  return (
+    <section className="panel box stack">
+      <h2>Синхронизация устройств</h2>
+      {!meta ? (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            try {
+              const url = endpoint(String(new FormData(e.currentTarget).get('server')))
+              if (
+                confirm('Передавать весь личный дневник, включая сведения о здоровье, на ' + url + '?')
+              )
+                await connect(url)
+            } catch {
+              warn('Проверьте HTTPS-адрес сервера.')
+            }
+          }}
+        >
+          <small>
+            Отключена. Для подключения потребуется свой сервер DayMetry с активной авторизацией. Ему
+            будет доступен весь личный дневник.
+          </small>
+          <input type="url" required name="server" placeholder="https://…" aria-label="Адрес API" />
+          {error && <p role="alert">{error}</p>}
+          <button className="secondary">Подключить сервер</button>
+        </form>
+      ) : (
+        <>
+          <p>{meta.endpoint}</p>
+          <small>
+            {meta.at
+              ? 'Обмен · ' + new Date(meta.at).toLocaleString('ru')
+              : 'Нет подтверждённых обновлений'}{' '}
+            {meta.pending && '· Ожидается отправка'}
+          </small>
+          {meta.error && <p role="alert">{meta.error}</p>}
+          {meta.conflict ? (
+            <div className="stack">
+              <h3>Дневник изменён на двух устройствах</h3>
+              <p>Выберите версию целиком. Вторая версия будет скачана отдельным файлом.</p>
+              {[false, true].map((remote) => {
+                const copy = remote ? validate(meta.conflict!.data) : data
+                return (
+                  <button
+                    key={String(remote)}
+                    className="secondary"
+                    onClick={async () => {
+                      if (!confirm('Подтвердить замену другой версии дневника?')) return
+                      download(
+                        'other-version.json',
+                        JSON.stringify({ version: 1, data: remote ? data : meta.conflict!.data }),
+                      )
+                      await resolveConflict(remote)
+                    }}
+                  >
+                    {remote ? 'Сервер' : 'Это устройство'} · {copy.entries.length} записей{' '}
+                    {copy.timer?.activity.title}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <button className="link" onClick={synchronize}>
+              Обновить сейчас
+            </button>
+          )}
+          {!meta.conflict && <NotionPanel server={meta.endpoint} data={data} />}
+          <button className="secondary" onClick={() => connect()}>
+            Отключить сервер
+          </button>
+        </>
+      )}
+    </section>
+  )
 }

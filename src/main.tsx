@@ -6,5 +6,9 @@ import './styles.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><HashRouter><App /></HashRouter></StrictMode>,
+  <StrictMode>
+    <HashRouter>
+      <App />
+    </HashRouter>
+  </StrictMode>,
 )
