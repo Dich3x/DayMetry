@@ -1,3 +1,4 @@
+import {task,project} from "./tasks"
 import {daySchema,today} from "./day"
 import {defaults,observation,template} from "./survey"
 import Dexie, {type EntityTable} from 'dexie'
@@ -7,14 +8,15 @@ import {useState} from 'react'
 import { activities, initialEntries, metrics } from './demo'
 
 export const activity=z.object({
- title:z.string().min(1), subject:z.string(),group:z.string().min(1),groupName:z.string().optional(),color:z.string().optional(),template:z.string().optional(),
+ taskId:z.string().optional(),title:z.string().min(1), subject:z.string(),group:z.string().min(1),groupName:z.string().optional(),color:z.string().optional(),template:z.string().optional(),
  minutes:z.number().positive(),icon:z.enum(['BookOpen','CodeXml','Coffee','Footprints','Dumbbell','Headphones','Sigma','Sun'])
 })
 const intervals=z.array(z.tuple([z.number(),z.number().nullable()])).min(1)
-export const entry=z.object({intervals:intervals.optional(),note:z.string().optional(),id:z.string(),activity,start:z.number().min(0),duration:z.number().positive(),date:z.string().optional()})
+export const entry=z.object({links:z.record(z.string(),z.string()).optional(),intervals:intervals.optional(),note:z.string().optional(),id:z.string(),activity,start:z.number().min(0),duration:z.number().positive(),date:z.string().optional()})
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ tasks:z.array(task).default([]),projects:z.array(project).default([]),
  timer:z.object({activity,intervals,notified:z.boolean()}).optional(),
  pending:z.object({id:z.string(),version:z.string(),next:activity.optional()}).optional(),
  catalog:z.array(activity).default(activities), customGroups:z.record(z.string(),z.object({name:z.string(),color:z.string()})).default({}),

@@ -1,3 +1,4 @@
+import {Tasks} from "./Tasks"
 import {FinishForm,SessionForm,useTimer} from "./Sessions"
 import {Catalog} from "./Catalog"
 import {DayForm,DayStrip,Schedule} from "./Day"
@@ -88,7 +89,7 @@ function JournalApp({data}:{data:Journal}){
    {path==='/activities'&&<Catalog data={data} start={start}/>}
    {path==='/analytics'&&<Breakdown entries={entries}/>}
    {path==='/metrics'&&<Builder data={data} run={t=>{setForm(t);open(t.name)}}/>}
-   {path==='/tasks'&&<section className="panel box stack">{picks.map(a=><Link className="entry" key={a.title} to="/" onClick={()=>start(a)}><SymbolIcon item={a}/>{a.title}<small>{a.minutes} мин</small></Link>)}</section>}
+   {path==='/tasks'&&<Tasks data={data} start={start}/>}
    {path==='/settings'&&settings}
   </main>
   {modal&&<Modal title={modal} close={close}>

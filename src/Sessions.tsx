@@ -1,3 +1,4 @@
+import {TaskLinks,applyLinks} from "./Tasks"
 import {useEffect,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {update,type Activity,type Entry,type Journal} from './db'
@@ -43,11 +44,14 @@ export function FinishForm({data}:{data:Journal}){
  const p=data.pending!
  const form=data.templates.find(t=>t.version===p.version)!
  const entry=data.entries.find(e=>e.id===p.id)!
+ const [links,setLinks]=useState(entry.links??(entry.activity.taskId?{[entry.activity.taskId]:'В работе'}:{}))
  return <div className="stack">
+  <TaskLinks data={data} initial={links} change={setLinks}/>
   <p>{entry.activity.title} · Время сохранено</p>
   {p.next&&<div>После опроса — {p.next.title} <button className="link" onClick={()=>update(d=>{if(d.pending)delete d.pending.next})}>Отменить запуск</button></div>}
   <Survey form={form} event={entry.activity.title} done={o=>update(d=>{
    if(d.pending?.id!==p.id)return
+   applyLinks(d,p.id,links)
    commitSurvey(d,{...o,session:p.id})
    const next=d.pending.next
    delete d.pending
@@ -58,6 +62,7 @@ export function FinishForm({data}:{data:Journal}){
 
 export function SessionForm({data,entry,close}:{data:Journal,entry?:Entry,close:()=>void}){
  const [error,warn]=useState('')
+ const [links,setLinks]=useState(entry?.links??{})
  const choices=data.catalog.slice()
  if(entry&&!choices.some(a=>a.title===entry.activity.title))choices.push(entry.activity)
  const [end,setEnd]=useState(false)
@@ -71,7 +76,7 @@ export function SessionForm({data,entry,close}:{data:Journal,entry?:Entry,close:
    const row={...entry,date,id:entry?.id??crypto.randomUUID(),activity:choices[Number(fd.get('activity'))],start,duration,note:String(fd.get('note'))}
    if(entry&&(entry.start!==start||entry.duration!==duration||entry.date!==date))delete row.intervals
    if(overlaps(data.entries.filter(e=>e.date===date),row))return warn('В это время уже есть запись. Измените начало или длительность.')
-   await update(d=>{d.entries=[...d.entries.filter(e=>e.id!==row.id),row];if(!entry||fd.get('again'))ask(d,row.id,row.activity)})
+   await update(d=>{d.entries=[...d.entries.filter(e=>e.id!==row.id),row];applyLinks(d,row.id,links);if(!entry||fd.get('again'))ask(d,row.id,row.activity)})
    close()
  }}>
   <label>Деятельность<select name="activity" defaultValue={entry?choices.findIndex(a=>a.title===entry.activity.title):0}>{choices.map((a,i)=><option key={i} value={i}>{a.title}</option>)}</select></label>
@@ -80,6 +85,7 @@ export function SessionForm({data,entry,close}:{data:Journal,entry?:Entry,close:
   <button type="button" className="link" onClick={()=>setEnd(!end)}>{end?'Указать длительность':'Указать окончание'}</button>
   {end?<label>Окончание<input required type="time" name="end"/></label>:<label>Длительность, мин<input required name="duration" type="number" defaultValue={entry?.duration??30} min="1" max="1440"/></label>}
   <label>Вычесть паузы, мин<input name="pause" type="number" defaultValue={0} min="0"/></label>
+  <TaskLinks data={data} initial={links} change={setLinks}/>
   <label>Заметка<textarea name="note" defaultValue={entry?.note}/></label>
   {entry&&<label className="choice"><input name="again" type="checkbox"/>Пройти опрос после сохранения</label>}
   {error&&<p role="alert">{error}</p>}
