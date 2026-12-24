@@ -22,6 +22,7 @@ import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { download } from '@/shared/lib/download'
 import { blockLabels } from './labels'
+import { DragHandle } from './DragHandle'
 import { TextField } from './TextField'
 
 type RowProps = {
@@ -76,8 +77,9 @@ export function BlockRow({
     )
   }
   return (
-    <div className="page-block" data-kind={kind}>
+    <div className="page-block" data-block-id={id} data-kind={kind}>
       <div className="block-content">
+        <DragHandle id={id} pageId={pageId} index={index} toggle={toggle} move={move} />
         {kind !== 'page' && <Mark item={block} size={17} />}
         {child && (
           <button

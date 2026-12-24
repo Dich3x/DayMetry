@@ -62,3 +62,12 @@ export function insertBlocks(blocks: Block[], items: Block[], position?: BlockPo
   }
   blocks.splice(index + 1, 0, ...items)
 }
+
+export function moveBeside(blocks: Block[], id: string, anchorId: string, edge: 'before' | 'after') {
+  const from = blocks.findIndex((block) => block.id === id)
+  const anchor = blocks.findIndex((block) => block.id === anchorId)
+  if (from < 0 || anchor < 0 || anchor === from) return
+  // Removing a block shifts subsequent positions left by one.
+  const to = anchor + Number(edge === 'after') - Number(from < anchor)
+  if (to !== from) moveBlock(blocks, id, to - from)
+}

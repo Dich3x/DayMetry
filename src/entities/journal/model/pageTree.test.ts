@@ -1,3 +1,4 @@
+import { moveBeside, textBlock } from './documents'
 import { test, expect } from 'vitest'
 import { changeParent, pageTree, removePage, savePage } from './pageTree'
 import type { DocumentPage } from './documents'
@@ -46,4 +47,16 @@ test('удаление страницы сохраняет вложенные с
   expect(pageTree(pages).parents.get(leaf)?.id).toBe(root)
   removePage(pages, root)
   expect(pageTree(pages).roots[0].blocks.at(-1)?.kind).toBe('file')
+})
+
+test('перенос по идентификатору учитывает направление и пропускает удалённую цель', () => {
+  const blocks = [textBlock('heading'), textBlock(), textBlock('quote'), textBlock('todo')]
+  const [a, b, c, d] = blocks
+  moveBeside(blocks, a.id, c.id, 'after')
+  expect(blocks).toEqual([b, c, a, d])
+  moveBeside(blocks, d.id, b.id, 'before')
+  expect(blocks).toEqual([d, b, c, a])
+  moveBeside(blocks, a.id, 'missing', 'after')
+  moveBeside(blocks, a.id, a.id, 'before')
+  expect(blocks).toEqual([d, b, c, a])
 })
