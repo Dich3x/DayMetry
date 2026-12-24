@@ -12,7 +12,8 @@ const attachment = z.object({
   size: z.number().int().nonnegative(),
 })
 const divider = z.object({ ...blockBase, kind: z.literal('divider') })
-export const projectBlock = z.discriminatedUnion('kind', [text, attachment, divider])
+const child = z.object({ id: blockBase.id, kind: z.literal('page'), pageId: z.string().min(1) })
+export const projectBlock = z.discriminatedUnion('kind', [text, attachment, divider, child])
 export const documentSchema = z.object({
   ...appearance,
   id: z.string().min(1),

@@ -1,3 +1,4 @@
+import { removePage } from '../model/pageTree'
 import { db } from './database'
 import { attachments, type DocumentPage } from '../model/documents'
 import type { Journal } from '../model/schema'
@@ -26,7 +27,7 @@ export async function deletePage(id: string) {
       const page = data.projectPages.find((p) => p.id === id)
       if (!page) return
       remove.push(...attachments([page]).map((file) => file.id))
-      data.projectPages = data.projectPages.filter((p) => p.id !== id)
+      removePage(data.projectPages, id)
     },
     { remove },
   )

@@ -1,11 +1,21 @@
 import { startTransition, useEffect, useOptimistic, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Ellipsis, FileDown, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Ellipsis,
+  FileDown,
+  ChevronRight,
+  CornerLeftUp,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import {
   editPage,
   getFile,
   moveBlock,
   textKind,
   type Block,
+  type DocumentPage,
   type TextBlock,
   type TextKind,
 } from '@/entities/journal'
@@ -15,6 +25,8 @@ import { download } from '@/shared/lib/download'
 import { blockLabels } from './labels'
 
 type RowProps = {
+  child?: DocumentPage
+  open: (id: string) => void
   pageId: string
   block: Block
   index: number
@@ -68,7 +80,18 @@ function TextField({
     />
   )
 }
-export function BlockRow({ pageId, block, index, count, focus, expanded, toggle, insert }: RowProps) {
+export function BlockRow({
+  pageId,
+  child,
+  open,
+  block,
+  index,
+  count,
+  focus,
+  expanded,
+  toggle,
+  insert,
+}: RowProps) {
   const [unavailable, missing] = useState(false)
   const { id, kind } = block
   const [checked, mark] = useOptimistic(kind === 'todo' && block.checked)
@@ -98,7 +121,18 @@ export function BlockRow({ pageId, block, index, count, focus, expanded, toggle,
   return (
     <div className="page-block" data-kind={kind}>
       <div className="block-content">
-        <Mark item={block} size={17} />
+        {kind !== 'page' && <Mark item={block} size={17} />}
+        {child && (
+          <button
+            className="child-page"
+            aria-label={'Открыть страницу ' + child.title}
+            onClick={() => open(child.id)}
+          >
+            <Mark item={{ ...child, icon: child.icon ?? 'BookOpen' }} />
+            <span>{child.title}</span>
+            <ChevronRight size={16} />
+          </button>
+        )}
         {kind === 'todo' && (
           <input
             type="checkbox"
@@ -198,35 +232,45 @@ export function BlockRow({ pageId, block, index, count, focus, expanded, toggle,
           <button className="round" aria-label="Вставить текст ниже" onClick={() => insert('paragraph')}>
             <Plus />
           </button>
-          <button className="round danger" aria-label="Удалить блок" onClick={remove}>
-            <Trash2 />
-          </button>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault()
-              const appearance = readAppearance(new FormData(e.currentTarget))
-              await change((b) => Object.assign(b, appearance))
-              toggle()
-            }}
-          >
-            <AppearancePicker value={block} fallback="PenLine" />
-            <button className="link">Применить оформление</button>
-            {block.icon && (
-              <button
-                type="button"
-                className="link ml-3"
-                onClick={async () => {
-                  await change((b) => {
-                    delete b.icon
-                    delete b.color
-                  })
+          {kind === 'page' ? (
+            <button className="link" onClick={remove}>
+              <CornerLeftUp size={16} />
+              На верхний уровень
+            </button>
+          ) : (
+            <>
+              <button className="round danger" aria-label="Удалить блок" onClick={remove}>
+                <Trash2 />
+              </button>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const appearance = readAppearance(new FormData(e.currentTarget))
+                  await change((b) => Object.assign(b, appearance))
                   toggle()
                 }}
               >
-                Сбросить
-              </button>
-            )}
-          </form>
+                <AppearancePicker value={block} fallback="PenLine" />
+                <button className="link">Применить оформление</button>
+                {block.icon && (
+                  <button
+                    type="button"
+                    className="link ml-3"
+                    onClick={async () => {
+                      await change((b) => {
+                        if (b.kind === 'page') return
+                        delete b.icon
+                        delete b.color
+                      })
+                      toggle()
+                    }}
+                  >
+                    Сбросить
+                  </button>
+                )}
+              </form>
+            </>
+          )}
         </div>
       )}
     </div>

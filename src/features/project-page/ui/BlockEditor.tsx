@@ -1,6 +1,16 @@
 import { blockLabels } from './labels'
 import { useState } from 'react'
-import { Heading2, List, SquareCheck, TextQuote, CodeXml, Minus, Type, Paperclip } from 'lucide-react'
+import {
+  Heading2,
+  List,
+  SquareCheck,
+  TextQuote,
+  CodeXml,
+  Minus,
+  Type,
+  Paperclip,
+  FilePlus2,
+} from 'lucide-react'
 import {
   editPage,
   textKind,
@@ -19,7 +29,13 @@ const icons = {
   code: CodeXml,
   paragraph: Type,
 }
-export function BlockEditor({ page }: { page: DocumentPage }) {
+type EditorProps = {
+  page: DocumentPage
+  byId: Map<string, DocumentPage>
+  open: (id: string) => void
+  createChild: () => void
+}
+export function BlockEditor({ page, byId, open, createChild }: EditorProps) {
   const [focus, setFocus] = useState<string>()
   const [settings, showSettings] = useState<string>()
   function insert(kind: TextKind | 'divider', after?: string) {
@@ -50,6 +66,8 @@ export function BlockEditor({ page }: { page: DocumentPage }) {
           <BlockRow
             pageId={page.id}
             key={block.id}
+            child={block.kind === 'page' ? byId.get(block.pageId) : undefined}
+            open={open}
             block={block}
             index={i}
             count={page.blocks.length}
@@ -73,6 +91,10 @@ export function BlockEditor({ page }: { page: DocumentPage }) {
         <button onClick={() => insert('divider')}>
           <Minus size={16} />
           Линия
+        </button>
+        <button onClick={createChild}>
+          <FilePlus2 size={16} />
+          Вложенная страница
         </button>
         <label>
           <Paperclip size={16} />

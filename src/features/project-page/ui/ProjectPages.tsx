@@ -1,114 +1,90 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Pencil, Plus } from 'lucide-react'
-import { deletePage, editPage, textBlock, update, type DocumentPage } from '@/entities/journal'
-import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
-import { readAppearance } from '@/shared/lib/appearance'
+import { ChevronRight, Pencil, Plus } from 'lucide-react'
+import { pageTree, type DocumentPage } from '@/entities/journal'
+import { Mark } from '@/shared/ui/AppearancePicker'
 import { BlockEditor } from './BlockEditor'
+import { PageForm, type PageDraft } from './PageForm'
 import './pages.css'
 
 export function ProjectPages({ projectId, pages }: { projectId: string; pages: DocumentPage[] }) {
   const [query, navigate] = useSearchParams()
-  const [form, setForm] = useState<'new' | 'edit'>()
-  const current = pages.find((page) => page.id === query.get('page')) ?? pages[0]
-  const initial = form === 'edit' ? current : undefined
-
+  const [draft, setDraft] = useState<PageDraft>()
+  const tree = pageTree(pages)
+  const current = tree.byId.get(query.get('page') ?? '') ?? tree.roots[0]
+  const path = current ? tree.ancestors(current.id) : []
   function open(id?: string) {
     navigate(id ? { project: projectId, page: id } : { project: projectId })
-    setForm(undefined)
+    setDraft(undefined)
   }
   return (
     <section className="panel box stack project-pages">
       <div className="heading">
         <h2>Страницы</h2>
-        <button className="link" onClick={() => setForm('new')}>
+        <button className="link" onClick={() => setDraft({ parentId: '' })}>
           <Plus size={16} />
           Новая страница
         </button>
       </div>
-      {pages.length > 0 && (
-        <div className="page-links">
-          {pages.map((page) => (
-            <button key={page.id} onClick={() => open(page.id)} aria-pressed={!form && page === current}>
-              <Mark item={{ ...page, icon: page.icon ?? 'BookOpen' }} size={17} />
-              {page.title}
-            </button>
-          ))}
-        </div>
-      )}
-      {form ? (
-        <form
-          key={initial?.id ?? 'new'}
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const fd = new FormData(e.currentTarget)
-            const details = { title: String(fd.get('title')).trim(), ...readAppearance(fd) }
-            if (initial) {
-              await editPage(initial.id, (p) => Object.assign(p, details))
-              setForm(undefined)
-            } else {
-              const id = crypto.randomUUID()
-              await update((d) =>
-                d.projectPages.push({
-                  id,
-                  projectId,
-                  ...details,
-                  blocks: [textBlock()],
-                  updatedAt: Date.now(),
-                }),
-              )
-              open(id)
-            }
-          }}
-        >
-          <label>
-            Название страницы
-            <input autoFocus required pattern=".*\S.*" name="title" defaultValue={initial?.title} />
-          </label>
-          <AppearancePicker value={initial} fallback="BookOpen" />
-          <div className="flex items-center flex-wrap gap-3">
-            <button className="primary">{initial ? 'Сохранить страницу' : 'Создать страницу'}</button>
-            <button type="button" className="link" onClick={() => setForm(undefined)}>
-              Отмена
-            </button>
-            {initial && (
-              <button
-                type="button"
-                className="danger ml-auto"
-                onClick={async () => {
-                  if (
-                    !confirm(
-                      'Удалить страницу «' + initial.title + '» вместе со всеми блоками и вложениями?',
-                    )
-                  )
-                    return
-                  await deletePage(initial.id)
-                  open()
-                }}
-              >
-                Удалить страницу
-              </button>
-            )}
-          </div>
-        </form>
+      {draft ? (
+        <PageForm
+          key={draft.id ?? draft.parentId + '-new'}
+          projectId={projectId}
+          tree={tree}
+          draft={draft}
+          open={open}
+          cancel={() => setDraft(undefined)}
+        />
       ) : current ? (
-        <article key={current.id} className="paper">
-          <div className="heading">
-            <h3>
-              <Mark item={current} size={24} />
-              {current.title}
-            </h3>
-            <button
-              className="round shrink-0"
-              aria-label="Изменить страницу"
-              onClick={() => setForm('edit')}
-            >
-              <Pencil />
-            </button>
+        <div className="notebook">
+          <div className="page-links" role="group" aria-label="Страницы проекта">
+            {tree.outline.map(({ page, depth }) => (
+              <button
+                key={page.id}
+                style={{ paddingInlineStart: 10 + Math.min(depth, 6) * 15 }}
+                onClick={() => open(page.id)}
+                aria-current={page === current ? 'page' : undefined}
+              >
+                {depth > 0 && <span className="branch" aria-hidden="true" />}
+                <Mark item={{ ...page, icon: page.icon ?? 'BookOpen' }} size={17} />
+                {page.title}
+              </button>
+            ))}
           </div>
-          <BlockEditor page={current} />
-        </article>
+          <article key={current.id} className="paper">
+            {path.length > 0 && (
+              <div className="page-path" role="group" aria-label="Путь к странице">
+                {path.map((page) => (
+                  <button key={page.id} onClick={() => open(page.id)}>
+                    {page.title}
+                    <ChevronRight size={14} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="heading">
+              <h3>
+                <Mark item={current} size={24} />
+                {current.title}
+              </h3>
+              <button
+                className="round shrink-0"
+                aria-label="Изменить страницу"
+                onClick={() =>
+                  setDraft({ id: current.id, parentId: tree.parents.get(current.id)?.id ?? '' })
+                }
+              >
+                <Pencil />
+              </button>
+            </div>
+            <BlockEditor
+              page={current}
+              byId={tree.byId}
+              open={open}
+              createChild={() => setDraft({ parentId: current.id })}
+            />
+          </article>
+        </div>
       ) : (
         <p className="text-[var(--muted)]">Создайте страницу для заметок, списков и файлов проекта.</p>
       )}

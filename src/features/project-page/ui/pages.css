@@ -23,15 +23,15 @@
   text-align: left;
   cursor: pointer;
 }
-.page-links button[aria-pressed='true'],
+.page-links button[aria-current='page'],
 .page-links button:hover,
 .block-tools :is(button, label):hover {
   background: var(--tint);
   color: var(--accent);
 }
 .paper {
-  border-top: 1px solid var(--line);
-  padding: 22px clamp(0px, 3vw, 60px) 2px;
+  min-width: 0;
+  padding: 0;
 }
 .paper h3 {
   display: flex;
@@ -177,5 +177,96 @@
   }
   .block-content {
     gap: 6px;
+  }
+}
+
+.project-pages {
+  container-type: inline-size;
+}
+.notebook {
+  display: grid;
+  grid-template-columns: minmax(170px, 22%) minmax(0, 1fr);
+  gap: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.page-links {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 3px;
+  max-height: 55vh;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  padding-right: 14px;
+}
+.page-links button {
+  background: transparent;
+  position: relative;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.branch {
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  width: 9px;
+  height: 12px;
+  border-radius: 0 0 0 4px;
+  flex-shrink: 0;
+  margin: -7px 0 0 -12px;
+}
+.page-path {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.page-path button {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 4px;
+  text-align: left;
+  min-height: 30px;
+}
+.child-page {
+  flex: 1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 550;
+  padding: 9px 6px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.child-page:hover {
+  background: var(--bg);
+}
+.child-page span {
+  border-bottom: 1px solid var(--line);
+}
+.child-page svg:last-child {
+  color: var(--muted);
+}
+@container (max-width:670px) {
+  .notebook {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 10px;
+  }
+  .page-links {
+    max-height: 156px;
+    border-right: none;
+    padding-right: 0;
+  }
+  .paper {
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line);
   }
 }
