@@ -1,19 +1,12 @@
 import { schema, validate, type Journal } from '../model/schema'
 import { today } from '../model/day'
 import { examples } from '../model/examples'
-import { exchange, type Meta } from './sync'
+import { exchange } from './sync'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { activities, metrics } from '../model/activities'
-import Dexie, { type EntityTable } from 'dexie'
+import { db, demo } from './database'
+export { demo, mode } from './database'
 
-export const demo = globalThis.localStorage?.getItem('profile') !== 'personal'
-export const mode = demo ? 'Демо-режим' : 'Личный дневник'
-const db = new Dexie('daymetry-' + (demo ? 'demo' : 'personal')) as Dexie & {
-  journal: EntityTable<{ id: string; data: Journal }, 'id'>
-  sync: EntityTable<Meta & { id: string }, 'id'>
-}
-db.version(1).stores({ journal: 'id' })
-db.version(2).stores({ sync: 'id' })
 const seed = () =>
   schema.parse(
     demo ? { plans: examplePlans(), ...examples() } : { entries: [], values: metrics.map(() => null) },
@@ -26,11 +19,21 @@ export function useJournal() {
   return useLiveQuery(read, [], undefined)
 }
 export async function update(change: (data: Journal) => void) {
+  await commit(change)
+}
+export type StoredFile = { id: string; blob: Blob }
+export async function commit(
+  change: (data: Journal) => void,
+  files?: { put?: StoredFile[]; remove?: string[] },
+) {
   try {
-    await db.transaction('rw', db.journal, db.sync, async () => {
+    const stores = files ? [db.journal, db.sync, db.files] : [db.journal, db.sync]
+    await db.transaction('rw', stores, async () => {
       const data = await read()
       change(data)
       await db.journal.put({ id: 'current', data: schema.parse(data) })
+      if (files?.remove?.length) await db.files.bulkDelete(files.remove)
+      if (files?.put?.length) await db.files.bulkPut(files.put)
       const meta = await db.sync.get('state')
       if (meta) await db.sync.update('state', { pending: crypto.randomUUID() })
     })

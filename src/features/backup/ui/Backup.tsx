@@ -1,11 +1,17 @@
 import { useState } from 'react'
-import { z } from 'zod'
-import { demo, mode, update, validate, type Journal } from '@/entities/journal'
-import { download } from '../../../shared/lib/download'
+import {
+  exportJournal,
+  importJournal,
+  demo,
+  mode,
+  restoreJournal,
+  type Journal,
+} from '@/entities/journal'
+import { download } from '@/shared/lib/download'
 export function Backup({ data }: { data: Journal }) {
   const [error, setError] = useState('')
-  function backup() {
-    download('daymetry-' + mode + '.json', JSON.stringify({ version: 1, data }, null, 2))
+  async function backup() {
+    download('daymetry-' + mode + '.json', await exportJournal(data))
   }
   return (
     <section className="panel box stack">
@@ -25,7 +31,15 @@ export function Backup({ data }: { data: Journal }) {
       >
         {demo ? 'Открыть личный дневник' : 'Посмотреть демо'}
       </button>
-      <button className="secondary" onClick={backup}>
+      <small>Копия JSON включает страницы и файлы, доступные на этом устройстве.</small>
+      <button
+        className="secondary"
+        onClick={() =>
+          backup().catch(() =>
+            setError('Не удалось создать копию. Проверьте доступность файлов и свободное место.'),
+          )
+        }
+      >
         Скачать копию JSON
       </button>
       <label>
@@ -38,19 +52,20 @@ export function Backup({ data }: { data: Journal }) {
             e.target.value = ''
             if (!f) return
             try {
-              const copy = z
-                .object({ version: z.literal(1), data: z.unknown().transform(validate) })
-                .parse(JSON.parse(await f.text()))
+              const copy = importJournal(await f.text())
               if (
                 !confirm(
                   'Заменить дневник данными из копии? Записей занятий — ' +
                     copy.data.entries.length +
+                    (copy.unavailable.length
+                      ? '. В копии отсутствуют файлы — ' + copy.unavailable.length
+                      : '') +
                     '. Сначала будет скачана текущая копия.',
                 )
               )
                 return
-              backup()
-              await update((d) => Object.assign(d, copy.data))
+              await backup()
+              await restoreJournal(copy.data, copy.files)
               setError('')
             } catch {
               setError('Не удалось восстановить копию. Проверьте формат и версию файла.')

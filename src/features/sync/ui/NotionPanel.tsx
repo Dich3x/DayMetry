@@ -20,12 +20,23 @@ export function NotionPanel({ server, data }: { server: string; data: Journal })
         choose({})
         if (!preview.changes.length) message('Проекты и задачи совпадают.')
       } else if (plan && !changed) {
-        const tasks = await applySync(server, plan.token, choices)
+        const result = await applySync(server, plan.token, choices)
+        let retained = 0
         await update((d) => {
           if (source !== JSON.stringify(planning(d))) throw Error('Данные изменились')
-          Object.assign(d, tasks)
+          // Notion only owns planning data. A local notebook still needs its parent project.
+          const imported = new Set(result.projects.map((p) => p.id))
+          const notebooks = new Set(d.projectPages.map((p) => p.projectId))
+          const local = d.projects.filter((p) => notebooks.has(p.id) && !imported.has(p.id))
+          retained = local.length
+          d.projects = [...result.projects, ...local]
+          d.tasks = result.tasks
         })
-        message('Обмен завершён.')
+        message(
+          retained
+            ? 'Обмен завершён. Сохранено проектов с локальными страницами вне Notion — ' + retained
+            : 'Обмен завершён.',
+        )
         set(undefined)
       }
     } catch {

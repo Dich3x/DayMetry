@@ -1,3 +1,4 @@
+import { documentSchema } from './documents'
 import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
 import { task, project } from './tasks'
@@ -39,6 +40,7 @@ export const schema = z.object({
   goals: z.array(goal).default([]),
   tasks: z.array(task).default([]),
   projects: z.array(project).default([]),
+  projectPages: z.array(documentSchema).default([]),
   timer: z.object({ activity, intervals, notified: z.boolean() }).optional(),
   pending: z.object({ id: z.string(), version: z.string(), next: activity.optional() }).optional(),
   catalog: z.array(activity).default(activities),
@@ -56,6 +58,13 @@ export const schema = z.object({
 export type Journal = z.infer<typeof schema>
 export function validate(raw: unknown) {
   const data = schema.parse(raw)
+  const projects = new Set(data.projects.map((p) => p.id))
+  if (data.projectPages.some((p) => !projects.has(p.projectId)))
+    throw Error('Для страницы не найден проект.')
+  const pageIds = new Set(data.projectPages.map((p) => p.id))
+  const blockIds = data.projectPages.flatMap((p) => p.blocks.map((b) => b.id))
+  if (pageIds.size !== data.projectPages.length || new Set(blockIds).size !== blockIds.length)
+    throw Error('Повторяющийся идентификатор страницы или блока.')
   for (const t of defaults)
     if (!data.templates.some((x) => x.id === t.id)) throw Error('Отсутствует шаблон')
   if (

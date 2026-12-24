@@ -31,21 +31,20 @@ flowchart LR
 | Каталог в src | Ответственность |
 |---|---|
 | app | Маршруты, оболочка, нижняя навигация, боковое меню, обработка обновлений PWA |
-| pages | TodayPage, ActivitiesPage, TasksPage, MetricsPage, CalendarPage, AnalyticsPage, SettingsPage |
-| features/day | DayStartForm, SleepEditor, DayTimeline, DayEndForm |
-| features/metrics | MetricEditor, TestBuilder, TemplateEditor, VersionDiff, CheckInForm, QuickRatings, SkipConfirmation |
-| features/activities | ActivityPicker, ActiveTimer, SessionEditor, SwitchActivityFlow |
-| features/planning | ProjectTree, TaskEditor, GoalProgress, ScheduleGrid, RecurrenceEditor |
-| features/recommendations | RecommendationDeck, RecommendationCard, AvailableTimeInput |
-| features/analytics | PeriodFilters, TimeBreakdown, StateComparison, ExportPanel |
-| domain | Чистые функции для таймера, сна, баллов, отбора рекомендаций, повторений и агрегации |
-| data | Схема Dexie, миграции, транзакции, резервные копии и запросы |
-| integrations | Клиент API, обмен изменениями, обработка конфликтов, необязательный адаптер ИИ |
-| shared | Общие элементы интерфейса, локализация, форматирование дат, чисел и длительности |
+| pages | today, activities, tasks, projects, metrics, calendar и analytics. Настройки собираются в app из готовых компонентов |
+| widgets | dashboard, day, session и task-list объединяют сценарии на экранах |
+| features | check-in, edit-task, link-tasks, project-page, recommendations, backup и sync |
+| entities/journal/model | Схемы Zod, расчёты и правила изменения дневника |
+| entities/journal/api | Настройка Dexie, транзакции, обмен и формат архивов |
+| shared | Общие элементы интерфейса, оформление, фильтры с множественным выбором и выгрузка файлов |
 
-React Hook Form и Zod обслуживают формы и проверку входных данных. Zustand хранит временное состояние интерфейса, например позицию в колоде рекомендаций. Сессии, активный таймер и черновики читаются из IndexedDB. Для диаграмм используем Recharts, для иконок Lucide, для автоматических проверок Vitest и браузерные тесты основных сценариев.
+[Контекст проекта](../PROJECT_CONTEXT.md) описывает правила зависимостей между слоями. Проверки используют Vitest и Playwright. Иконки поставляет Lucide.
 
 ## Хранилища IndexedDB
+
+В версии 3 используются три хранилища. journal содержит документ current, sync содержит состояние обмена, files связывает идентификатор файлового блока с Blob. При обновлении с версии 2 добавляется только files. Страницы проектов хранятся в projectPages. Архив JSON версии 2 включает локальные файлы, при восстановлении принимаются также старые копии версии 1.
+
+## Возможное развитие модели хранения
 
 Идентификаторы создаются на устройстве до отправки на сервер. Для изменяемых записей общие поля — `id`, `createdAt`, `updatedAt`, `deviceId`, `serverRevision`, `deletedAt`. Метки времени хранятся как UTC с миллисекундами, для локальных дат сохраняется часовой пояс IANA. Календарная дата и день бодрствования могут различаться. Длительности хранятся в миллисекундах, выводятся в выбранных единицах.
 
@@ -58,7 +57,7 @@ React Hook Form и Zod обслуживают формы и проверку в�
 | days | localDate, timeZone, openedAt, closedAt?, bedtimeAt? | localDate, openedAt. Один открытый день на устройстве |
 | sleepRecords | wakingDayId, previousDayId?, bedtimeAt?, fellAsleepAt?, wokeAt, manualDurationMs? | Уникальный wakingDayId. Отбой связан с предыдущим днём |
 | groups | name, color, position, archivedAt? | position |
-| activities | groupId, name, templateId?, archivedAt? | groupId, templateId |
+| activities | groupId, extraGroups, name, templateId?, archivedAt? | groupId, templateId |
 | sessions | dayId, groupId, activityId?, projectId?, startedAt, endedAt?, targetMs?, notifiedAt?, source, note? | dayId, startedAt, [activityId+startedAt], [projectId+startedAt] |
 | intervals | sessionId, startedAt, endedAt? | [sessionId+startedAt], startedAt. Открытый интервал означает работающий таймер |
 | sessionTasks | sessionId, taskId, outcome | Уникальная пара [sessionId+taskId]. Итог работы по задаче |

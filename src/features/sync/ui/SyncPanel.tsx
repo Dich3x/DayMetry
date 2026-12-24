@@ -1,7 +1,8 @@
-import { download } from '../../../shared/lib/download'
+import { download } from '@/shared/lib/download'
 import { NotionPanel } from './NotionPanel'
 import { useEffect, useState } from 'react'
 import {
+  exportJournal,
   connect,
   synchronize,
   resolveConflict,
@@ -52,7 +53,8 @@ export function SyncPanel({ data }: { data: Journal }) {
         >
           <small>
             Отключена. Для подключения потребуется свой сервер DayMetry с активной авторизацией. Ему
-            будет доступен весь личный дневник.
+            будут доступны записи дневника, тексты страниц проектов и названия файлов. Сами файлы
+            остаются на устройстве.
           </small>
           <input type="url" required name="server" placeholder="https://…" aria-label="Адрес API" />
           {error && <p role="alert">{error}</p>}
@@ -70,6 +72,7 @@ export function SyncPanel({ data }: { data: Journal }) {
           {meta.error && <p role="alert">{meta.error}</p>}
           {meta.conflict ? (
             <div className="stack">
+              {error && <p role="alert">{error}</p>}
               <h3>Дневник изменён на двух устройствах</h3>
               <p>Выберите версию целиком. Вторая версия будет скачана отдельным файлом.</p>
               {[false, true].map((remote) => {
@@ -80,11 +83,14 @@ export function SyncPanel({ data }: { data: Journal }) {
                     className="secondary"
                     onClick={async () => {
                       if (!confirm('Подтвердить замену другой версии дневника?')) return
-                      download(
-                        'other-version.json',
-                        JSON.stringify({ version: 1, data: remote ? data : meta.conflict!.data }),
-                      )
-                      await resolveConflict(remote)
+                      try {
+                        const other = remote ? data : validate(meta.conflict!.data)
+                        download('other-version.json', await exportJournal(other))
+                        await resolveConflict(remote)
+                        warn('')
+                      } catch {
+                        warn('Не удалось сохранить копию и заменить дневник. Повторите попытку.')
+                      }
                     }}
                   >
                     {remote ? 'Сервер' : 'Это устройство'} · {copy.entries.length} записей{' '}

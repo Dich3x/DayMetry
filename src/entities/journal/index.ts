@@ -1,4 +1,13 @@
-export * from './api/repository'
+export {
+  demo,
+  mode,
+  update,
+  useJournal,
+  useSyncState,
+  connect,
+  resolveConflict,
+  synchronize,
+} from './api/repository'
 export * from './api/sync'
 export * from './model/activities'
 export * from './model/schema'
@@ -8,3 +17,6 @@ export * from './model/survey'
 export * from './model/tasks'
 export * from './model/timer'
 export * from './model/history'
+export * from './model/documents'
+export * from './api/documents'
+export * from './api/archive'

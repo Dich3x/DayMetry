@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Plus, Pencil } from 'lucide-react'
 import { type Journal, type Activity, project } from '@/entities/journal'
+import { ProjectPages } from '@/features/project-page'
 import { TaskList } from '@/widgets/task-list'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
@@ -59,7 +60,8 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
                 <h2>{p.name}</h2>
                 <p className="grow">{p.goal}</p>
                 <small>
-                  Задачи · {done} из {tasks.length}
+                  Задачи · {done} из {tasks.length} · Страниц ·{' '}
+                  {data.projectPages.filter((page) => page.projectId === p.id).length}
                 </small>
                 <progress style={{ accentColor: p.color }} value={done} max={tasks.length || 1} />
               </button>
@@ -95,6 +97,10 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
           {[current.state, current.activity, current.from, current.until].filter(Boolean).join(' · ')}
         </small>
       </section>
+      <ProjectPages
+        pages={data.projectPages.filter((page) => page.projectId === current.id)}
+        projectId={current.id}
+      />
       <TaskList data={data} project={current.id} start={start} />
     </div>
   )

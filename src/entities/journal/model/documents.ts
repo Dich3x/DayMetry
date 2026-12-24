@@ -1,0 +1,41 @@
+import { z } from 'zod'
+import { appearance } from '@/shared/lib/appearance'
+
+export const textKind = z.enum(['paragraph', 'heading', 'bullet', 'todo', 'quote', 'code'])
+export type TextKind = z.infer<typeof textKind>
+const blockBase = { id: z.string().min(1), ...appearance }
+const text = z.object({ ...blockBase, kind: textKind, text: z.string(), checked: z.boolean() })
+const attachment = z.object({
+  ...blockBase,
+  kind: z.literal('file'),
+  name: z.string().min(1),
+  size: z.number().int().nonnegative(),
+})
+const divider = z.object({ ...blockBase, kind: z.literal('divider') })
+export const projectBlock = z.discriminatedUnion('kind', [text, attachment, divider])
+export const documentSchema = z.object({
+  ...appearance,
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  title: z.string().trim().min(1),
+  blocks: z.array(projectBlock),
+  updatedAt: z.number(),
+})
+export type DocumentPage = z.infer<typeof documentSchema>
+export type Block = z.infer<typeof projectBlock>
+export type Attachment = z.infer<typeof attachment>
+export type TextBlock = z.infer<typeof text>
+
+export function textBlock(kind: TextKind = 'paragraph'): TextBlock {
+  return { id: crypto.randomUUID(), kind, text: '', checked: false }
+}
+export function moveBlock(blocks: Block[], id: string, offset: number) {
+  const index = blocks.findIndex((b) => b.id === id)
+  const target = index + offset
+  if (index < 0 || target < 0 || target >= blocks.length) return
+  const [item] = blocks.splice(index, 1)
+  blocks.splice(target, 0, item)
+}
+export function attachments(pages: DocumentPage[]) {
+  return pages.flatMap((p) => p.blocks.filter((b): b is Attachment => b.kind === 'file'))
+}
