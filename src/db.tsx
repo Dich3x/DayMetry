@@ -1,0 +1,57 @@
+import Dexie, {type EntityTable} from 'dexie'
+import {useLiveQuery} from 'dexie-react-hooks'
+import {z} from 'zod'
+import {useState} from 'react'
+import { initialEntries, metrics } from './demo'
+
+export const activity=z.object({
+ title:z.string().min(1), subject:z.string(),group:z.enum(['study','work','rest','sport']),
+ minutes:z.number().positive(),icon:z.enum(['BookOpen','CodeXml','Coffee','Footprints','Dumbbell','Headphones','Sigma','Sun'])
+})
+export const entry=z.object({id:z.string(),activity,start:z.number().min(0),duration:z.number().positive(),date:z.string().optional()})
+export type Entry=z.infer<typeof entry>
+export type Activity=z.infer<typeof activity>
+export const schema=z.object({
+ entries:z.array(entry),
+ values:z.array(z.number().min(0).max(10).nullable()).length(5),
+})
+export type Journal=z.infer<typeof schema>
+export const demo=localStorage.getItem('profile')!=='personal'
+export const mode=demo?'Демо-режим':'Личный дневник'
+const db = new Dexie('daymetry-'+(demo?'demo':'personal')) as Dexie & {journal: EntityTable<{id:string;data:Journal},'id'>}
+db.version(1).stores({journal:'id'})
+const seed=()=>schema.parse({entries:demo?initialEntries:[],values:metrics.map(m=>demo?m.values.at(-1):null)})
+async function read(){const row=await db.journal.get('current');return row?schema.parse(row.data):seed()}
+export function useJournal(){return useLiveQuery(read,[],undefined)}
+export async function update(change:(data:Journal)=>void){
+ try{
+ await db.transaction('rw',db.journal,async()=>{
+  const data=await read()
+  change(data)
+  await db.journal.put({id:'current',data:schema.parse(data)})
+ })
+ }catch(err){console.error(err);alert('Запись не сохранена. Проверьте данные и доступное место.'); throw err}
+}
+export function download(name:string,content:string,type='application/json'){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([content],{type}));link.download=name;link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+export function Backup({data}:{data:Journal}){
+ const [error,setError]=useState('')
+ function backup(){download('daymetry-'+mode+'.json',JSON.stringify({version:1,data},null,2))}
+ return <section className="panel box stack"><h2>{mode}</h2>
+  <p>{demo?'Вымышленные примеры. Для своих записей откройте отдельный личный дневник.':'Данные хранятся в этом браузере. Скачивайте резервные копии перед очисткой данных сайта.'}</p>
+  <button className="primary" onClick={()=>{localStorage.setItem('profile',demo?'personal':'demo');location.hash='/';location.reload()}}>{demo?'Открыть личный дневник':'Посмотреть демо'}</button>
+  <button className="secondary" onClick={backup}>Скачать копию JSON</button>
+  <label>Восстановить из копии<input type="file" accept=".json" onChange={async e=>{
+    const f=e.target.files?.[0];e.target.value='';if(!f)return
+    try{
+      const copy=z.object({version:z.literal(1),data:schema}).parse(JSON.parse(await f.text()))
+      if(!confirm('Заменить дневник данными из копии? Записей занятий — '+copy.data.entries.length+'. Сначала будет скачана текущая копия.'))return
+      backup()
+      await update(d=>Object.assign(d,copy.data));setError('')
+    }catch{setError('Не удалось восстановить копию. Проверьте формат и версию файла.')}
+  }}/></label>{error&&<p role="alert">{error}</p>}
+ </section>
+}

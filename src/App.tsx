@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, Navigate } from 'react-router-dom'
 import { LayoutDashboard, Activity as Pulse, SquareCheckBig, ChartNoAxesCombined, CalendarDays, Settings, ListChecks, Moon, Sun, Monitor, Ellipsis, X, Plus, Info } from 'lucide-react'
-import { Hero, Timeline, Breakdown, StateCards } from './Dashboard'
+import { Backup, update, useJournal, mode, type Journal } from "./db"
+import { SymbolIcon, Hero, Timeline, Breakdown, StateCards } from './Dashboard'
 import { activities, initialEntries, metrics, picks, hhmm, minutesOfDay, overlaps, type Activity, type Entry } from './demo'
 
 declare const __BUILD_SHA__:string
@@ -35,20 +36,24 @@ function Navigation({showInfo}:{showInfo:()=>void}){
  return <>
   <aside><Link className="brand" to="/"><img src={import.meta.env.BASE_URL+'mark.svg'} alt="" width="34"/>DayMetry</Link>
   <nav>{nav.slice(0,-1)}</nav>
-  <div className="mt-auto"><button className="demo" onClick={showInfo}><Info size={16}/>Демо-режим</button><nav>{nav.at(-1)}</nav><Theme/></div></aside>
+  <div className="mt-auto"><button className="demo" onClick={showInfo}><Info size={16}/>{mode}</button><nav>{nav.at(-1)}</nav><Theme/></div></aside>
   <nav className="mobile">{nav[0]}{nav[2]}{nav[4]}<button onClick={()=>set(true)}><Ellipsis size={20}/>Ещё</button></nav>
-  {more&&<Modal close={()=>set(false)} title="Ещё"><nav>{nav[1]}{nav[3]}{nav[5]}{nav[6]}</nav><button className="demo" onClick={()=>{set(false);showInfo()}}>Демо-режим</button><Theme/></Modal>}
+  {more&&<Modal close={()=>set(false)} title="Ещё"><nav>{nav[1]}{nav[3]}{nav[5]}{nav[6]}</nav><button className="demo" onClick={()=>{set(false);showInfo()}}>{mode}</button><Theme/></Modal>}
  </>
 }
 
 export default function App(){
+ const data=useJournal();return data?<JournalApp data={data}/>:<p className="p-8">Открываем дневник…</p>
+}
+function JournalApp({data}:{data:Journal}){
  const path=useLocation().pathname
  const page=pages.find(p=>p[0]===path)
  const [modal,open]=useState('')
  const [entry,select]=useState<Entry>()
  const [error,warn]=useState('')
- const [entries,save]=useState(initialEntries)
- const [values,rate]=useState(metrics.map(m=>m.values.at(-1)!))
+ const {entries,values}=data
+ const save=(entries:Entry[])=>update(d=>d.entries=entries)
+ const rate=(values:number[])=>update(d=>d.values=values)
  const [active,setActive]=useState<Activity>()
  const [now,tick]=useState(Date.now())
  const [startTime,stamp]=useState(0)
@@ -61,9 +66,9 @@ export default function App(){
  const edit=(e?:Entry)=>{select(e);open('Записать результат')}
  const date=new Date(now).toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
  const start=(a:Activity)=>{if(active)return; setActive(a);tick(Date.now());stamp(Date.now());hold(0)}
- const settings=<section className="panel box stack"><h2>Оформление</h2><Theme/><p>Демо-режим. Изменения записей и оценок сбрасываются при перезагрузке.</p><small>Этап 1 · Сборка {__BUILD_SHA__}</small></section>
+ const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Backup data={data}/></div>
  return <>
-  <Navigation showInfo={()=>open('Демо-режим')}/>
+  <Navigation showInfo={()=>open(mode)}/>
   <main>
    <header className="flex items-center justify-between">
     <div className="page-title"><h1>{page[1]}</h1><span>{date}</span></div>
@@ -79,13 +84,13 @@ export default function App(){
    {(path==='/activities'||path==='/calendar')&&<Timeline entries={entries} edit={edit}/>}
    {path==='/analytics'&&<Breakdown entries={entries}/>}
    {path==='/metrics'&&<StateCards values={values} edit={()=>open('Моё состояние')}/>}
-   {path==='/tasks'&&<section className="panel box stack">{picks.map(a=><Link className="entry" key={a.title} to="/" onClick={()=>start(a)}><a.icon size={18}/>{a.title}<small>{a.minutes} мин</small></Link>)}</section>}
+   {path==='/tasks'&&<section className="panel box stack">{picks.map(a=><Link className="entry" key={a.title} to="/" onClick={()=>start(a)}><SymbolIcon item={a}/>{a.title}<small>{a.minutes} мин</small></Link>)}</section>}
    {path==='/settings'&&settings}
   </main>
   {modal&&<Modal title={modal} close={close}>
-   {modal==='Демо-режим'&&settings}
+   {modal===mode&&settings}
    {modal==='Моё состояние'&&<form className="stack" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);rate(metrics.map(m=>Number(data.get(m.label))));close()}}>
-    {metrics.map((m,i)=><label className="flex items-center justify-between" key={m.label}>{m.label}<input name={m.label} type="number" defaultValue={values[i]} required min={0} max={10}/></label>)}
+    {metrics.map((m,i)=><label className="flex items-center justify-between" key={m.label}>{m.label}<input name={m.label} type="number" defaultValue={values[i]??''} required min={0} max={10}/></label>)}
     <button className="primary">Сохранить</button>
    </form>}
    {modal==='Записать результат'&&<form className="stack" onSubmit={e=>{

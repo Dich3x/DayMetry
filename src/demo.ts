@@ -1,4 +1,4 @@
-import { BookOpen, CodeXml, Coffee, Footprints, Dumbbell, Headphones, Sigma, Sun,
+import {
   Zap, Flame, Focus, Smile, HeartPulse } from 'lucide-react'
 
 export const groups = {
@@ -9,17 +9,17 @@ export const groups = {
 }
 export type Group = keyof typeof groups
 
-export const activities = [
-  { title: 'Линейная алгебра', group: 'study', subject: 'Математика', minutes: 45, icon: Sigma },
-  { title: 'Прогулка', group: 'rest', subject: 'На улице', minutes: 20, icon: Footprints },
-  { title: 'Разработка интерфейса', group: 'work', subject: 'Веб-проект', minutes: 50, icon: CodeXml },
-  { title: 'Утренняя йога', group: 'sport', subject: 'Йога', minutes: 30, icon: Dumbbell },
-  { title: 'Английский язык', group: 'study', subject: 'Чтение', minutes: 60, icon: BookOpen },
-  { title: 'Перерыв', group: 'rest', subject: 'Кофе', minutes: 15, icon: Coffee },
-  { title: 'Музыка', group: 'rest', subject: 'Плейлист', minutes: 25, icon: Headphones },
-  { title: 'Утренняя разминка', group: 'sport', subject: 'Зарядка', minutes: 15, icon: Sun },
-] as const
-export type Activity = typeof activities[number]
+export const activities:Activity[] = [
+  { title: 'Линейная алгебра', group: 'study', subject: 'Математика', minutes: 45, icon: 'Sigma' },
+  { title: 'Прогулка', group: 'rest', subject: 'На улице', minutes: 20, icon: 'Footprints' },
+  { title: 'Разработка интерфейса', group: 'work', subject: 'Веб-проект', minutes: 50, icon: 'CodeXml' },
+  { title: 'Утренняя йога', group: 'sport', subject: 'Йога', minutes: 30, icon: 'Dumbbell' },
+  { title: 'Английский язык', group: 'study', subject: 'Чтение', minutes: 60, icon: 'BookOpen' },
+  { title: 'Перерыв', group: 'rest', subject: 'Кофе', minutes: 15, icon: 'Coffee' },
+  { title: 'Музыка', group: 'rest', subject: 'Плейлист', minutes: 25, icon: 'Headphones' },
+  { title: 'Утренняя разминка', group: 'sport', subject: 'Зарядка', minutes: 15, icon: 'Sun' },
+]
+export type Activity = import('./db').Activity
 export const picks = activities.slice(0, 3)
 
 export const metrics = [
@@ -29,7 +29,7 @@ export const metrics = [
   { label: 'Настроение', icon: Smile, color: '#1ab692', values: [6,5,7,7,6,8,7,8] },
   { label: 'Самочувствие', icon: HeartPulse, color: '#ef6389', values: [4,6,5,7,7,8,6,7] },
 ]
-export type Entry = { id: string; activity: Activity; start: number; duration: number }
+export type Entry = import('./db').Entry
 export const initialEntries: Entry[] = [
   { id: 'a', activity: activities[2], start: 625, duration: 90 },
   { id: 'b', activity: activities[5], start: 610, duration: 15 },

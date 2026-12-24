@@ -1,8 +1,10 @@
+import { BookOpen, CodeXml, Coffee, Footprints, Dumbbell, Headphones, Sigma, Sun } from "lucide-react"
 import { useState, useRef } from 'react'
 import { ChevronLeft, ChevronRight, Clock3, Pencil, Play, Sparkles, Pause, Square, ArrowRight, GraduationCap, ListFilter } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { duration, hhmm, groups, metrics, distribution, type Entry, type Activity } from './demo'
 
+export function SymbolIcon({item}:{item:Activity}){const Icon=({BookOpen,CodeXml,Coffee,Footprints,Dumbbell,Headphones,Sigma,Sun})[item.icon];return <Icon size={19}/>}
 export function Hero({cards, start, active, seconds, paused, pause, stop}: {
   cards: readonly Activity[], start: (a:Activity)=>void, active?:Activity, seconds:number, paused:boolean, pause:()=>void, stop:()=>void
 }) {
@@ -17,7 +19,7 @@ export function Hero({cards, start, active, seconds, paused, pause, stop}: {
     <div className="flex items-center gap-2 font-semibold text-sm text-accent"><Sparkles size={18}/>{active ? paused ? 'На паузе' : 'Сейчас в работе' : 'Рекомендуем сейчас'}</div>
     <h2 aria-live="polite">{item.title}</h2>
     <div className="meta flex items-center gap-2">
-      {item.group==='study'? <GraduationCap size={18}/> : <item.icon size={17}/>}
+      {item.group==='study'? <GraduationCap size={18}/> : <SymbolIcon item={item}/>}
       {groups[item.group].name}<span>·</span>{item.subject}
       <i/><Clock3 size={15}/>{item.minutes} мин
     </div>
@@ -36,8 +38,8 @@ export function Hero({cards, start, active, seconds, paused, pause, stop}: {
   </section>
 }
 
-function Sparkline({values, id}:{values:number[],id:number}) {
-  const pts=values.map((n,i)=>[i*10,34-n*3.1])
+function Sparkline({values, id}:{values:(number|null)[],id:number}) {
+  const pts=values.map((n,i)=>[i*10,34-(n??0)*3.1])
   const curve = pts.slice(1).reduce((path,[x,y],i)=>path+' C'+(x-5)+' '+pts[i][1]+' '+(x-5)+' '+y+' '+x+' '+y, 'M0 '+pts[0][1])
   return <svg viewBox="0 0 70 35" className="sparkline" aria-hidden="true">
     <defs><linearGradient id={'g'+id} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".23"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
@@ -46,14 +48,14 @@ function Sparkline({values, id}:{values:number[],id:number}) {
   </svg>
 }
 
-export function StateCards({values,edit}:{values:number[],edit:()=>void}) {
+export function StateCards({values,edit}:{values:(number|null)[],edit:()=>void}) {
   return <section className="state">
     <div className="heading"><h2>Моё состояние</h2><button className="link" onClick={edit}><Pencil size={15}/>Обновить</button></div>
     <div className="metrics">{metrics.map(({label,color,icon:Icon,values:history},i)=>
       <button key={label} className="panel metric" onClick={edit}>
         <div className="flex items-center gap-2"><Icon size={19} style={{color}}/>{label}</div>
-        <div className="flex items-end justify-between"><span><b>{values[i]}</b> / 10</span>
-        <span style={{color}}><Sparkline values={[...history.slice(0,-1), values[i]]} id={i}/></span></div>
+        <div className="flex items-end justify-between"><span><b>{values[i]??'–'}</b> / 10</span>
+        <span style={{color}}>{values[i]!==null && <Sparkline values={[...history.slice(0,-1), values[i]]} id={i}/>}</span></div>
       </button>)}</div>
   </section>
 }
@@ -69,7 +71,7 @@ export function Timeline({entries,edit,preview=false}:{entries:Entry[],edit:(e:E
   {rows.slice(0,preview ? 4 : undefined).map(e=>{
     const g=groups[e.activity.group]
     return <button className="entry" key={e.id} onClick={()=>edit(e)}>
-     <span className="symbol" style={{color:g.color}}><e.activity.icon size={19}/></span>
+     <span className="symbol" style={{color:g.color}}><SymbolIcon item={e.activity}/></span>
      <span className="grow"><b>{e.activity.title}</b><small>{g.name}</small></span>
      <span className="times">{hhmm(e.start)} – {hhmm(e.start+e.duration)}</span>
      <span className="w-21 text-right">{duration(e.duration)}</span>
