@@ -1,0 +1,207 @@
+import { useState } from 'react'
+import { task, taskError, nextPriority, update, type Journal, type Task } from '@/entities/journal'
+import { AppearancePicker } from '@/shared/ui/AppearancePicker'
+import { readAppearance } from '@/shared/lib/appearance'
+function Select({
+  name,
+  label,
+  values,
+  selected,
+}: {
+  name: string
+  label: string
+  values: string[]
+  selected?: string
+}) {
+  return (
+    <label>
+      {label}
+      <select name={name} defaultValue={selected}>
+        {values.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export function TaskEditor({
+  data,
+  initial: t,
+  project,
+  close,
+}: {
+  data: Journal
+  initial?: Task
+  project?: string
+  close: () => void
+}) {
+  const [projectId, setProject] = useState(t?.project ?? project ?? '')
+  const [error, warn] = useState('')
+  return (
+    <form
+      className="panel box stack"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const fd = new FormData(e.currentTarget)
+        const fields = Object.fromEntries(fd)
+        const result = task.safeParse({
+          ...fields,
+          ...readAppearance(fd),
+          id: t?.id ?? crypto.randomUUID(),
+          title: String(fields.title).trim(),
+          rank: Number(fields.rank ?? 1),
+          minutes: Number(fields.minutes),
+          energy: Number(fields.energy),
+          focus: Number(fields.focus),
+          dependencies: fd.getAll('dependencies'),
+        })
+        if (!result.success) return warn('Проверьте поля задачи.')
+        const item = result.data
+        let reason: string | undefined
+        await update((d) => {
+          reason = taskError(d.tasks, item)
+          if (!reason) d.tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
+        })
+        if (reason) return warn(reason)
+        close()
+      }}
+    >
+      <h2>{t ? 'Изменить задачу' : 'Новая задача'}</h2>
+      <label>
+        Название задачи
+        <input required name="title" defaultValue={t?.title} />
+      </label>
+      <label>
+        Проект
+        <select name="project" value={projectId} onChange={(e) => setProject(e.target.value)}>
+          <option value="">Без проекта</option>
+          {data.projects.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Занятие
+        <select name="activity" defaultValue={t?.activity}>
+          <option value="">По умолчанию</option>
+          {data.catalog.map((a) => (
+            <option key={a.title}>{a.title}</option>
+          ))}
+        </select>
+      </label>
+      <AppearancePicker value={t} fallback="Check" />
+      <label>
+        Исполнение
+        <select name="mode" defaultValue={t?.mode ?? 'S'}>
+          <option value="S">S — самостоятельно</option>
+          <option value="AI">AI — делегировать нейросети</option>
+        </select>
+      </label>
+      <label>
+        Родительская задача
+        <select name="parent" defaultValue={t?.parent}>
+          <option value="">Без родителя</option>
+          {data.tasks
+            .filter((x) => x.id !== t?.id)
+            .map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.title}
+              </option>
+            ))}
+        </select>
+      </label>
+      <div className="fields">
+        <Select name="status" label="Статус" values={task.shape.status.options} selected={t?.status} />
+        <Select
+          name="importance"
+          label="Важность среди всех занятий"
+          values={task.shape.importance.options}
+          selected={t?.importance || 'P1'}
+        />
+        {projectId && (
+          <label>
+            Приоритет в проекте
+            <input
+              required
+              type="number"
+              min={1}
+              name="rank"
+              key={projectId}
+              defaultValue={t?.project === projectId ? t.rank : nextPriority(data.tasks, projectId)}
+            />
+          </label>
+        )}
+        <label>
+          Срок
+          <input type="date" name="due" defaultValue={t?.due} />
+        </label>
+        <label>
+          Длительность, мин
+          <input required type="number" name="minutes" min={1} defaultValue={t?.minutes ?? 30} />
+        </label>
+        <Select
+          name="horizon"
+          label="Горизонт"
+          values={['День', 'Неделя', 'Месяц', 'Backlog']}
+          selected={t?.horizon}
+        />
+        <label>
+          Энергия, 0–10
+          <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
+        </label>
+        <label>
+          Концентрация, 0–10
+          <input type="number" required name="focus" min={0} max={10} defaultValue={t?.focus ?? 5} />
+        </label>
+      </div>
+      <details>
+        <summary>Зависимости и поля Notion</summary>
+        <div className="stack my-3">
+          <fieldset>
+            <legend>Сначала завершить</legend>
+            {data.tasks
+              .filter((x) => x.id !== t?.id)
+              .map((x) => (
+                <label className="choice" key={x.id}>
+                  <input
+                    type="checkbox"
+                    name="dependencies"
+                    value={x.id}
+                    defaultChecked={t?.dependencies.includes(x.id)}
+                  />
+                  {x.title}
+                </label>
+              ))}
+          </fieldset>
+          <label>
+            Код задачи
+            <input name="code" defaultValue={t?.code} />
+          </label>
+          <label>
+            Направление
+            <input name="area" defaultValue={t?.area} />
+          </label>
+          <label>
+            Исполнитель
+            <input name="assignee" defaultValue={t?.assignee} />
+          </label>
+          <Select
+            name="kind"
+            label="Тип"
+            values={['Development', 'Learning', 'Maintenance']}
+            selected={t?.kind}
+          />
+        </div>
+      </details>
+
+      {error && <p role="alert">{error}</p>}
+      <button className="primary">Сохранить</button>
+      <button type="button" onClick={close}>
+        Отмена
+      </button>
+    </form>
+  )
+}

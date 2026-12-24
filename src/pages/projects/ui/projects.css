@@ -1,0 +1,27 @@
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+  gap: 18px;
+}
+.project-card:hover,
+.new-project:hover {
+  border-color: var(--accent);
+}
+.project-card progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.project-card .symbol {
+  width: 48px;
+  height: 48px;
+}
+.new-project {
+  border-style: dashed;
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  color: var(--accent);
+}

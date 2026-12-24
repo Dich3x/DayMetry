@@ -1,0 +1,80 @@
+import { useState } from 'react'
+import { project, update, type Journal, type Project } from '@/entities/journal'
+import { AppearancePicker } from '@/shared/ui/AppearancePicker'
+import { readAppearance } from '@/shared/lib/appearance'
+export function ProjectEditor({
+  data,
+  initial,
+  close,
+}: {
+  data: Journal
+  initial?: Project
+  close: (id?: string) => void
+}) {
+  const [error, warn] = useState('')
+  return (
+    <form
+      className="panel box stack"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const fd = new FormData(e.currentTarget)
+        const result = project.safeParse({
+          ...Object.fromEntries(fd),
+          ...readAppearance(fd),
+          id: initial?.id ?? crypto.randomUUID(),
+          name: String(fd.get('name')).trim(),
+        })
+        if (!result.success) return warn('Укажите название проекта.')
+        const item = result.data
+        if (item.until && item.from > item.until) return warn('Проверьте сроки проекта.')
+        await update((d) => {
+          d.projects = [...d.projects.filter((p) => p.id !== item.id), item]
+        })
+        close(item.id)
+      }}
+    >
+      <h2>{initial ? 'Изменить проект' : 'Новый проект'}</h2>
+      <label>
+        Название проекта
+        <input required name="name" defaultValue={initial?.name} />
+      </label>
+      <label>
+        Цель
+        <input name="goal" defaultValue={initial?.goal} />
+      </label>
+      <AppearancePicker value={initial} fallback="Folder" />
+      <div className="fields">
+        <label>
+          Занятие
+          <select name="activity" defaultValue={initial?.activity}>
+            <option value="">По умолчанию</option>
+            {data.catalog.map((a) => (
+              <option key={a.title}>{a.title}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Статус
+          <select name="state" defaultValue={initial?.state}>
+            {project.shape.state.options.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Начало
+          <input type="date" name="from" defaultValue={initial?.from} />
+        </label>
+        <label>
+          Завершение
+          <input type="date" name="until" defaultValue={initial?.until} />
+        </label>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <button className="primary">Сохранить проект</button>
+      <button type="button" onClick={() => close()}>
+        Отмена
+      </button>
+    </form>
+  )
+}

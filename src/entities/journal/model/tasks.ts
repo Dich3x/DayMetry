@@ -1,6 +1,8 @@
+import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import { type Journal, type Activity } from './schema'
 export const project = z.object({
+  ...appearance,
   id: z.string(),
   name: z.string().min(1),
   goal: z.string(),
@@ -10,6 +12,7 @@ export const project = z.object({
   until: z.string(),
 })
 export const task = z.object({
+  ...appearance,
   id: z.string(),
   code: z.string(),
   title: z.string().min(1),
@@ -21,7 +24,20 @@ export const task = z.object({
   rank: z.number(),
   due: z.string(),
   horizon: z.string(),
-  mode: z.string(),
+  mode: z.preprocess(
+    (value) => {
+      if (value === 'Делегировать ИИ' || value === 'AI — делегировать') return 'AI'
+      if (
+        value === 'Самостоятельно' ||
+        value === 'Совместно' ||
+        value === 'S — самостоятельно' ||
+        value === 'C — совместно'
+      )
+        return 'S'
+      return value
+    },
+    z.enum(['S', 'AI']),
+  ),
   area: z.string(),
   kind: z.string(),
   assignee: z.string(),
@@ -42,7 +58,15 @@ export function blocked(d: Journal, t: Task) {
 export function activityFor(d: Journal, t: Task): Activity {
   const project = d.projects.find((p) => p.id === t.project)
   const a = d.catalog.find((a) => a.title === (t.activity || project?.activity)) ?? d.catalog[0]
-  return { ...a, title: t.title, subject: project?.name || a.title, minutes: t.minutes, taskId: t.id }
+  return {
+    ...a,
+    icon: t.icon ?? a.icon,
+    color: t.color ?? a.color,
+    title: t.title,
+    subject: project?.name || a.title,
+    minutes: t.minutes,
+    taskId: t.id,
+  }
 }
 export function circular(tasks: Task[], target: Task) {
   const lookup = new Map(tasks.map((t) => [t.id, t]))
@@ -55,4 +79,19 @@ export function circular(tasks: Task[], target: Task) {
     return [t.parent, ...t.dependencies].some(check)
   }
   return [target.parent, ...target.dependencies].some(check)
+}
+
+export function nextPriority(tasks: Task[], projectId: string) {
+  return tasks.reduce((next, t) => (t.project === projectId ? Math.max(next, t.rank + 1) : next), 1)
+}
+export function taskError(tasks: Task[], item: Task) {
+  if (circular(tasks, item)) return 'Обнаружена циклическая зависимость.'
+  const others = tasks.filter((t) => item.id !== t.id)
+  if (item.code && others.some((t) => t.code === item.code)) return 'Этот код задачи уже занят.'
+  if (item.project && others.some((t) => t.project === item.project && t.rank === item.rank))
+    return (
+      'Приоритет занят в этом проекте. Следующий свободный номер — ' +
+      nextPriority(tasks, item.project) +
+      '.'
+    )
 }

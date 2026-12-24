@@ -41,15 +41,15 @@ export function recommendations(data: Journal, now: Date) {
       parts.push({ reason, value: value * data.weights[index] })
     }
     const rest = a.group === 'rest'
+    const importance = t?.importance ?? a.importance ?? 'P1'
+    add(0, { P0: 10, P1: 5, P2: 2 }[importance], 'Важность ' + importance)
     if (t) {
-      add(0, { P0: 10, P1: 5, P2: 2 }[t.importance], 'Приоритет ' + t.importance)
       if (t.due)
         add(
           1,
           t.due <= date ? 12 : Math.max(0, 7 - (Date.parse(t.due) - Date.parse(date)) / 86400000),
           'Срок ' + t.due,
         )
-      add(2, 5 / Math.max(1, t.rank), 'По очереди проекта')
     }
     if (
       plans.some(
@@ -101,10 +101,34 @@ export function recommendations(data: Journal, now: Date) {
         .join(' · '),
     }
   }
-  return [
-    ...data.tasks.filter((t) => !blocked(data, t)).map((t) => rank(activityFor(data, t), t)),
+
+  const eligible = data.tasks.filter((t) => !blocked(data, t))
+  const candidates = [
+    ...eligible.map((t) => rank(activityFor(data, t), t)),
     ...data.catalog.map((a) => rank(a)),
-  ]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
+  ].sort((a, b) => b.score - a.score)
+  if (!data.weights[2]) return candidates.slice(0, 5)
+  // Reorder only the slots won by each project. Ranks never compete across projects.
+  const byId = new Map(eligible.map((t) => [t.id, t]))
+  const slots = new Map<string, number[]>()
+  candidates.forEach((card, index) => {
+    const task = byId.get(card.taskId ?? '')
+    if (!task?.project) return
+    const list = slots.get(task.project) ?? []
+    list.push(index)
+    slots.set(task.project, list)
+  })
+  for (const indices of slots.values()) {
+    const ordered = indices
+      .map((i) => candidates[i])
+      .sort((a, b) => {
+        const priority = (card: typeof a) =>
+          card.score + (data.weights[2] * 5) / Math.max(1, byId.get(card.taskId!)!.rank)
+        return priority(b) - priority(a)
+      })
+    indices.forEach((i, j) => {
+      candidates[i] = ordered[j]
+    })
+  }
+  return candidates.slice(0, 5)
 }

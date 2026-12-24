@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { activities } from './activities'
 export const activity = z.object({
   taskId: z.string().optional(),
+  importance: task.shape.importance.optional(),
   title: z.string().min(1),
   subject: z.string(),
   group: z.string().min(1),

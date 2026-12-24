@@ -28,3 +28,5 @@
 | importance, rank, horizon, due | Importance, Project Priority, Planning horizon, Due date |
 | status | Not started, In progress, Done |
 | area, kind, assignee, mode | Area, Work type, Assignee, Execution mode |
+
+В клиенте mode принимает S или AI. Важность importance задаётся независимо от проекта, rank используется внутри проекта. Поля icon и color для проектов и задач необязательны. При сопоставлении полей Notion сервер должен сохранять оформление и не заменять локальные значения пустыми.

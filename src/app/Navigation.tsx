@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { Modal } from '../shared/ui/Modal'
 import { mode } from '@/entities/journal'
 import {
+  Folders,
   LayoutDashboard,
   Activity as Pulse,
   SquareCheckBig,
@@ -23,6 +24,7 @@ export const pages = [
   ['/metrics', 'Метрики', ListChecks],
   ['/calendar', 'Календарь', CalendarDays],
   ['/analytics', 'Аналитика', ChartNoAxesCombined],
+  ['/projects', 'Проекты', Folders],
   ['/settings', 'Настройки', Settings],
 ] as const
 const themes = [
@@ -61,6 +63,7 @@ export function Theme() {
 }
 export function Navigation({ showInfo }: { showInfo: () => void }) {
   const [more, set] = useState(false)
+  const mobile = new Set<string>(['/', '/tasks', '/calendar'])
   const nav = pages.map(([url, label, Icon]) => (
     <NavLink key={url} to={url} onClick={() => set(false)}>
       <Icon size={20} />
@@ -85,9 +88,7 @@ export function Navigation({ showInfo }: { showInfo: () => void }) {
         </div>
       </aside>
       <nav className="mobile">
-        {nav[0]}
-        {nav[2]}
-        {nav[4]}
+        {nav.filter((_, i) => mobile.has(pages[i][0]))}
         <button onClick={() => set(true)}>
           <Ellipsis size={20} />
           Ещё
@@ -95,12 +96,7 @@ export function Navigation({ showInfo }: { showInfo: () => void }) {
       </nav>
       {more && (
         <Modal close={() => set(false)} title="Ещё">
-          <nav>
-            {nav[1]}
-            {nav[3]}
-            {nav[5]}
-            {nav[6]}
-          </nav>
+          <nav>{nav.filter((_, i) => !mobile.has(pages[i][0]))}</nav>
           <button
             className="demo"
             onClick={() => {

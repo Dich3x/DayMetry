@@ -1,3 +1,4 @@
+import { Switcher, FinishForm, SessionForm, useTimer } from '@/widgets/session'
 import { Today } from '@/pages/today'
 import { Navigation, Theme, pages } from './Navigation'
 import { Modal } from '../shared/ui/Modal'
@@ -6,7 +7,6 @@ import { SyncPanel, useSync } from '@/features/sync'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { Preferences } from '@/features/recommendations'
 import { Tasks } from '@/pages/tasks'
-import { FinishForm, SessionForm, useTimer } from '@/widgets/session'
 import { DayForm, Schedule } from '@/widgets/day'
 import {
   today,
@@ -27,6 +27,7 @@ import { Timeline } from '@/widgets/dashboard'
 const Analytics = lazy(() => import('@/pages/analytics'))
 
 const Calendar = lazy(() => import('@/pages/calendar'))
+const Projects = lazy(() => import('@/pages/projects'))
 const Catalog = lazy(() => import('@/pages/activities'))
 
 declare const __BUILD_SHA__: string
@@ -49,7 +50,6 @@ function JournalApp({ data }: { data: Journal }) {
   const [entry, select] = useState<Entry>()
   const [calendar, setCalendar] = useState(today())
 
-  const { catalog: activities } = data
   const entries = data.entries.filter((e) => !e.date || e.date === today())
   const timer = useTimer(data)
   const [, refresh] = useState(0)
@@ -132,6 +132,7 @@ function JournalApp({ data }: { data: Journal }) {
             }}
           />
         )}
+        {path === '/projects' && <Projects data={data} start={start} />}
         {path === '/tasks' && <Tasks data={data} start={start} />}
         {path === '/settings' && settings}
       </main>
@@ -164,13 +165,7 @@ function JournalApp({ data }: { data: Journal }) {
       )}
       {timer.switching && (
         <Modal title="Сменить занятие" close={() => timer.select(false)}>
-          <div className="stack">
-            {activities.map((a) => (
-              <button key={a.title} className="secondary" onClick={() => start(a)}>
-                {a.title}
-              </button>
-            ))}
-          </div>
+          <Switcher data={data} start={start} />
         </Modal>
       )}
       {data.pending && (

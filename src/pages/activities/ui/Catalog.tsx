@@ -1,5 +1,5 @@
-import { GroupForm } from './GroupForm'
 import {
+  task,
   memberships,
   matchesGroups,
   groups,
@@ -10,6 +10,7 @@ import {
   type Journal,
   type Activity,
 } from '@/entities/journal'
+import { GroupForm } from './GroupForm'
 import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { toggleOption } from '@/shared/ui/MultiSelect'
 import { readAppearance } from '@/shared/lib/appearance'
@@ -63,6 +64,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             extraGroups: additional
               .filter((id) => id !== group)
               .map((id) => ({ id, name: all[id].name })),
+            importance: task.shape.importance.parse(fd.get('importance')),
             title,
             group,
             subject: String(fd.get('subject')),
@@ -124,6 +126,14 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           </small>
         </fieldset>
         <AppearancePicker value={{ ...draft, color: draft.color ?? all[primary]?.color }} />
+        <label>
+          Важность среди всех занятий
+          <select name="importance" defaultValue={draft.importance ?? 'P1'}>
+            {task.shape.importance.options.map((i) => (
+              <option key={i}>{i}</option>
+            ))}
+          </select>
+        </label>
         <label>
           Направление
           <input name="subject" defaultValue={draft.subject} />

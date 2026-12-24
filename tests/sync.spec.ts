@@ -96,6 +96,6 @@ test('отдельный обмен с Notion через тестовый сер
   await page.getByLabel('Решение конфликта').selectOption('remote')
   await page.getByText('Применить изменения').click()
   await expect(page.getByText('Обмен завершён.')).toBeVisible()
-  await page.goto('./#/tasks')
+  await page.goto('./#/projects')
   await expect(page.getByText('Тестовый проект')).toBeVisible()
 })
