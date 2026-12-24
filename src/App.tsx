@@ -1,3 +1,5 @@
+import {Builder,Survey,commitSurvey} from "./Surveys"
+import {latest,type Template} from "./survey"
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, Navigate } from 'react-router-dom'
 import { LayoutDashboard, Activity as Pulse, SquareCheckBig, ChartNoAxesCombined, CalendarDays, Settings, ListChecks, Moon, Sun, Monitor, Ellipsis, X, Plus, Info } from 'lucide-react'
@@ -49,6 +51,7 @@ function JournalApp({data}:{data:Journal}){
  const path=useLocation().pathname
  const page=pages.find(p=>p[0]===path)
  const [modal,open]=useState('')
+ const [form,setForm]=useState<Template>()
  const [entry,select]=useState<Entry>()
  const [error,warn]=useState('')
  const {entries,values}=data
@@ -62,7 +65,7 @@ function JournalApp({data}:{data:Journal}){
  useEffect(()=>{window.scrollTo(0,0);document.title=(page?.[1]||'Сегодня')+' · DayMetry'},[page])
  if(!page)return <Navigate to="/" replace/>
  const seconds=Math.floor((elapsed+(startTime?now-startTime:0))/1000)
- const close=()=>{open('');warn('')}
+ const close=()=>{setForm(undefined);open('');warn('')}
  const edit=(e?:Entry)=>{select(e);open('Записать результат')}
  const date=new Date(now).toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
  const start=(a:Activity)=>{if(active)return; setActive(a);tick(Date.now());stamp(Date.now());hold(0)}
@@ -83,16 +86,13 @@ function JournalApp({data}:{data:Journal}){
    </>}
    {(path==='/activities'||path==='/calendar')&&<Timeline entries={entries} edit={edit}/>}
    {path==='/analytics'&&<Breakdown entries={entries}/>}
-   {path==='/metrics'&&<StateCards values={values} edit={()=>open('Моё состояние')}/>}
+   {path==='/metrics'&&<Builder data={data} run={t=>{setForm(t);open(t.name)}}/>}
    {path==='/tasks'&&<section className="panel box stack">{picks.map(a=><Link className="entry" key={a.title} to="/" onClick={()=>start(a)}><SymbolIcon item={a}/>{a.title}<small>{a.minutes} мин</small></Link>)}</section>}
    {path==='/settings'&&settings}
   </main>
   {modal&&<Modal title={modal} close={close}>
    {modal===mode&&settings}
-   {modal==='Моё состояние'&&<form className="stack" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);rate(metrics.map(m=>Number(data.get(m.label))));close()}}>
-    {metrics.map((m,i)=><label className="flex items-center justify-between" key={m.label}>{m.label}<input name={m.label} type="number" defaultValue={values[i]??''} required min={0} max={10}/></label>)}
-    <button className="primary">Сохранить</button>
-   </form>}
+   {(form||modal==='Моё состояние')&&<Survey form={form??latest(data.templates)[0]} quick={!form} event={modal} done={async o=>{await update(d=>commitSurvey(d,o));close()}}/>}
    {modal==='Записать результат'&&<form className="stack" onSubmit={e=>{
     e.preventDefault();const data=new FormData(e.currentTarget)
     const [h,m]=String(data.get('time')).split(':').map(Number)

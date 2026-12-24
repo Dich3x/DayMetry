@@ -1,3 +1,4 @@
+import {defaults,observation,template} from "./survey"
 import Dexie, {type EntityTable} from 'dexie'
 import {useLiveQuery} from 'dexie-react-hooks'
 import {z} from 'zod'
@@ -12,6 +13,7 @@ export const entry=z.object({id:z.string(),activity,start:z.number().min(0),dura
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ templates:z.array(template).min(1).default(defaults),observations:z.array(observation).default([]),
  entries:z.array(entry),
  values:z.array(z.number().min(0).max(10).nullable()).length(5),
 })

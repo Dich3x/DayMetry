@@ -15,3 +15,10 @@ test('редактирование и соседние записи не соз�
   expect(overlaps(initialEntries, first)).toBe(false)
   expect(overlaps(initialEntries, { ...first, start: first.start - 1 })).toBe(true)
 })
+import {defaults,score} from './survey'
+test('нормализация учитывает отрицательные баллы',()=>{
+ const qs=defaults[0].fields[0].questions
+ expect(score(qs,[0,1,1])).toBe(6.3)
+ expect(score(qs,[2,0,2])).toBe(0)
+ expect(score(qs,[0,2,0])).toBe(10)
+})
