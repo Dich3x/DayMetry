@@ -17,6 +17,7 @@ export const entry=z.object({links:z.record(z.string(),z.string()).optional(),in
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ available:z.number().default(0),weights:z.array(z.number()).length(10).default(Array(10).fill(1)),
  plans:z.array(plan).default([]),goals:z.array(goal).default([]),
  tasks:z.array(task).default([]),projects:z.array(project).default([]),
  timer:z.object({activity,intervals,notified:z.boolean()}).optional(),

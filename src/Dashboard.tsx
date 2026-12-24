@@ -6,14 +6,14 @@ import { duration, hhmm, groupOf, metrics, distribution, type Entry, type Activi
 
 export function SymbolIcon({item}:{item:Activity}){const Icon=({BookOpen,CodeXml,Coffee,Footprints,Dumbbell,Headphones,Sigma,Sun})[item.icon];return <Icon size={19}/>}
 export function Hero({cards, start, active, seconds, paused, pause, stop}: {
-  cards: readonly Activity[], start: (a:Activity)=>void, active?:Activity, seconds:number, paused:boolean, pause:()=>void, stop:()=>void
+  cards: readonly (Activity & {reason?:string})[], start: (a:Activity)=>void, active?:Activity, seconds:number, paused:boolean, pause:()=>void, stop:()=>void
 }) {
   const [index, setIndex] = useState(0)
   const touch = useRef(0)
   const current = index % cards.length
   const item = active ?? cards[current]
   const move = (delta:number) => setIndex((current+delta+cards.length)%cards.length)
-  return <section className="hero" aria-label="Рекомендации"
+  return <section tabIndex={0} onKeyDown={e=>{if(!active&&['ArrowLeft','ArrowRight'].includes(e.key))move(e.key==='ArrowLeft'?-1:1)}} className="hero" aria-label="Рекомендации"
     onTouchStart={e => touch.current = e.touches[0].clientX}
     onTouchEnd={e => {const dx = touch.current - e.changedTouches[0].clientX; if(!active && Math.abs(dx)>50) move(Math.sign(dx))}}>
     <div className="flex items-center gap-2 font-semibold text-sm text-accent"><Sparkles size={18}/>{active ? paused ? 'На паузе' : 'Сейчас в работе' : 'Рекомендуем сейчас'}</div>
@@ -23,6 +23,7 @@ export function Hero({cards, start, active, seconds, paused, pause, stop}: {
       {groupOf(item).name}<span>·</span>{item.subject}
       <i/><Clock3 size={15}/>{item.minutes} мин
     </div>
+    {!active&&cards[current].reason&&<div className="text-xs mt-2">{cards[current].reason}</div>}
     <div className="flex items-center gap-3 mt-6">
      {active ? <>
        <strong className="text-xl tabular-nums">{hhmm(Math.floor(seconds/60))}:{String(seconds%60).padStart(2,'0')}</strong>
@@ -31,7 +32,7 @@ export function Hero({cards, start, active, seconds, paused, pause, stop}: {
       </> : <>
       <button className="primary mr-3" onClick={()=>start(item)}><Play size={16} fill="currentColor"/>Начать</button>
       <button aria-label="Предыдущая рекомендация" className="round" onClick={()=>move(-1)}><ChevronLeft/></button>
-      <div className="flex gap-1.5">{cards.map((a,i)=><span key={a.title} className={'dot '+(current===i?'selected':'')}/>)}</div>
+      <div className="flex gap-1.5">{cards.map((a,i)=><span key={a.taskId||a.title} className={'dot '+(current===i?'selected':'')}/>)}</div>
       <button aria-label="Следующая рекомендация" className="round" onClick={()=>move(1)}><ChevronRight/></button>
      </>}
     </div>

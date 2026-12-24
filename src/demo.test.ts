@@ -41,3 +41,10 @@ test('шкала разделяет пересечения и сохраняет
  expect(lanes([{start:300,end:380},{start:345,end:400}]).count).toBe(2)
  expect(clip([{...initialEntries[0],intervals:[[0,120000],[240000,360000]]}],60000,300000)[0].duration).toBe(2)
 })
+import {recommendations} from './recommend'
+import {activities} from './demo'
+import type {Journal} from './db'
+test('ограничение времени и усталость меняют рекомендации',()=>{
+ const data={tasks:[],goals:[],plans:[],values:[2,3,2],catalog:activities.slice(0,3),weights:Array(10).fill(1),entries:[],available:20} as unknown as Journal
+ expect(recommendations(data,new Date())[0].title).toBe('Прогулка')
+})

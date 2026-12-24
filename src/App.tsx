@@ -1,3 +1,5 @@
+import {recommendations} from "./recommend"
+import {Preferences} from "./Preferences"
 import {Calendar} from "./Calendar"
 import {Tasks} from "./Tasks"
 import {FinishForm,SessionForm,useTimer} from "./Sessions"
@@ -70,7 +72,7 @@ function JournalApp({data}:{data:Journal}){
  const close=()=>{setForm(undefined);open('');warn('')}
  const edit=(e?:Entry)=>{select(e);open('Записать результат')}
  const date=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
- const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Schedule data={data}/><Backup data={data}/></div>
+ const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Preferences data={data}/><Schedule data={data}/><Backup data={data}/></div>
  return <>
   <Navigation showInfo={()=>open(mode)}/>
   <main>
@@ -81,8 +83,9 @@ function JournalApp({data}:{data:Journal}){
    {active&&path!=='/'&&<Link className="link mb-4" to="/">{active.title} · {Math.floor(timer.seconds/60)} мин · К таймеру</Link>}
    {path==='/'&&<>
     {!demo&&<DayStrip data={data} busy={!!active} open={()=>open(data.days.at(-1)?.end===''?'Завершить день':'Начать день')}/>}
-    <Hero cards={picks} {...timer}/>
+    <Hero cards={demo&&!data.tasks.length?picks:recommendations(data,new Date())} {...timer}/>
     {active&&<div className="heading mt-3"><span>{timer.over?'Время вышло · таймер продолжает идти':'До цели '+Math.ceil((active.minutes*60-timer.seconds)/60)+' мин'}</span><button className="link" onClick={()=>timer.select(true)}>Сменить занятие</button></div>}
+    {!demo&&!active&&<div className="mt-4"><Preferences data={data}/></div>}
     <StateCards values={values} edit={()=>open('Моё состояние')}/>
     <div className="columns"><Timeline entries={entries} edit={edit} preview/><Breakdown entries={entries}/></div>
    </>}
