@@ -13,6 +13,15 @@ import {
   update,
   type Journal,
 } from '@/entities/journal'
+// Keep each field's form controls mounted when its position changes.
+// The template schema strips editorKey before storing the published version.
+function draftField(field: Field) {
+  return { ...field, editorKey: crypto.randomUUID() }
+}
+function createDraft(source: Template) {
+  return { ...source, fields: source.fields.map(draftField) }
+}
+
 function editQuestions(f: Field) {
   return f.questions
     .map((q) => [q.text, ...q.options.map((o) => o.label + '=' + o.score)].join(' | '))
@@ -22,7 +31,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
   const [id, choose] = useState('state')
   const versions = data.templates.filter((t) => t.id === id)
   const current = versions.at(-1) ?? data.templates[0]
-  const [draft, set] = useState<Template>()
+  const [draft, set] = useState<ReturnType<typeof createDraft>>()
 
   const [error, warn] = useState('')
   const change = (i: number, patch: Partial<Field>) =>
@@ -57,13 +66,15 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             <button className="primary" onClick={() => run(current)}>
               Пройти опрос
             </button>
-            <button className="secondary" onClick={() => set(current)}>
+            <button className="secondary" onClick={() => set(createDraft(current))}>
               Изменить
             </button>
             <button
               className="link"
               onClick={() =>
-                set({ ...current, id: crypto.randomUUID(), name: current.name + ' — копия' })
+                set(
+                  createDraft({ ...current, id: crypto.randomUUID(), name: current.name + ' — копия' }),
+                )
               }
             >
               Создать копию
@@ -184,19 +195,14 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
       </label>
       <AppearancePicker value={draft} fallback="ChartLine" />
       {draft.fields.map((f, i) => (
-        <div className="panel box stack" key={i}>
+        <div className="panel box stack" key={f.editorKey}>
           <input
             required
             placeholder="Название метрики"
             value={f.name}
             onChange={(e) => change(i, { name: e.target.value })}
           />
-          <AppearancePicker
-            key={i + '-' + draft.fields.length}
-            value={f}
-            prefix={'field' + i}
-            fallback="Target"
-          />
+          <AppearancePicker value={f} prefix={'field' + i} fallback="Target" />
           <select
             value={f.kind}
             onChange={(e) =>
@@ -245,7 +251,9 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
       <button
         type="button"
         className="secondary"
-        onClick={() => set({ ...draft, fields: [...draft.fields, { ...makeField('Поле'), name: '' }] })}
+        onClick={() =>
+          set({ ...draft, fields: [...draft.fields, draftField({ ...makeField('Поле'), name: '' })] })
+        }
       >
         + Добавить метрику
       </button>
