@@ -2,7 +2,7 @@ import { BookOpen, CodeXml, Coffee, Footprints, Dumbbell, Headphones, Sigma, Sun
 import { useState, useRef } from 'react'
 import { ChevronLeft, ChevronRight, Clock3, Pencil, Play, Sparkles, Pause, Square, ArrowRight, GraduationCap, ListFilter } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { duration, hhmm, groups, metrics, distribution, type Entry, type Activity } from './demo'
+import { duration, hhmm, groupOf, metrics, distribution, type Entry, type Activity } from './demo'
 
 export function SymbolIcon({item}:{item:Activity}){const Icon=({BookOpen,CodeXml,Coffee,Footprints,Dumbbell,Headphones,Sigma,Sun})[item.icon];return <Icon size={19}/>}
 export function Hero({cards, start, active, seconds, paused, pause, stop}: {
@@ -20,7 +20,7 @@ export function Hero({cards, start, active, seconds, paused, pause, stop}: {
     <h2 aria-live="polite">{item.title}</h2>
     <div className="meta flex items-center gap-2">
       {item.group==='study'? <GraduationCap size={18}/> : <SymbolIcon item={item}/>}
-      {groups[item.group].name}<span>·</span>{item.subject}
+      {groupOf(item).name}<span>·</span>{item.subject}
       <i/><Clock3 size={15}/>{item.minutes} мин
     </div>
     <div className="flex items-center gap-3 mt-6">
@@ -67,9 +67,9 @@ export function Timeline({entries,edit,preview=false}:{entries:Entry[],edit:(e:E
  return <section className="panel box">
   <div className="heading"><h2>Лента дня</h2>{preview?<Link className="link" to="/activities">Все записи <ArrowRight size={16}/></Link>:
     <button className="link" onClick={()=>setFilter(!filter)}><ListFilter size={16}/>Фильтр</button>}</div>
-  {filter && <select aria-label="Группа" value={group} onChange={e=>setGroup(e.target.value)}><option value="">Все группы</option>{Object.entries(groups).map(([k,g])=><option key={k} value={k}>{g.name}</option>)}</select>}
+  {filter && <select aria-label="Группа" value={group} onChange={e=>setGroup(e.target.value)}><option value="">Все группы</option>{Array.from(new Map(entries.map(e=>[e.activity.group,groupOf(e.activity)]))).map(([k,g])=><option key={k} value={k}>{g.name}</option>)}</select>}
   {rows.slice(0,preview ? 4 : undefined).map(e=>{
-    const g=groups[e.activity.group]
+    const g=groupOf(e.activity)
     return <button className="entry" key={e.id} onClick={()=>edit(e)}>
      <span className="symbol" style={{color:g.color}}><SymbolIcon item={e.activity}/></span>
      <span className="grow"><b>{e.activity.title}</b><small>{g.name}</small></span>

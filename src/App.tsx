@@ -1,3 +1,4 @@
+import {Catalog} from "./Catalog"
 import {DayForm,DayStrip,Schedule} from "./Day"
 import {today} from "./day"
 import {demo} from "./db"
@@ -8,7 +9,7 @@ import { Link, NavLink, useLocation, Navigate } from 'react-router-dom'
 import { LayoutDashboard, Activity as Pulse, SquareCheckBig, ChartNoAxesCombined, CalendarDays, Settings, ListChecks, Moon, Sun, Monitor, Ellipsis, X, Plus, Info } from 'lucide-react'
 import { Backup, update, useJournal, mode, type Journal } from "./db"
 import { SymbolIcon, Hero, Timeline, Breakdown, StateCards } from './Dashboard'
-import { activities, initialEntries, metrics, picks, hhmm, minutesOfDay, overlaps, type Activity, type Entry } from './demo'
+import { initialEntries, metrics, picks, hhmm, minutesOfDay, overlaps, type Activity, type Entry } from './demo'
 
 declare const __BUILD_SHA__:string
 const pages=[
@@ -57,7 +58,7 @@ function JournalApp({data}:{data:Journal}){
  const [form,setForm]=useState<Template>()
  const [entry,select]=useState<Entry>()
  const [error,warn]=useState('')
- const {values}=data
+ const {values,catalog:activities}=data
  const entries=data.entries.filter(e=>!e.date||e.date===today())
  const save=(entries:Entry[])=>update(d=>d.entries=[...d.entries.filter(e=>e.date&&e.date!==today()),...entries])
  const rate=(values:number[])=>update(d=>d.values=values)
@@ -90,6 +91,7 @@ function JournalApp({data}:{data:Journal}){
     <div className="columns"><Timeline entries={entries} edit={edit} preview/><Breakdown entries={entries}/></div>
    </>}
    {(path==='/activities'||path==='/calendar')&&<Timeline entries={entries} edit={edit}/>}
+   {path==='/activities'&&<Catalog data={data} start={start}/>}
    {path==='/analytics'&&<Breakdown entries={entries}/>}
    {path==='/metrics'&&<Builder data={data} run={t=>{setForm(t);open(t.name)}}/>}
    {path==='/tasks'&&<section className="panel box stack">{picks.map(a=><Link className="entry" key={a.title} to="/" onClick={()=>start(a)}><SymbolIcon item={a}/>{a.title}<small>{a.minutes} мин</small></Link>)}</section>}

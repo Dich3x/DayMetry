@@ -4,16 +4,17 @@ import Dexie, {type EntityTable} from 'dexie'
 import {useLiveQuery} from 'dexie-react-hooks'
 import {z} from 'zod'
 import {useState} from 'react'
-import { initialEntries, metrics } from './demo'
+import { activities, initialEntries, metrics } from './demo'
 
 export const activity=z.object({
- title:z.string().min(1), subject:z.string(),group:z.enum(['study','work','rest','sport']),
+ title:z.string().min(1), subject:z.string(),group:z.string().min(1),groupName:z.string().optional(),color:z.string().optional(),template:z.string().optional(),
  minutes:z.number().positive(),icon:z.enum(['BookOpen','CodeXml','Coffee','Footprints','Dumbbell','Headphones','Sigma','Sun'])
 })
 export const entry=z.object({id:z.string(),activity,start:z.number().min(0),duration:z.number().positive(),date:z.string().optional()})
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ catalog:z.array(activity).default(activities), customGroups:z.record(z.string(),z.object({name:z.string(),color:z.string()})).default({}),
  days:z.array(daySchema).default([]),morning:z.string().default(""),evening:z.string().default(""),
  templates:z.array(template).min(1).default(defaults),observations:z.array(observation).default([]),
  entries:z.array(entry),

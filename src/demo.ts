@@ -1,7 +1,7 @@
 import {
   Zap, Flame, Focus, Smile, HeartPulse } from 'lucide-react'
 
-export const groups = {
+export const groups:Record<string,{name:string;color:string}> = {
   study: { name: 'Учёба', color: '#7466f4' },
   work: { name: 'Работа', color: '#4c9df8' },
   rest: { name: 'Отдых', color: '#36b99b' },
@@ -46,9 +46,13 @@ export function hhmm(minutes: number) {
   return [Math.floor(minutes / 60) % 24, minutes % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 export function minutesOfDay(date: Date) { return date.getHours() * 60 + date.getMinutes() }
+export function groupOf(a:Activity){
+ return groups[a.group]??{name:a.groupName||a.group,color:a.color||'#675ddd'}
+}
+export function templateOf(a:Activity){return a.template??({study:'work',work:'work',rest:'rest',sport:'sport'}[a.group]||'state')}
 export function distribution(entries: Entry[]) {
-  return (Object.keys(groups) as Group[]).map(key => ({
-    ...groups[key],
+  return Array.from(new Set(entries.map(e=>e.activity.group))).map(key => ({
+    ...groupOf(entries.find(e=>e.activity.group===key)!.activity),
     minutes: entries.reduce((sum, e) => sum + (e.activity.group === key ? e.duration : 0), 0),
   })).filter(item => item.minutes).sort((a,b) => b.minutes - a.minutes)
 }
