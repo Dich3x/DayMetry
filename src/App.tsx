@@ -1,3 +1,4 @@
+import {FinishForm,SessionForm,useTimer} from "./Sessions"
 import {Catalog} from "./Catalog"
 import {DayForm,DayStrip,Schedule} from "./Day"
 import {today} from "./day"
@@ -23,11 +24,11 @@ const pages=[
 ] as const
 const themes=[['light','Светлая',Sun],['system','Системная',Monitor],['dark','Тёмная',Moon]] as const
 
-export function Modal({title,close,children}:{title:string,close:()=>void,children:ReactNode}){
+export function Modal({title,close,children,required}:{required?:boolean,title:string,close:()=>void,children:ReactNode}){
  const ref=useRef<HTMLDialogElement>(null)
  useEffect(()=>{const dialog=ref.current!;dialog.showModal();return ()=>dialog.close()},[])
- return <dialog ref={ref} aria-label={title} onCancel={close} onClick={e=>{if(e.target===ref.current) close()}}>
-   <div className="p-6"><div className="heading mb-5"><h2>{title}</h2><button aria-label="Закрыть" onClick={close}><X size={21}/></button></div>{children}</div>
+ return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current) close()}}>
+   <div className="p-6"><div className="heading mb-5"><h2>{title}</h2>{!required&&<button aria-label="Закрыть" onClick={close}><X size={21}/></button>}</div>{children}</div>
  </dialog>
 }
 
@@ -60,20 +61,13 @@ function JournalApp({data}:{data:Journal}){
  const [error,warn]=useState('')
  const {values,catalog:activities}=data
  const entries=data.entries.filter(e=>!e.date||e.date===today())
- const save=(entries:Entry[])=>update(d=>d.entries=[...d.entries.filter(e=>e.date&&e.date!==today()),...entries])
- const rate=(values:number[])=>update(d=>d.values=values)
- const [active,setActive]=useState<Activity>()
- const [now,tick]=useState(Date.now())
- const [startTime,stamp]=useState(0)
- const [elapsed,hold]=useState(0)
- useEffect(()=>{const id=setInterval(()=>tick(Date.now()),1000);return ()=>clearInterval(id)},[])
+ const timer=useTimer(data)
+ const {active,start}=timer
  useEffect(()=>{window.scrollTo(0,0);document.title=(page?.[1]||'Сегодня')+' · DayMetry'},[page])
  if(!page)return <Navigate to="/" replace/>
- const seconds=Math.floor((elapsed+(startTime?now-startTime:0))/1000)
  const close=()=>{setForm(undefined);open('');warn('')}
  const edit=(e?:Entry)=>{select(e);open('Записать результат')}
- const date=new Date(now).toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
- const start=(a:Activity)=>{if(active)return; setActive(a);tick(Date.now());stamp(Date.now());hold(0)}
+ const date=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
  const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Schedule data={data}/><Backup data={data}/></div>
  return <>
   <Navigation showInfo={()=>open(mode)}/>
@@ -82,11 +76,11 @@ function JournalApp({data}:{data:Journal}){
     <div className="page-title"><h1>{page[1]}</h1><span>{date}</span></div>
     <button className="secondary" onClick={()=>edit()}><Plus size={18}/>Записать<span className="hidden sm:inline">результат</span></button>
    </header>
+   {active&&path!=='/'&&<Link className="link mb-4" to="/">{active.title} · {Math.floor(timer.seconds/60)} мин · К таймеру</Link>}
    {path==='/'&&<>
     {!demo&&<DayStrip data={data} busy={!!active} open={()=>open(data.days.at(-1)?.end===''?'Завершить день':'Начать день')}/>}
-    <Hero cards={picks} start={start} active={active} seconds={seconds} paused={!startTime}
-      pause={()=>{if(startTime){hold(elapsed+Date.now()-startTime);stamp(0)}else{tick(Date.now());stamp(Date.now())}}}
-      stop={()=>{edit({activity:active!,duration:Math.max(1,Math.ceil(seconds/60)),start:Math.max(0,minutesOfDay(new Date())-Math.ceil(seconds/60)),id:crypto.randomUUID()});setActive(undefined);stamp(0)}}/>
+    <Hero cards={picks} {...timer}/>
+    {active&&<div className="heading mt-3"><span>{timer.over?'Время вышло · таймер продолжает идти':'До цели '+Math.ceil((active.minutes*60-timer.seconds)/60)+' мин'}</span><button className="link" onClick={()=>timer.select(true)}>Сменить занятие</button></div>}
     <StateCards values={values} edit={()=>open('Моё состояние')}/>
     <div className="columns"><Timeline entries={entries} edit={edit} preview/><Breakdown entries={entries}/></div>
    </>}
@@ -101,19 +95,9 @@ function JournalApp({data}:{data:Journal}){
    {['Начать день','Завершить день'].includes(modal)&&<DayForm data={data} close={close}/>}
    {modal===mode&&settings}
    {(form||modal==='Моё состояние')&&<Survey form={form??latest(data.templates)[0]} quick={!form} event={modal} done={async o=>{await update(d=>commitSurvey(d,o));close()}}/>}
-   {modal==='Записать результат'&&<form className="stack" onSubmit={e=>{
-    e.preventDefault();const data=new FormData(e.currentTarget)
-    const [h,m]=String(data.get('time')).split(':').map(Number)
-    const row={date:today(),id:entry?.id??crypto.randomUUID(),activity:activities[Number(data.get('activity'))],start:h*60+m,duration:Number(data.get('duration'))}
-    if(overlaps(entries,row))return warn('В это время уже есть запись. Измените начало или длительность.')
-    save([...entries.filter(e=>e.id!==row.id),row]);close()
-   }}>
-    <label>Деятельность<select name="activity" defaultValue={entry?activities.indexOf(entry.activity):0}>{activities.map((a,i)=><option key={i} value={i}>{a.title}</option>)}</select></label>
-    <label>Начало<input required type="time" name="time" defaultValue={hhmm(entry?.start??minutesOfDay(new Date()))}/></label>
-    <label>Длительность, мин<input required name="duration" type="number" defaultValue={entry?.duration??30} min="1" max="1440"/></label>
-    {error&&<p role="alert">{error}</p>}
-    <button className="primary">Сохранить</button>
-   </form>}
+   {modal==='Записать результат'&&<SessionForm data={data} entry={entry} close={close}/>}
   </Modal>}
+  {timer.switching&&<Modal title="Сменить занятие" close={()=>timer.select(false)}><div className="stack">{activities.map(a=><button key={a.title} className="secondary" onClick={()=>start(a)}>{a.title}</button>)}</div></Modal>}
+  {data.pending&&<Modal title="После занятия" close={()=>{}} required><FinishForm data={data}/></Modal>}
  </>
 }

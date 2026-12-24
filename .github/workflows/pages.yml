@@ -37,6 +37,9 @@ jobs:
           echo "### $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           grep '^| [0-9]' README.md >> "$GITHUB_STEP_SUMMARY"
   publish:
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest

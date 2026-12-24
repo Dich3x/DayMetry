@@ -10,10 +10,13 @@ export const activity=z.object({
  title:z.string().min(1), subject:z.string(),group:z.string().min(1),groupName:z.string().optional(),color:z.string().optional(),template:z.string().optional(),
  minutes:z.number().positive(),icon:z.enum(['BookOpen','CodeXml','Coffee','Footprints','Dumbbell','Headphones','Sigma','Sun'])
 })
-export const entry=z.object({id:z.string(),activity,start:z.number().min(0),duration:z.number().positive(),date:z.string().optional()})
+const intervals=z.array(z.tuple([z.number(),z.number().nullable()])).min(1)
+export const entry=z.object({intervals:intervals.optional(),note:z.string().optional(),id:z.string(),activity,start:z.number().min(0),duration:z.number().positive(),date:z.string().optional()})
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ timer:z.object({activity,intervals,notified:z.boolean()}).optional(),
+ pending:z.object({id:z.string(),version:z.string(),next:activity.optional()}).optional(),
  catalog:z.array(activity).default(activities), customGroups:z.record(z.string(),z.object({name:z.string(),color:z.string()})).default({}),
  days:z.array(daySchema).default([]),morning:z.string().default(""),evening:z.string().default(""),
  templates:z.array(template).min(1).default(defaults),observations:z.array(observation).default([]),

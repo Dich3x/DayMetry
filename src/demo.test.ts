@@ -26,3 +26,9 @@ import {sleepMinutes} from './day'
 test('сон с засыпанием после полуночи',()=>{
  expect(sleepMinutes('2026-02-02T00:10','2026-02-02T07:40')).toBe(450)
 })
+import {elapsed,pauseTimer,type Timer} from './timer'
+test('паузы исключаются, отсчёт после цели продолжается',()=>{
+ const t:Timer={activity:initialEntries[0].activity,notified:false,intervals:[[0,null]]}
+ pauseTimer(t,1000);expect(elapsed(t,6000)).toBe(1000)
+ pauseTimer(t,6000);expect(elapsed(t,3600000)).toBe(3595000)
+})
