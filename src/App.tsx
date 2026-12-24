@@ -1,3 +1,4 @@
+import {SyncPanel,useSync} from "./SyncPanel"
 import { lazy,Suspense } from "react"
 const Analytics=lazy(()=>import("./Analytics"))
 import {recommendations} from "./recommend"
@@ -59,6 +60,7 @@ export default function App(){
  const data=useJournal();return data?<JournalApp data={data}/>:<p className="p-8">Открываем дневник…</p>
 }
 function JournalApp({data}:{data:Journal}){
+ useSync()
  const path=useLocation().pathname
  const page=pages.find(p=>p[0]===path)
  const [modal,open]=useState('')
@@ -74,7 +76,7 @@ function JournalApp({data}:{data:Journal}){
  const close=()=>{setForm(undefined);open('');warn('')}
  const edit=(e?:Entry)=>{select(e);open('Записать результат')}
  const date=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
- const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Preferences data={data}/><Schedule data={data}/><Backup data={data}/></div>
+ const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Preferences data={data}/><Schedule data={data}/><Backup data={data}/>{!demo&&<SyncPanel data={data}/>}</div>
  return <>
   <Navigation showInfo={()=>open(mode)}/>
   <main>
