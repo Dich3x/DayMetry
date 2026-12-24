@@ -48,3 +48,10 @@ test('ограничение времени и усталость меняют �
  const data={tasks:[],goals:[],plans:[],values:[2,3,2],catalog:activities.slice(0,3),weights:Array(10).fill(1),entries:[],available:20} as unknown as Journal
  expect(recommendations(data,new Date())[0].title).toBe('Прогулка')
 })
+import {bars,periodBounds,total} from './analysis'
+test('диапазон обрезает начало и конец занятий',()=>{
+ const [a,b]=periodBounds('2024-02-29','День')
+ const rows=initialEntries.map(e=>({...e,date:'2024-02-29'}))
+ expect(total(clip(rows,a+9.5*3600000,a+10.25*3600000))).toBe(35)
+ expect(bars(rows,a,b).reduce((s,x)=>s+x.minutes,0)).toBe(225)
+})

@@ -68,7 +68,7 @@ type Block={name:string;start:number;end:number;color:string;action:()=>void}
 function Ruler({planned,actual,date}:{planned:Block[],actual:Block[],date:string}){
  const [full,set]=useState(false)
  const all=[...planned,...actual]
- const first=full?0:Math.max(0,Math.floor(Math.min(9*60,...all.map(x=>x.start))/60)-1)
+ const first=full?0:Math.max(0,Math.floor(Math.min(9*60,...all.map(x=>x.start))/60))
  const last=full?24:Math.min(24,Math.ceil(Math.max(17*60,...all.map(x=>x.end))/60)+1)
  const columns=[lanes(planned),lanes(actual)]
  const now=minutesOfDay(new Date())
@@ -83,8 +83,8 @@ function Ruler({planned,actual,date}:{planned:Block[],actual:Block[],date:string
       {rows.map(({name,start,end,color,action,lane},i)=>{
         const times=hhmm(start)+' – '+(end===1440?'24:00':hhmm(end))
         return <button key={i} className="block-time" onClick={action} aria-label={name+' '+times} title={name+' · '+times} style={{
-          top:(start-first*60)*1.5,height:Math.max(29,(end-start)*1.5-2),left:(lane/count*100)+'%',width:100/count+'%',borderColor:color,background:'color-mix(in srgb,'+color+' 14%,var(--panel))'
-        }}><small>{times}</small><b>{name}</b></button>
+          top:(start-first*60)*1.5,height:Math.max(22,(end-start)*1.5-2),left:(lane/count*100)+'%',width:100/count+'%',borderColor:color,background:'color-mix(in srgb,'+color+' 14%,var(--panel))'
+        }}><small>{times}</small>{end-start>=20&&<b>{name}</b>}</button>
       })}
      </div>)}
      {date===today()&&now>first*60&&now<last*60&&<div className="now-line" style={{top:(now-first*60)*1.5}}/>}

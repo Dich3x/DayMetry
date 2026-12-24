@@ -58,7 +58,7 @@ export function lanes<T extends {start:number;end:number}>(items:T[]){
  const rows=items.slice().sort((a,b)=>a.start-b.start).map(item=>{
   const slot=ends.findIndex(x=>x<=item.start)
   const lane=slot<0?ends.length:slot
-  ends[lane]=Math.max(item.end,item.start+20)
+  ends[lane]=Math.max(item.end,item.start+15)
   return {...item,lane}
  })
  return {rows,count:Math.max(1,ends.length)}

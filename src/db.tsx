@@ -33,7 +33,7 @@ export const demo=localStorage.getItem('profile')!=='personal'
 export const mode=demo?'Демо-режим':'Личный дневник'
 const db = new Dexie('daymetry-'+(demo?'demo':'personal')) as Dexie & {journal: EntityTable<{id:string;data:Journal},'id'>}
 db.version(1).stores({journal:'id'})
-const seed=()=>schema.parse({entries:demo?initialEntries.map(e=>({...e,date:today()})):[],values:metrics.map(m=>demo?m.values.at(-1):null)})
+const seed=()=>schema.parse({plans:demo?examplePlans():[],entries:demo?initialEntries.map(e=>({...e,date:today()})):[],values:metrics.map(m=>demo?m.values.at(-1):null)})
 async function read(){const row=await db.journal.get('current');return row?schema.parse(row.data):seed()}
 export function useJournal(){return useLiveQuery(read,[],undefined)}
 export async function update(change:(data:Journal)=>void){
@@ -67,4 +67,7 @@ export function Backup({data}:{data:Journal}){
     }catch{setError('Не удалось восстановить копию. Проверьте формат и версию файла.')}
   }}/></label>{error&&<p role="alert">{error}</p>}
  </section>
+}
+function examplePlans(){
+ return [3,4,2].map((index,i)=>({name:activities[index].title,id:'demo-'+i,task:'',habit:false,repeat:'Один раз',start:[450,525,615][i],minutes:[30,75,90][i],date:today(),done:[],skip:[]}))
 }

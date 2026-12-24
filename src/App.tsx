@@ -1,3 +1,5 @@
+import { lazy,Suspense } from "react"
+const Analytics=lazy(()=>import("./Analytics"))
 import {recommendations} from "./recommend"
 import {Preferences} from "./Preferences"
 import {Calendar} from "./Calendar"
@@ -92,7 +94,7 @@ function JournalApp({data}:{data:Journal}){
    {path==='/calendar'&&<Calendar data={data} start={start} edit={edit}/> }
    {path==='/activities'&&<Timeline entries={entries} edit={edit}/>}
    {path==='/activities'&&<Catalog data={data} start={start}/>}
-   {path==='/analytics'&&<Breakdown entries={entries}/>}
+   {path==='/analytics'&&<Suspense fallback={<p>Расчёт…</p>}><Analytics data={data}/></Suspense>}
    {path==='/metrics'&&<Builder data={data} run={t=>{setForm(t);open(t.name)}}/>}
    {path==='/tasks'&&<Tasks data={data} start={start}/>}
    {path==='/settings'&&settings}
