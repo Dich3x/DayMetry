@@ -1,3 +1,4 @@
+import {daySchema,today} from "./day"
 import {defaults,observation,template} from "./survey"
 import Dexie, {type EntityTable} from 'dexie'
 import {useLiveQuery} from 'dexie-react-hooks'
@@ -13,6 +14,7 @@ export const entry=z.object({id:z.string(),activity,start:z.number().min(0),dura
 export type Entry=z.infer<typeof entry>
 export type Activity=z.infer<typeof activity>
 export const schema=z.object({
+ days:z.array(daySchema).default([]),morning:z.string().default(""),evening:z.string().default(""),
  templates:z.array(template).min(1).default(defaults),observations:z.array(observation).default([]),
  entries:z.array(entry),
  values:z.array(z.number().min(0).max(10).nullable()).length(5),
@@ -22,7 +24,7 @@ export const demo=localStorage.getItem('profile')!=='personal'
 export const mode=demo?'Демо-режим':'Личный дневник'
 const db = new Dexie('daymetry-'+(demo?'demo':'personal')) as Dexie & {journal: EntityTable<{id:string;data:Journal},'id'>}
 db.version(1).stores({journal:'id'})
-const seed=()=>schema.parse({entries:demo?initialEntries:[],values:metrics.map(m=>demo?m.values.at(-1):null)})
+const seed=()=>schema.parse({entries:demo?initialEntries.map(e=>({...e,date:today()})):[],values:metrics.map(m=>demo?m.values.at(-1):null)})
 async function read(){const row=await db.journal.get('current');return row?schema.parse(row.data):seed()}
 export function useJournal(){return useLiveQuery(read,[],undefined)}
 export async function update(change:(data:Journal)=>void){

@@ -22,3 +22,7 @@ test('нормализация учитывает отрицательные б�
  expect(score(qs,[2,0,2])).toBe(0)
  expect(score(qs,[0,2,0])).toBe(10)
 })
+import {sleepMinutes} from './day'
+test('сон с засыпанием после полуночи',()=>{
+ expect(sleepMinutes('2026-02-02T00:10','2026-02-02T07:40')).toBe(450)
+})

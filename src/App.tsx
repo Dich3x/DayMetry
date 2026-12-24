@@ -1,3 +1,6 @@
+import {DayForm,DayStrip,Schedule} from "./Day"
+import {today} from "./day"
+import {demo} from "./db"
 import {Builder,Survey,commitSurvey} from "./Surveys"
 import {latest,type Template} from "./survey"
 import { useState, useEffect, useRef, type ReactNode } from 'react'
@@ -54,8 +57,9 @@ function JournalApp({data}:{data:Journal}){
  const [form,setForm]=useState<Template>()
  const [entry,select]=useState<Entry>()
  const [error,warn]=useState('')
- const {entries,values}=data
- const save=(entries:Entry[])=>update(d=>d.entries=entries)
+ const {values}=data
+ const entries=data.entries.filter(e=>!e.date||e.date===today())
+ const save=(entries:Entry[])=>update(d=>d.entries=[...d.entries.filter(e=>e.date&&e.date!==today()),...entries])
  const rate=(values:number[])=>update(d=>d.values=values)
  const [active,setActive]=useState<Activity>()
  const [now,tick]=useState(Date.now())
@@ -69,7 +73,7 @@ function JournalApp({data}:{data:Journal}){
  const edit=(e?:Entry)=>{select(e);open('Записать результат')}
  const date=new Date(now).toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})
  const start=(a:Activity)=>{if(active)return; setActive(a);tick(Date.now());stamp(Date.now());hold(0)}
- const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Backup data={data}/></div>
+ const settings=<div className="stack"><section className="panel box stack"><h2>Оформление</h2><Theme/><small>Сборка {__BUILD_SHA__}</small></section><Schedule data={data}/><Backup data={data}/></div>
  return <>
   <Navigation showInfo={()=>open(mode)}/>
   <main>
@@ -78,6 +82,7 @@ function JournalApp({data}:{data:Journal}){
     <button className="secondary" onClick={()=>edit()}><Plus size={18}/>Записать<span className="hidden sm:inline">результат</span></button>
    </header>
    {path==='/'&&<>
+    {!demo&&<DayStrip data={data} busy={!!active} open={()=>open(data.days.at(-1)?.end===''?'Завершить день':'Начать день')}/>}
     <Hero cards={picks} start={start} active={active} seconds={seconds} paused={!startTime}
       pause={()=>{if(startTime){hold(elapsed+Date.now()-startTime);stamp(0)}else{tick(Date.now());stamp(Date.now())}}}
       stop={()=>{edit({activity:active!,duration:Math.max(1,Math.ceil(seconds/60)),start:Math.max(0,minutesOfDay(new Date())-Math.ceil(seconds/60)),id:crypto.randomUUID()});setActive(undefined);stamp(0)}}/>
@@ -91,12 +96,13 @@ function JournalApp({data}:{data:Journal}){
    {path==='/settings'&&settings}
   </main>
   {modal&&<Modal title={modal} close={close}>
+   {['Начать день','Завершить день'].includes(modal)&&<DayForm data={data} close={close}/>}
    {modal===mode&&settings}
    {(form||modal==='Моё состояние')&&<Survey form={form??latest(data.templates)[0]} quick={!form} event={modal} done={async o=>{await update(d=>commitSurvey(d,o));close()}}/>}
    {modal==='Записать результат'&&<form className="stack" onSubmit={e=>{
     e.preventDefault();const data=new FormData(e.currentTarget)
     const [h,m]=String(data.get('time')).split(':').map(Number)
-    const row={id:entry?.id??crypto.randomUUID(),activity:activities[Number(data.get('activity'))],start:h*60+m,duration:Number(data.get('duration'))}
+    const row={date:today(),id:entry?.id??crypto.randomUUID(),activity:activities[Number(data.get('activity'))],start:h*60+m,duration:Number(data.get('duration'))}
     if(overlaps(entries,row))return warn('В это время уже есть запись. Измените начало или длительность.')
     save([...entries.filter(e=>e.id!==row.id),row]);close()
    }}>
