@@ -1,3 +1,4 @@
+import {NotionPanel} from "./NotionPanel"
 import {useEffect,useState} from 'react'
 import {connect,download,synchronize,resolveConflict,useSyncState,validate,type Journal} from './db'
 import {endpoint} from './sync'
@@ -46,6 +47,7 @@ export function SyncPanel({data}:{data:Journal}){
       }}>{remote?'Сервер':'Это устройство'} · {copy.entries.length} записей {copy.timer?.activity.title}</button>
      })}
     </div>:<button className="link" onClick={synchronize}>Обновить сейчас</button>}
+    {!meta.conflict&&<NotionPanel server={meta.endpoint} data={data}/>}
     <button className="secondary" onClick={()=>connect()}>Отключить сервер</button>
    </>}
  </section>

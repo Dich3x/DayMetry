@@ -55,3 +55,10 @@ test('диапазон обрезает начало и конец заняти�
  expect(total(clip(rows,a+9.5*3600000,a+10.25*3600000))).toBe(35)
  expect(bars(rows,a,b).reduce((s,x)=>s+x.minutes,0)).toBe(225)
 })
+import {checkRelations,planning} from './notion'
+test('обмен с Notion не содержит личных записей и отклоняет дубликаты',()=>{
+ const data={tasks:[],projects:[],entries:initialEntries} as unknown as Journal
+ expect(planning(data)).toEqual({tasks:[],projects:[]})
+ const p={id:'a',name:'A',activity:'',goal:'',state:'Активен',from:'',until:''}
+ expect(()=>checkRelations({projects:[p,p],tasks:[]})).toThrow()
+})
