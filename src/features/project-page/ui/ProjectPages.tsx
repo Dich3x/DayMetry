@@ -81,7 +81,7 @@ export function ProjectPages({ projectId, pages }: { projectId: string; pages: D
               page={current}
               byId={tree.byId}
               open={open}
-              createChild={() => setDraft({ parentId: current.id })}
+              createChild={(position) => setDraft({ parentId: current.id, position })}
             />
           </article>
         </div>

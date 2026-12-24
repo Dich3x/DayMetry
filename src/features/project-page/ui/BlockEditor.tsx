@@ -1,63 +1,50 @@
-import { blockLabels } from './labels'
-import { useState } from 'react'
-import {
-  Heading2,
-  List,
-  SquareCheck,
-  TextQuote,
-  CodeXml,
-  Minus,
-  Type,
-  Paperclip,
-  FilePlus2,
-} from 'lucide-react'
+import { useRef, useState } from 'react'
 import {
   editPage,
-  textKind,
+  insertBlocks,
   textBlock,
   type Block,
+  type BlockPosition,
   type DocumentPage,
-  type TextKind,
 } from '@/entities/journal'
+import type { BlockKind } from '../model/commands'
 import { BlockRow } from './BlockRow'
+import { commands, tools } from './labels'
 
-const icons = {
-  heading: Heading2,
-  bullet: List,
-  todo: SquareCheck,
-  quote: TextQuote,
-  code: CodeXml,
-  paragraph: Type,
-}
 type EditorProps = {
   page: DocumentPage
   byId: Map<string, DocumentPage>
   open: (id: string) => void
-  createChild: () => void
+  createChild: (position?: BlockPosition) => void
 }
+
 export function BlockEditor({ page, byId, open, createChild }: EditorProps) {
   const [focus, setFocus] = useState<string>()
   const [settings, showSettings] = useState<string>()
-  function insert(kind: TextKind | 'divider', after?: string) {
+  const upload = useRef<HTMLInputElement>(null)
+  const filePosition = useRef<BlockPosition | undefined>(undefined)
+  function insert(kind: BlockKind, position?: BlockPosition) {
+    showSettings(undefined)
+    if (kind === 'page') return createChild(position)
+    if (kind === 'file') {
+      filePosition.current = position
+      upload.current?.click()
+      return
+    }
     const block: Block = kind === 'divider' ? { id: crypto.randomUUID(), kind } : textBlock(kind)
     if (kind !== 'divider') setFocus(block.id)
-    showSettings(undefined)
-    return editPage(page.id, (p) => {
-      const index = after ? p.blocks.findIndex((b) => b.id === after) : -1
-      p.blocks.splice(index === -1 ? p.blocks.length : index + 1, 0, block)
-    })
+    return editPage(page.id, (p) => insertBlocks(p.blocks, [block], position))
   }
-  async function attach(files: File[]) {
+  async function attach(files: File[], position?: BlockPosition) {
     if (!files.length) return
     const put = files.map((blob) => ({ id: crypto.randomUUID(), blob }))
-    await editPage(
-      page.id,
-      (p) => {
-        for (const { id, blob } of put)
-          p.blocks.push({ kind: 'file', id, name: blob.name, size: blob.size })
-      },
-      { put },
-    )
+    const blocks = put.map(({ id, blob }): Block => ({
+      kind: 'file',
+      id,
+      name: blob.name,
+      size: blob.size,
+    }))
+    await editPage(page.id, (p) => insertBlocks(p.blocks, blocks, position), { put })
   }
   return (
     <>
@@ -66,54 +53,44 @@ export function BlockEditor({ page, byId, open, createChild }: EditorProps) {
           <BlockRow
             pageId={page.id}
             key={block.id}
-            child={block.kind === 'page' ? byId.get(block.pageId) : undefined}
-            open={open}
             block={block}
             index={i}
             count={page.blocks.length}
+            child={block.kind === 'page' ? byId.get(block.pageId) : undefined}
+            open={open}
             focus={block.id === focus}
             expanded={settings === block.id}
             toggle={() => showSettings(settings === block.id ? undefined : block.id)}
-            insert={(kind) => insert(kind, block.id)}
+            insert={insert}
           />
         ))}
       </div>
       <div className="block-tools" role="group" aria-label="Добавить блок">
-        {textKind.options.map((kind) => {
-          const Icon = icons[kind]
+        {commands.map((kind) => {
+          const { icon: Icon, label } = tools[kind]
           return (
             <button key={kind} onClick={() => insert(kind)}>
               <Icon size={16} />
-              {blockLabels[kind]}
+              {label}
             </button>
           )
         })}
-        <button onClick={() => insert('divider')}>
-          <Minus size={16} />
-          Линия
-        </button>
-        <button onClick={createChild}>
-          <FilePlus2 size={16} />
-          Вложенная страница
-        </button>
-        <label>
-          <Paperclip size={16} />
-          Файл
-          <input
-            type="file"
-            className="sr-only"
-            multiple
-            aria-label="Прикрепить файлы"
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              e.target.value = ''
-              void attach(files)
-            }}
-          />
-        </label>
+        <input
+          ref={upload}
+          type="file"
+          hidden
+          multiple
+          aria-label="Прикрепить файлы"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? [])
+            e.target.value = ''
+            void attach(files, filePosition.current)
+          }}
+        />
       </div>
       <small className="mt-3">
-        Автосохранение в браузере · Вложения доступны на этом устройстве и в копии JSON.
+        <kbd>/</kbd> — выбор блока · Автосохранение в браузере · Вложения доступны на этом устройстве и в
+        копии JSON.
       </small>
     </>
   )

@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useOptimistic, useRef, useState } from 'react'
+import { startTransition, useOptimistic, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -16,13 +16,13 @@ import {
   textKind,
   type Block,
   type DocumentPage,
-  type TextBlock,
-  type TextKind,
+  type BlockPosition,
 } from '@/entities/journal'
 import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { download } from '@/shared/lib/download'
 import { blockLabels } from './labels'
+import { TextField } from './TextField'
 
 type RowProps = {
   child?: DocumentPage
@@ -34,52 +34,9 @@ type RowProps = {
   focus: boolean
   expanded: boolean
   toggle: () => void
-  insert: (kind: TextKind) => void
+  insert: (kind: Block['kind'], position?: BlockPosition) => void
 }
 
-function TextField({
-  block,
-  focus,
-  insert,
-  change,
-}: {
-  block: TextBlock
-  focus: boolean
-  insert: RowProps['insert']
-  change: (text: string) => void
-}) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  // Keep the caret stable while the live query delivers previous keystrokes.
-  useEffect(() => {
-    const input = ref.current
-    if (input && input !== document.activeElement) input.value = block.text
-  }, [block.text])
-  return (
-    <textarea
-      ref={ref}
-      autoFocus={focus}
-      rows={1}
-      placeholder={blockLabels[block.kind]}
-      aria-label={blockLabels[block.kind]}
-      defaultValue={block.text}
-      spellCheck={block.kind !== 'code'}
-      onChange={(e) => change(e.target.value)}
-      onKeyDown={(e) => {
-        const input = e.currentTarget
-        if (
-          e.key === 'Enter' &&
-          !e.shiftKey &&
-          !e.nativeEvent.isComposing &&
-          block.kind !== 'code' &&
-          input.selectionStart === input.value.length
-        ) {
-          e.preventDefault()
-          insert(block.kind === 'todo' || block.kind === 'bullet' ? block.kind : 'paragraph')
-        }
-      }}
-    />
-  )
-}
 export function BlockRow({
   pageId,
   child,
@@ -229,7 +186,11 @@ export function BlockRow({
           >
             <ArrowDown />
           </button>
-          <button className="round" aria-label="Вставить текст ниже" onClick={() => insert('paragraph')}>
+          <button
+            className="round"
+            aria-label="Вставить текст ниже"
+            onClick={() => insert('paragraph', { id })}
+          >
             <Plus />
           </button>
           {kind === 'page' ? (

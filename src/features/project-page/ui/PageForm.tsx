@@ -1,8 +1,8 @@
-import { deletePage, savePage, update, type PageTree } from '@/entities/journal'
+import { deletePage, savePage, update, type BlockPosition, type PageTree } from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 
-export type PageDraft = { id?: string; parentId: string }
+export type PageDraft = { id?: string; parentId: string; position?: BlockPosition }
 type FormProps = {
   projectId: string
   tree: PageTree
@@ -39,7 +39,13 @@ export function PageForm({ projectId, tree, draft, open, cancel }: FormProps) {
         const details = { projectId, title: String(fd.get('title')).trim(), ...readAppearance(fd) }
         let id = ''
         await update((d) => {
-          id = savePage(d.projectPages, details, String(fd.get('parent')), draft.id)
+          id = savePage(
+            d.projectPages,
+            details,
+            String(fd.get('parent') ?? draft.parentId),
+            draft.id,
+            draft.position,
+          )
         })
         open(id)
       }}
@@ -50,7 +56,7 @@ export function PageForm({ projectId, tree, draft, open, cancel }: FormProps) {
       </label>
       <label>
         Родительская страница
-        <select name="parent" defaultValue={draft.parentId}>
+        <select disabled={!!draft.position} name="parent" defaultValue={draft.parentId}>
           <option value="">Верхний уровень проекта</option>
           {options.map(({ page, depth }) => (
             <option key={page.id} value={page.id}>

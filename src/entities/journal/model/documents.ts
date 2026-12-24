@@ -40,3 +40,25 @@ export function moveBlock(blocks: Block[], id: string, offset: number) {
 export function attachments(pages: DocumentPage[]) {
   return pages.flatMap((p) => p.blocks.filter((b): b is Attachment => b.kind === 'file'))
 }
+
+// A command can wait for a file picker or a page name. Only consume it if
+// the source text is unchanged when the IndexedDB transaction runs.
+export type BlockPosition = { id: string; command?: { source: string; remaining: string } }
+export function insertBlocks(blocks: Block[], items: Block[], position?: BlockPosition) {
+  if (!items.length) return
+  const index = position ? blocks.findIndex((b) => b.id === position.id) : -1
+  if (index < 0) {
+    blocks.push(...items)
+    return
+  }
+  const row = blocks[index]
+  const command = position?.command
+  if (command && 'text' in row && row.text === command.source) {
+    if (!command.remaining.trim()) {
+      blocks.splice(index, 1, ...items)
+      return
+    }
+    row.text = command.remaining
+  }
+  blocks.splice(index + 1, 0, ...items)
+}

@@ -1,4 +1,4 @@
-import { textBlock, type DocumentPage } from './documents'
+import { insertBlocks, type BlockPosition, textBlock, type DocumentPage } from './documents'
 
 // The page block is the single source of truth for both parent and position.
 export function pageTree(pages: DocumentPage[]) {
@@ -43,7 +43,12 @@ export function pageTree(pages: DocumentPage[]) {
 
 export type PageTree = ReturnType<typeof pageTree>
 
-export function changeParent(pages: DocumentPage[], id: string, parentId: string) {
+export function changeParent(
+  pages: DocumentPage[],
+  id: string,
+  parentId: string,
+  position?: BlockPosition,
+) {
   const tree = pageTree(pages)
   const page = tree.byId.get(id)
   const before = tree.parents.get(id)
@@ -58,7 +63,7 @@ export function changeParent(pages: DocumentPage[], id: string, parentId: string
     before.updatedAt = Date.now()
   }
   if (after) {
-    after.blocks.push({ kind: 'page', id: crypto.randomUUID(), pageId: id })
+    insertBlocks(after.blocks, [{ kind: 'page', id: crypto.randomUUID(), pageId: id }], position)
     after.updatedAt = Date.now()
   }
 }
@@ -68,6 +73,7 @@ export function savePage(
   details: Pick<DocumentPage, 'projectId' | 'title' | 'icon' | 'color'>,
   parentId: string,
   existingId?: string,
+  position?: BlockPosition,
 ) {
   let page: DocumentPage
   if (existingId) {
@@ -78,7 +84,7 @@ export function savePage(
     page = { ...details, id: crypto.randomUUID(), blocks: [textBlock()], updatedAt: Date.now() }
     pages.push(page)
   }
-  changeParent(pages, page.id, parentId)
+  changeParent(pages, page.id, parentId, position)
   Object.assign(page, details, { updatedAt: Date.now() })
   return page.id
 }

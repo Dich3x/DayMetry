@@ -10,7 +10,7 @@
   flex-wrap: wrap;
 }
 .page-links button,
-.block-tools :is(button, label) {
+.block-tools button {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -25,7 +25,7 @@
 }
 .page-links button[aria-current='page'],
 .page-links button:hover,
-.block-tools :is(button, label):hover {
+.block-tools button:hover {
   background: var(--tint);
   color: var(--accent);
 }
@@ -131,14 +131,6 @@
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
-.block-tools label:focus-within {
-  outline: 2px solid var(--accent);
-}
-.block-tools input.sr-only {
-  width: 1px;
-  padding: 0;
-  border: none;
-}
 .block-settings {
   padding: 10px;
   border-radius: 12px;
@@ -172,7 +164,7 @@
   .paper {
     padding: 16px 0 0;
   }
-  .block-tools :is(button, label) {
+  .block-tools button {
     padding: 8px 9px;
   }
   .block-content {
