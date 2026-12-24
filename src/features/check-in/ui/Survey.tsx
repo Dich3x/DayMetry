@@ -1,3 +1,4 @@
+import { Mark } from '@/shared/ui/AppearancePicker'
 import { useState } from 'react'
 import { score, type Template, type Observation, type Journal, metrics } from '@/entities/journal'
 
@@ -82,7 +83,12 @@ export function Survey({
         if (f.kind === 'Тест' && !fast)
           return (
             <div className="stack" key={i}>
-              <h3>{f.name}</h3>
+              <h3>
+                <span className="inline-flex items-center gap-2">
+                  <Mark item={f} size={16} />
+                  {f.name}
+                </span>
+              </h3>
               {f.questions.map((q, j) => (
                 <fieldset key={j}>
                   <legend>{q.text}</legend>
@@ -100,7 +106,12 @@ export function Survey({
         if (f.kind === 'Несколько вариантов')
           return (
             <fieldset key={i}>
-              <legend>{f.name}</legend>
+              <legend>
+                <span className="inline-flex items-center gap-2">
+                  <Mark item={f} size={16} />
+                  {f.name}
+                </span>
+              </legend>
               {f.options.map((x) => (
                 <label className="choice" key={x}>
                   <input type="checkbox" name={name} value={x} />
@@ -112,7 +123,10 @@ export function Survey({
         if (f.kind === 'Один вариант' || f.kind === 'Да / нет')
           return (
             <label key={i}>
-              {f.name}
+              <span className="inline-flex items-center gap-2">
+                <Mark item={f} size={16} />
+                {f.name}
+              </span>
               <select name={name}>
                 <option value="">Не выбрано</option>
                 {(f.kind === 'Да / нет' ? ['Да', 'Нет'] : f.options).map((x) => (
@@ -124,7 +138,11 @@ export function Survey({
         const scale = ['Тест', 'Шкала'].includes(f.kind)
         return (
           <label key={i} className={scale ? 'flex justify-between items-center' : ''}>
-            {f.name} {f.unit}
+            <span className="inline-flex items-center gap-2">
+              <Mark item={f} size={16} />
+              {f.name}
+            </span>{' '}
+            {f.unit}
             <input
               name={name}
               type={f.kind === 'Время' ? 'time' : f.kind === 'Текст' ? 'text' : 'number'}

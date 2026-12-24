@@ -1,4 +1,8 @@
+import { Mark } from '@/shared/ui/AppearancePicker'
+import { MultiSelect } from '@/shared/ui/MultiSelect'
 import {
+  memberships,
+  matchesGroups,
   type Observation,
   spans,
   duration,
@@ -10,14 +14,6 @@ import {
   type Activity,
 } from '@/entities/journal'
 import {
-  BookOpen,
-  CodeXml,
-  Coffee,
-  Footprints,
-  Dumbbell,
-  Headphones,
-  Sigma,
-  Sun,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -34,8 +30,7 @@ import { useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 export function SymbolIcon({ item }: { item: Activity }) {
-  const Icon = { BookOpen, CodeXml, Coffee, Footprints, Dumbbell, Headphones, Sigma, Sun }[item.icon]
-  return <Icon size={19} />
+  return <Mark item={item} />
 }
 export function Hero({
   cards,
@@ -211,10 +206,8 @@ export function Timeline({
   preview?: boolean
 }) {
   const [filter, setFilter] = useState(false)
-  const [group, setGroup] = useState('')
-  const rows = entries
-    .filter((e) => !group || e.activity.group === group)
-    .sort((a, b) => b.start - a.start)
+  const [group, setGroup] = useState<string[]>([])
+  const rows = entries.filter((e) => matchesGroups(e.activity, group)).sort((a, b) => b.start - a.start)
   return (
     <section className="panel box">
       <div className="heading">
@@ -226,21 +219,23 @@ export function Timeline({
         ) : (
           <button className="link" onClick={() => setFilter(!filter)}>
             <ListFilter size={16} />
-            Фильтр
+            Фильтр {group.length || ''}
           </button>
         )}
       </div>
       {filter && (
-        <select aria-label="Группа" value={group} onChange={(e) => setGroup(e.target.value)}>
-          <option value="">Все группы</option>
-          {Array.from(new Map(entries.map((e) => [e.activity.group, groupOf(e.activity)]))).map(
-            ([k, g]) => (
-              <option key={k} value={k}>
-                {g.name}
-              </option>
-            ),
+        <MultiSelect
+          label="Группы"
+          values={group}
+          change={setGroup}
+          options={Array.from(
+            new Map(
+              entries.flatMap((e) =>
+                memberships(e.activity).map((g) => [g.id, { id: g.id, label: g.name }]),
+              ),
+            ).values(),
           )}
-        </select>
+        />
       )}
       {rows.slice(0, preview ? 4 : undefined).map((e) => {
         const g = groupOf(e.activity)
@@ -250,13 +245,15 @@ export function Timeline({
           .join(' – ')
         return (
           <button className="entry" key={e.id} onClick={() => edit(e)}>
-            <span className="symbol" style={{ color: g.color }}>
+            <span className="symbol" style={{ color: e.activity.color ?? g.color }}>
               <SymbolIcon item={e.activity} />
             </span>
             <span className="grow">
               <b>{e.activity.title}</b>
               <small>
-                {g.name}
+                {memberships(e.activity)
+                  .map((g) => g.name)
+                  .join(' · ')}
                 <span className="mobile-time"> · {range}</span>
               </small>
             </span>

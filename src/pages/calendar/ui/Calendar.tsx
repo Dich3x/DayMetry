@@ -1,3 +1,5 @@
+import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
+import { readAppearance } from '@/shared/lib/appearance'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, CalendarDays, Clock3 } from 'lucide-react'
 import {
@@ -34,6 +36,7 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
           <div key={g.id}>
             <div className="heading">
               <b>
+                <Mark item={g} />
                 {all[g.target]?.name ?? g.target} · {g.period}
               </b>
               <button
@@ -61,7 +64,12 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
             e.preventDefault()
             const form = e.currentTarget
             const values = Object.fromEntries(new FormData(form))
-            const g = goal.parse({ ...values, id: crypto.randomUUID(), amount: Number(values.amount) })
+            const g = goal.parse({
+              ...values,
+              ...readAppearance(new FormData(form)),
+              id: crypto.randomUUID(),
+              amount: Number(values.amount),
+            })
             await update((d) => d.goals.push(g))
             form.reset()
           }}
@@ -86,6 +94,7 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
             ))}
             <input type="number" min={1} required name="amount" placeholder="Количество" />
           </div>
+          <AppearancePicker fallback="Target" />
           <button className="primary">Добавить цель</button>
         </form>
       </details>
@@ -115,6 +124,7 @@ function PlanEditor({
         const [h, m] = String(fd.get('start')).split(':').map(Number)
         const task = data.tasks.find((t) => t.id === choice)
         const row = plan.parse({
+          ...readAppearance(fd),
           id: crypto.randomUUID(),
           start: h * 60 + m,
           minutes: Number(fd.get('minutes')),
@@ -133,6 +143,7 @@ function PlanEditor({
         close()
       }}
     >
+      <AppearancePicker value={edit} fallback="Calendar" />
       <h2>{edit ? 'Перенести этот блок' : 'Добавить в план'}</h2>
       <label className="choice">
         <input type="checkbox" checked={habit} onChange={(e) => toggle(e.target.checked)} />
@@ -325,7 +336,7 @@ export default function Calendar({
     name: p.name,
     start: i >= plans.length ? 0 : p.start,
     end: i >= plans.length ? p.start + p.minutes - 1440 : Math.min(1440, p.start + p.minutes),
-    color: '#7868f5',
+    color: p.color ?? '#7868f5',
     action: () => modify(p, i >= plans.length ? shift(date, -1) : date),
   }))
   const actual = rows.flatMap((row) =>
@@ -337,7 +348,7 @@ export default function Calendar({
           .join(', ') || row.activity.title,
       start: minutesOfDay(new Date(a)),
       end: b === to ? 1440 : minutesOfDay(new Date(b)),
-      color: groupOf(row.activity).color,
+      color: row.activity.color ?? groupOf(row.activity).color,
       action: () => edit(data.entries.find((e) => e.id === row.id)!),
     })),
   )
@@ -350,7 +361,7 @@ export default function Calendar({
         name: t.activity.title + (b ? ' · Пауза' : ' · Идёт'),
         start: minutesOfDay(new Date(Math.max(from, a))),
         end: end === to ? 1440 : minutesOfDay(new Date(end)),
-        color: groupOf(t.activity).color,
+        color: t.activity.color ?? groupOf(t.activity).color,
         action: () => {
           location.hash = '/'
         },
@@ -429,6 +440,7 @@ export default function Calendar({
                   }
                 />
                 <button className="grow text-left" onClick={() => modify(p)}>
+                  <Mark item={p} />
                   {hhmm(p.start)} · {p.name}
                   <small>{p.repeat}</small>
                 </button>

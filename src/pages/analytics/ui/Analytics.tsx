@@ -1,3 +1,5 @@
+import { FiltersPanel } from './FiltersPanel'
+import { filterEntries, emptyFilters } from '../model/filters'
 import { download } from '../../../shared/lib/download'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
@@ -21,23 +23,15 @@ export default function Analytics({ data }: { data: Journal }) {
   const [date, set] = useState(today())
   const [from, setFrom] = useState(today() + 'T00:00')
   const [to, setTo] = useState(local(new Date(periodBounds(today(), 'День')[1])))
-  const [group, select] = useState('')
-  const [activity, pick] = useState('')
-  const [project, setProject] = useState('')
-  const [task, setTask] = useState('')
-  const [method, setMethod] = useState('')
-  const [version, setVersion] = useState('')
+  const [filters, setFilters] = useState(emptyFilters)
+  const activeFilters = Object.values(filters).flat().length
   const [compare, toggle] = useState(true)
   const custom = period === 'Диапазон'
   const [a, b] = custom ? [Date.parse(from), Date.parse(to)] : periodBounds(date, period)
   const all = { ...groups, ...data.customGroups }
-  const tasks = data.tasks.filter((t) => !project || t.project === project)
-  const source = data.entries.filter(
-    (e) =>
-      (!group || e.activity.group === group) &&
-      (!activity || e.activity.title === activity) &&
-      ((!task && !project) ||
-        tasks.some((t) => (!task || t.id === task) && (e.links?.[t.id] || e.activity.taskId === t.id))),
+  const source = filterEntries(data, filters)
+  const constrained = [filters.groups, filters.activities, filters.tasks, filters.projects].some(
+    (ids) => ids.length > 0,
   )
   const controls = (
     <section className="panel box stack">
@@ -90,60 +84,8 @@ export default function Analytics({ data }: { data: Journal }) {
         </div>
       )}
       <details>
-        <summary>Фильтры и сравнение</summary>
-        <div className="fields mt-3">
-          <select aria-label="Группа" value={group} onChange={(e) => select(e.target.value)}>
-            <option value="">Все группы</option>
-            {Object.entries(all).map(([k, g]) => (
-              <option key={k} value={k}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Занятие" value={activity} onChange={(e) => pick(e.target.value)}>
-            <option value="">Все занятия</option>
-            {Array.from(new Set(data.entries.map((e) => e.activity.title))).map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Проект"
-            value={project}
-            onChange={(e) => {
-              setProject(e.target.value)
-              setTask('')
-            }}
-          >
-            <option value="">Все проекты</option>
-            {data.projects.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Задача" value={task} onChange={(e) => setTask(e.target.value)}>
-            <option value="">Все задачи</option>
-            {tasks.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.title}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Метод" value={method} onChange={(e) => setMethod(e.target.value)}>
-            <option value="">Все способы оценки</option>
-            <option>Быстро</option>
-            <option>Тест</option>
-            <option>Пропуск</option>
-          </select>
-          <select aria-label="Версия" value={version} onChange={(e) => setVersion(e.target.value)}>
-            <option value="">Все версии</option>
-            {data.templates.map((t) => (
-              <option key={t.version} value={t.version}>
-                {t.name} · {t.comment} {t.date ? format(t.date) : ''}
-              </option>
-            ))}
-          </select>
-        </div>
+        <summary>Фильтры и сравнение {activeFilters ? ' · ' + activeFilters : ''}</summary>
+        <FiltersPanel data={data} value={filters} change={setFilters} />
         <label className="choice">
           <input type="checkbox" checked={compare} onChange={() => toggle(!compare)} />
           Сравнить с предыдущим периодом
@@ -166,9 +108,9 @@ export default function Analytics({ data }: { data: Journal }) {
     (o) =>
       o.at >= a &&
       o.at < b &&
-      (!method || o.method === method) &&
-      (!version || o.version === version) &&
-      (!(task || group || project || activity) || rows.some((e) => e.id === o.session)),
+      (!filters.methods.length || filters.methods.includes(o.method)) &&
+      (!filters.versions.length || filters.versions.includes(o.version)) &&
+      (!constrained || rows.some((e) => e.id === o.session)),
   )
   const { changes, hours, distractions, difficulty } = summarize(obs, rows)
   const days = data.days.filter((d) => Date.parse(d.woke) >= a && Date.parse(d.woke) < b)

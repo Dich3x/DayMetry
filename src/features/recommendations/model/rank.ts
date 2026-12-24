@@ -1,4 +1,5 @@
 import {
+  matchesGroups,
   minutesOfDay,
   today,
   activityFor,
@@ -71,7 +72,7 @@ export function recommendations(data: Journal, now: Date) {
       )
     if (work >= 90 && rest && last?.activity.group !== 'rest')
       add(7, Math.min(14, work / 15), 'Время для перерыва')
-    for (const g of data.goals.filter((g) => g.target === a.title || g.target === a.group)) {
+    for (const g of data.goals.filter((g) => g.target === a.title || matchesGroups(a, [g.target]))) {
       const done = progress(data, g, date)
       add(
         8,

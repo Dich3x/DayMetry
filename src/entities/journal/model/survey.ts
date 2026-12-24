@@ -1,3 +1,4 @@
+import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import { metrics } from './activities'
 export const kinds = [
@@ -15,6 +16,7 @@ export const kinds = [
 const option = z.object({ label: z.string().min(1), score: z.number() })
 const question = z.object({ text: z.string().min(1), options: z.array(option).min(2) })
 export const field = z.object({
+  ...appearance,
   name: z.string().min(1),
   kind: z.enum(kinds),
   questions: z.array(question).default([]),
@@ -22,6 +24,7 @@ export const field = z.object({
   unit: z.string().default(''),
 })
 export const template = z.object({
+  ...appearance,
   id: z.string(),
   name: z.string().min(1),
   version: z.string(),

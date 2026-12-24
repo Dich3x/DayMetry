@@ -1,0 +1,63 @@
+import { groups, type Journal } from '@/entities/journal'
+import { MultiSelect, type Option } from '@/shared/ui/MultiSelect'
+import { emptyFilters, type Filters } from '../model/filters'
+export function FiltersPanel({
+  data,
+  value,
+  change,
+}: {
+  data: Journal
+  value: Filters
+  change: (f: Filters) => void
+}) {
+  const options: (keyof Filters)[] = ['groups', 'activities', 'projects', 'tasks', 'methods', 'versions']
+  const tasks = data.tasks.filter((t) => !value.projects.length || value.projects.includes(t.project))
+  const fields: Record<keyof Filters, [string, Option[]]> = {
+    groups: [
+      'Группы',
+      Object.entries({ ...groups, ...data.customGroups }).map(([id, g]) => ({ id, label: g.name })),
+    ],
+    activities: [
+      'Занятия',
+      Array.from(new Set(data.entries.map((e) => e.activity.title)), (id) => ({ id, label: id })),
+    ],
+    projects: ['Проекты', data.projects.map((p) => ({ id: p.id, label: p.name }))],
+    tasks: ['Задачи', tasks.map((t) => ({ id: t.id, label: t.title }))],
+    methods: ['Способы оценки', ['Быстро', 'Тест', 'Пропуск'].map((id) => ({ id, label: id }))],
+    versions: [
+      'Версии',
+      data.templates.map((t) => ({
+        id: t.version,
+        label:
+          t.name + ' · ' + t.comment + (t.date ? ' · ' + new Date(t.date).toLocaleString('ru') : ''),
+      })),
+    ],
+  }
+  return (
+    <>
+      <div className="fields mt-3 items-start">
+        {options.map((key) => (
+          <MultiSelect
+            key={key}
+            label={fields[key][0]}
+            options={fields[key][1]}
+            values={value[key]}
+            change={(ids) => {
+              const next = { ...value, [key]: ids }
+              if (key === 'projects' && ids.length)
+                next.tasks = value.tasks.filter((id) =>
+                  data.tasks.some((t) => t.id === id && ids.includes(t.project)),
+                )
+              change(next)
+            }}
+          />
+        ))}
+      </div>
+      <div>
+        <button className="link" onClick={() => change(emptyFilters)}>
+          Сбросить все фильтры
+        </button>
+      </div>
+    </>
+  )
+}

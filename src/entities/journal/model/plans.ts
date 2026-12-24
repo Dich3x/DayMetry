@@ -1,7 +1,10 @@
+import { appearance } from '@/shared/lib/appearance'
+import { matchesGroups } from './activities'
 import { z } from 'zod'
 import { type Entry, type Journal } from './schema'
 import { today } from './day'
 export const plan = z.object({
+  ...appearance,
   id: z.string(),
   date: z.string(),
   start: z.number(),
@@ -14,6 +17,7 @@ export const plan = z.object({
   skip: z.array(z.string()),
 })
 export const goal = z.object({
+  ...appearance,
   id: z.string(),
   target: z.string(),
   period: z.enum(['День', 'Неделя', 'Месяц']),
@@ -64,7 +68,7 @@ export function progress(data: Journal, g: Goal, date: string) {
       e.date &&
       e.date >= first &&
       e.date <= last &&
-      (e.activity.title === g.target || e.activity.group === g.target),
+      (e.activity.title === g.target || matchesGroups(e.activity, [g.target])),
   )
   return entries.reduce((s, e) => s + (g.unit === 'мин' ? e.duration : 1), 0)
 }

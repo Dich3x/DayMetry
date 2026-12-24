@@ -1,7 +1,7 @@
-import { TaskLinks, applyLinks } from '@/features/link-tasks'
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { AppearancePicker } from '@/shared/ui/AppearancePicker'
+import { readAppearance } from '@/shared/lib/appearance'
 import {
+  removeSession,
   update,
   type Activity,
   type Entry,
@@ -15,6 +15,9 @@ import {
   minutesOfDay,
   spans,
 } from '@/entities/journal'
+import { TaskLinks, applyLinks } from '@/features/link-tasks'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Survey, commitSurvey } from '@/features/check-in'
 
 export function useTimer(data: Journal) {
@@ -144,6 +147,7 @@ export function SessionForm({
   const [links, setLinks] = useState(entry?.links ?? {})
   const choices = data.catalog.slice()
   if (entry && !choices.some((a) => a.title === entry.activity.title)) choices.push(entry.activity)
+  const [personalize, customize] = useState(false)
   const [end, setEnd] = useState(false)
   const [pause, setPause] = useState(0)
   return (
@@ -166,7 +170,12 @@ export function SessionForm({
           ...entry,
           date,
           id: entry?.id ?? crypto.randomUUID(),
-          activity: choices[Number(fd.get('activity'))],
+          activity: {
+            ...(entry && choices[Number(fd.get('activity'))].title === entry.activity.title
+              ? entry.activity
+              : choices[Number(fd.get('activity'))]),
+            ...readAppearance(fd),
+          },
           start,
           duration,
           note: String(fd.get('note')),
@@ -211,6 +220,11 @@ export function SessionForm({
           ))}
         </select>
       </label>
+      <label className="choice">
+        <input type="checkbox" checked={personalize} onChange={(e) => customize(e.target.checked)} />
+        Свой значок и цвет записи
+      </label>
+      {personalize && <AppearancePicker value={entry?.activity} />}
       <label>
         Дата
         <input required type="date" name="date" defaultValue={entry?.date ?? defaultDate} />
@@ -286,6 +300,29 @@ export function SessionForm({
       )}
       {error && <p role="alert">{error}</p>}
       <button className="primary">Сохранить</button>
+      {entry && (
+        <button
+          className="danger"
+          type="button"
+          onClick={async () => {
+            const linked = data.observations.filter((o) => o.session === entry.id).length
+            if (
+              !confirm(
+                'Удалить «' +
+                  entry.activity.title +
+                  '» из истории? Связанные опросы (' +
+                  linked +
+                  ') также будут удалены. Задачи и само занятие останутся.',
+              )
+            )
+              return
+            await update((d) => removeSession(d, entry.id))
+            close()
+          }}
+        >
+          Удалить из истории
+        </button>
+      )}
     </form>
   )
 }

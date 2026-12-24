@@ -1,4 +1,5 @@
 import {
+  memberships,
   clip,
   shift,
   bounds,
@@ -99,6 +100,9 @@ export function exportRows(data: Journal, rows: Entry[]) {
       id: e.id,
       activity: e.activity.title,
       group: e.activity.groupName || e.activity.group,
+      groups: memberships(e.activity)
+        .map((g) => g.name)
+        .join(', '),
       start: new Date(a).toISOString(),
       end: new Date(b).toISOString(),
       seconds: (b - a) / 1000,

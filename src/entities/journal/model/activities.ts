@@ -1,6 +1,7 @@
+import { type Appearance } from '@/shared/lib/appearance'
 import { Zap, Flame, Focus, Smile, HeartPulse } from 'lucide-react'
 
-export const groups: Record<string, { name: string; color: string }> = {
+export const groups: Record<string, Appearance & { name: string; color: string }> = {
   study: { name: 'Учёба', color: '#7466f4' },
   work: { name: 'Работа', color: '#4c9df8' },
   rest: { name: 'Отдых', color: '#36b99b' },
@@ -50,7 +51,13 @@ export function minutesOfDay(date: Date) {
   return date.getHours() * 60 + date.getMinutes()
 }
 export function groupOf(a: Activity) {
-  return groups[a.group] ?? { name: a.groupName || a.group, color: a.color || '#675ddd' }
+  return groups[a.group] ?? { name: a.groupName || a.group, color: a.groupColor || a.color || '#675ddd' }
+}
+export function memberships(a: Activity) {
+  return [{ id: a.group, name: groupOf(a).name }, ...(a.extraGroups ?? [])]
+}
+export function matchesGroups(a: Activity, selected: string[]) {
+  return !selected.length || memberships(a).some((g) => selected.includes(g.id))
 }
 export function templateOf(a: Activity) {
   return (

@@ -1,3 +1,5 @@
+import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
+import { readAppearance } from '@/shared/lib/appearance'
 import { QuestionEditor, newQuestion } from './QuestionEditor'
 import { useState } from 'react'
 import {
@@ -32,7 +34,10 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
       <div className="stack">
         <section className="panel box stack">
           <div className="heading">
-            <h2>Шаблоны</h2>
+            <h2 className="flex items-center gap-2">
+              <Mark item={current} />
+              Шаблоны
+            </h2>
             <button
               className="link"
               onClick={() => set({ ...current, id: crypto.randomUUID(), name: '', fields: [] })}
@@ -135,7 +140,8 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         const inputs = new FormData(e.currentTarget)
         try {
           const names = new Set<string>()
-          const fields = draft.fields.map((f) => {
+          const fields = draft.fields.map((field, index) => {
+            const f = { ...field, ...readAppearance(inputs, 'field' + index) }
             if (!f.name.trim() || names.has(f.name)) throw Error()
             if (
               f.kind === 'Вычисление' &&
@@ -156,6 +162,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
           })
           const t = template.parse({
             ...draft,
+            ...readAppearance(inputs),
             fields,
             version: crypto.randomUUID(),
             parent: draft.id === current.id ? current.version : undefined,
@@ -175,6 +182,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         Шаблон
         <input required value={draft.name} onChange={(e) => set({ ...draft, name: e.target.value })} />
       </label>
+      <AppearancePicker value={draft} fallback="ChartLine" />
       {draft.fields.map((f, i) => (
         <div className="panel box stack" key={i}>
           <input
@@ -182,6 +190,12 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             placeholder="Название метрики"
             value={f.name}
             onChange={(e) => change(i, { name: e.target.value })}
+          />
+          <AppearancePicker
+            key={i + '-' + draft.fields.length}
+            value={f}
+            prefix={'field' + i}
+            fallback="Target"
           />
           <select
             value={f.kind}

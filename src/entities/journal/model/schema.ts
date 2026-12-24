@@ -1,3 +1,4 @@
+import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
 import { task, project } from './tasks'
 import { daySchema } from './day'
@@ -13,16 +14,9 @@ export const activity = z.object({
   color: z.string().optional(),
   template: z.string().optional(),
   minutes: z.number().positive(),
-  icon: z.enum([
-    'BookOpen',
-    'CodeXml',
-    'Coffee',
-    'Footprints',
-    'Dumbbell',
-    'Headphones',
-    'Sigma',
-    'Sun',
-  ]),
+  icon: iconName,
+  extraGroups: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
+  groupColor: z.string().optional(),
 })
 const intervals = z.array(z.tuple([z.number(), z.number().nullable()])).min(1)
 export const entry = z.object({
@@ -47,7 +41,9 @@ export const schema = z.object({
   timer: z.object({ activity, intervals, notified: z.boolean() }).optional(),
   pending: z.object({ id: z.string(), version: z.string(), next: activity.optional() }).optional(),
   catalog: z.array(activity).default(activities),
-  customGroups: z.record(z.string(), z.object({ name: z.string(), color: z.string() })).default({}),
+  customGroups: z
+    .record(z.string(), z.object({ ...appearance, name: z.string(), color: z.string() }))
+    .default({}),
   days: z.array(daySchema).default([]),
   morning: z.string().default(''),
   evening: z.string().default(''),

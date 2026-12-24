@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Pencil, Play } from 'lucide-react'
+import { GroupForm } from './GroupForm'
 import {
+  memberships,
+  matchesGroups,
   groups,
   templateOf,
   duration,
@@ -10,17 +10,42 @@ import {
   type Journal,
   type Activity,
 } from '@/entities/journal'
+import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
+import { toggleOption } from '@/shared/ui/MultiSelect'
+import { readAppearance } from '@/shared/lib/appearance'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Pencil, Play } from 'lucide-react'
 import { SymbolIcon } from '@/widgets/dashboard'
 
 export default function Catalog({ data, start }: { data: Journal; start: (a: Activity) => void }) {
   const navigate = useNavigate()
   const [draft, set] = useState<Activity>()
-  const [group, select] = useState('')
+  const [group, select] = useState<string[]>([])
+  const [creatingGroup, createGroup] = useState(false)
+  const [primary, setPrimary] = useState('study')
+  const [additional, setAdditional] = useState<string[]>([])
   const [template, pick] = useState('')
   const [error, warn] = useState('')
   const all = { ...groups, ...data.customGroups }
   const forms = latest(data.templates)
-  const list = data.catalog.filter((a) => !group || a.group === group)
+  const list = data.catalog.filter((a) => matchesGroups(a, group))
+  function edit(a: Activity) {
+    set(a)
+    setPrimary(a.group)
+    setAdditional(a.extraGroups?.map((g) => g.id) ?? [])
+    pick(templateOf(a))
+  }
+  if (creatingGroup)
+    return (
+      <GroupForm
+        data={data}
+        done={(id) => {
+          createGroup(false)
+          if (id) select([id])
+        }}
+      />
+    )
   if (draft)
     return (
       <form
@@ -34,21 +59,34 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             return warn('Введите уникальное название')
           const a: Activity = {
             ...draft,
+            ...readAppearance(fd),
+            extraGroups: additional
+              .filter((id) => id !== group)
+              .map((id) => ({ id, name: all[id].name })),
             title,
             group,
             subject: String(fd.get('subject')),
             groupName: all[group].name,
-            color: all[group].color,
+            groupColor: all[group].color,
             minutes: Number(fd.get('minutes')),
             template,
           }
           await update((d) => {
             const i = d.catalog.findIndex((x) => x.title === draft.title)
             if (i < 0) d.catalog.push(a)
-            else d.catalog[i] = a
+            else {
+              d.catalog[i] = a
+              if (title !== draft.title) {
+                for (const item of [...d.projects, ...d.tasks])
+                  if (item.activity === draft.title) item.activity = title
+                for (const plan of d.plans)
+                  if (!plan.habit && !plan.task && plan.name === draft.title) plan.name = title
+                for (const goal of d.goals) if (goal.target === draft.title) goal.target = title
+              }
+            }
           })
           set(undefined)
-          select('')
+          select([])
           warn('')
         }}
       >
@@ -58,8 +96,8 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           <input name="title" defaultValue={draft.title} required />
         </label>
         <label>
-          Группа
-          <select name="group" defaultValue={draft.group}>
+          Основная группа
+          <select name="group" value={primary} onChange={(e) => setPrimary(e.target.value)}>
             {Object.entries(all).map(([k, g]) => (
               <option key={k} value={k}>
                 {g.name}
@@ -67,6 +105,25 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             ))}
           </select>
         </label>
+        <fieldset>
+          <legend>Дополнительные группы</legend>
+          {Object.entries(all)
+            .filter(([id]) => id !== primary)
+            .map(([id, g]) => (
+              <label key={id} className="choice">
+                <input
+                  type="checkbox"
+                  checked={additional.includes(id)}
+                  onChange={() => setAdditional(toggleOption(additional, id))}
+                />
+                {g.name}
+              </label>
+            ))}
+          <small className="mt-2">
+            Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз.
+          </small>
+        </fieldset>
+        <AppearancePicker value={{ ...draft, color: draft.color ?? all[primary]?.color }} />
         <label>
           Направление
           <input name="subject" defaultValue={draft.subject} />
@@ -105,37 +162,34 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         <button
           className="link"
           onClick={() => {
-            set({ title: '', subject: '', group: group || 'study', icon: 'Sun', minutes: 30 })
-            pick('state')
+            edit({
+              title: '',
+              subject: '',
+              group: group[0] || 'study',
+              icon: all[group[0]]?.icon || 'Sun',
+              minutes: 30,
+            })
           }}
         >
           + Занятие
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={!group ? 'primary' : 'secondary'} onClick={() => select('')}>
+        <button className={!group.length ? 'primary' : 'secondary'} onClick={() => select([])}>
           Все
         </button>
         {Object.entries(all).map(([key, g]) => (
           <button
             key={key}
-            className={group === key ? 'primary' : 'secondary'}
-            onClick={() => select(key)}
+            className={group.includes(key) ? 'primary' : 'secondary'}
+            aria-pressed={group.includes(key)}
+            onClick={() => select(toggleOption(group, key))}
           >
+            <Mark item={g} />
             {g.name}
           </button>
         ))}
-        <button
-          className="link"
-          onClick={async () => {
-            const name = prompt('Название группы')?.trim()
-            if (name && !Object.values(all).some((g) => g.name === name)) {
-              const id = crypto.randomUUID()
-              await update((d) => (d.customGroups[id] = { name, color: '#9471de' }))
-              select(id)
-            }
-          }}
-        >
+        <button className="link" onClick={() => createGroup(true)}>
           + Группа
         </button>
       </div>
@@ -146,16 +200,17 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             <div className="grow">
               {a.title}
               <small>
-                {all[a.group]?.name} · {duration(a.minutes)} ·{' '}
-                {forms.find((t) => t.id === templateOf(a))?.name}
+                {memberships(a)
+                  .map((g) => g.name)
+                  .join(' · ')}{' '}
+                · {duration(a.minutes)} · {forms.find((t) => t.id === templateOf(a))?.name}
               </small>
             </div>
             <button
               className="round"
               aria-label={'Изменить ' + a.title}
               onClick={() => {
-                set(a)
-                pick(templateOf(a))
+                edit(a)
               }}
             >
               <Pencil />
