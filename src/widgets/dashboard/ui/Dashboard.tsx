@@ -1,4 +1,5 @@
 import { Mark } from '@/shared/ui/AppearancePicker'
+import { useEditing } from '@/shared/lib/editing'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
 import {
   memberships,
@@ -51,6 +52,7 @@ export function Hero({
   stop: () => void
 }) {
   const [index, setIndex] = useState(0)
+  const editing = useEditing()
   const touch = useRef(0)
   if (!active && !cards.length)
     return (
@@ -59,12 +61,18 @@ export function Hero({
           <Clock3 size={18} /> Таймер
         </div>
         <h2>Чем займётесь?</h2>
-        <p className="meta max-w-sm">Добавьте занятие или задачу, чтобы начать учёт времени.</p>
+        <p className="meta max-w-sm">
+          {editing
+            ? 'Добавьте занятие или задачу, чтобы начать учёт времени.'
+            : 'Чтобы добавить занятие или задачу для таймера, включите редактирование.'}
+        </p>
         <div className="flex gap-3 flex-wrap mt-6">
-          <Link className="primary" to="/activities?new=1">
-            <Plus size={18} />
-            Добавить занятие
-          </Link>
+          {editing && (
+            <Link className="primary" to="/activities?new=1">
+              <Plus size={18} />
+              Добавить занятие
+            </Link>
+          )}
           <Link className="secondary" to="/tasks">
             К задачам
           </Link>
@@ -172,6 +180,7 @@ function Sparkline({ values, id }: { values: number[]; id: number }) {
 }
 
 export function StateCards({ data, run }: { data: Journal; run: (t: Template) => void }) {
+  const editing = useEditing()
   const fields = measurements(data)
   return (
     <section className="state">
@@ -182,10 +191,14 @@ export function StateCards({ data, run }: { data: Journal; run: (t: Template) =>
             <Pencil size={15} />
             Записать замер
           </Link>
-        ) : (
+        ) : editing ? (
           <Link className="link" to="/metrics?view=manage">
             <Plus size={15} />
             Управление метриками
+          </Link>
+        ) : (
+          <Link className="link" to="/metrics">
+            К замерам
           </Link>
         )}
       </div>

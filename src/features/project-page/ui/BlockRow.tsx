@@ -24,6 +24,7 @@ import { download } from '@/shared/lib/download'
 import { blockLabels } from './labels'
 import { DragHandle } from './DragHandle'
 import { TextField } from './TextField'
+import { useEditing } from '@/shared/lib/editing'
 
 type RowProps = {
   child?: DocumentPage
@@ -51,6 +52,7 @@ export function BlockRow({
   insert,
 }: RowProps) {
   const [unavailable, missing] = useState(false)
+  const editing = useEditing()
   const { id, kind } = block
   const [checked, mark] = useOptimistic(kind === 'todo' && block.checked)
   function change(fn: (item: Block) => void) {
@@ -79,7 +81,7 @@ export function BlockRow({
   return (
     <div className="page-block" data-block-id={id} data-kind={kind}>
       <div className="block-content">
-        <DragHandle id={id} pageId={pageId} index={index} toggle={toggle} move={move} />
+        {editing && <DragHandle id={id} pageId={pageId} index={index} toggle={toggle} move={move} />}
         {kind !== 'page' && <Mark item={block} size={17} />}
         {child && (
           <button
@@ -95,6 +97,7 @@ export function BlockRow({
         {kind === 'todo' && (
           <input
             type="checkbox"
+            disabled={!editing}
             aria-label="Выполнено"
             checked={checked}
             onChange={(e) => {
@@ -109,7 +112,8 @@ export function BlockRow({
           />
         )}
         {kind === 'bullet' && <span className="bullet">•</span>}
-        {'text' in block && (
+        {'text' in block && !editing && <p className="block-text">{block.text}</p>}
+        {'text' in block && editing && (
           <TextField
             block={block}
             focus={focus}
@@ -138,21 +142,23 @@ export function BlockRow({
             </span>
           </button>
         )}
-        <button
-          className="round block-options"
-          aria-label={'Действия блока ' + (index + 1)}
-          aria-expanded={expanded}
-          onClick={toggle}
-        >
-          <Ellipsis />
-        </button>
+        {editing && (
+          <button
+            className="round block-options"
+            aria-label={'Действия блока ' + (index + 1)}
+            aria-expanded={expanded}
+            onClick={toggle}
+          >
+            <Ellipsis />
+          </button>
+        )}
       </div>
       {unavailable && (
         <small role="alert">
           Файл хранится на другом устройстве. Для переноса используйте копию JSON с того устройства.
         </small>
       )}
-      {expanded && (
+      {editing && expanded && (
         <div className="block-settings">
           {'text' in block && (
             <select
@@ -205,6 +211,55 @@ export function BlockRow({
               <button className="round danger" aria-label="Удалить блок" onClick={remove}>
                 <Trash2 />
               </button>
+              {kind === 'file' && (
+                <form
+                  className="stack"
+                  data-editor
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    const fd = new FormData(e.currentTarget)
+                    const name = String(fd.get('name')).trim()
+                    const file = fd.get('file')
+                    if (file instanceof File && file.name) {
+                      if (
+                        !confirm(
+                          'Заменить файл «' +
+                            block.name +
+                            '»? Старая копия будет удалена с устройства.',
+                        )
+                      )
+                        return
+                      const replacement = crypto.randomUUID()
+                      await editPage(
+                        pageId,
+                        (p) => {
+                          const row = p.blocks.find((b) => b.id === id)
+                          if (row?.kind !== 'file') throw Error('Файл уже удалён.')
+                          row.id = replacement
+                          row.name = name === block.name ? file.name : name
+                          row.size = file.size
+                        },
+                        { remove: [id], put: [{ id: replacement, blob: file }] },
+                      )
+                    } else {
+                      await change((b) => {
+                        if (b.kind === 'file') b.name = name
+                      })
+                    }
+                    toggle()
+                  }}
+                >
+                  <label>
+                    Имя файла
+                    <input required pattern=".*\S.*" name="name" defaultValue={block.name} />
+                  </label>
+                  <label>
+                    Заменить файл
+                    <input type="file" name="file" />
+                  </label>
+                  <button className="secondary">Сохранить файл</button>
+                </form>
+              )}
               <form
                 onSubmit={async (e) => {
                   e.preventDefault()

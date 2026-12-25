@@ -32,6 +32,19 @@ export async function deletePage(id: string) {
     { remove },
   )
 }
+export async function deleteProject(id: string) {
+  const remove: string[] = []
+  await commit(
+    (data) => {
+      const pages = data.projectPages.filter((p) => p.projectId === id)
+      remove.push(...attachments(pages).map((file) => file.id))
+      data.projectPages = data.projectPages.filter((p) => p.projectId !== id)
+      data.projects = data.projects.filter((p) => p.id !== id)
+      for (const task of data.tasks) if (task.project === id) task.project = ''
+    },
+    { remove },
+  )
+}
 export async function restoreJournal(snapshot: Journal, files: StoredFile[]) {
   const remove: string[] = []
   await commit(

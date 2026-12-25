@@ -32,6 +32,7 @@ export function PageForm({ projectId, tree, draft, open, cancel }: FormProps) {
   }
   return (
     <form
+      data-editor
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault()

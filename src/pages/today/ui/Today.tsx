@@ -3,6 +3,7 @@ import { Hero, StateCards, Timeline, Breakdown } from '@/widgets/dashboard'
 import { recommendations, Preferences } from '@/features/recommendations'
 import { type useTimer } from '@/widgets/session'
 import { DayStrip } from '@/widgets/day'
+import { useEditing } from '@/shared/lib/editing'
 export function Today({
   data,
   entries,
@@ -19,6 +20,7 @@ export function Today({
   run: (t: Template) => void
 }) {
   const { active } = timer
+  const editing = useEditing()
   const cards = recommendations(data, new Date())
   return (
     <>
@@ -43,7 +45,7 @@ export function Today({
           )}
         </div>
       )}
-      {!active && cards.length > 0 && (
+      {editing && !active && cards.length > 0 && (
         <div className="mt-4">
           <Preferences data={data} />
         </div>

@@ -59,7 +59,11 @@
 .block-content > :is(input, svg) {
   margin-top: 11px;
 }
-.block-content textarea {
+.block-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.block-content :is(textarea, .block-text) {
   flex: 1;
   background: transparent;
   border: none;
@@ -88,23 +92,23 @@
   color: var(--muted);
   font-weight: 400;
 }
-[data-kind='heading'] .block-content textarea {
+[data-kind='heading'] .block-content :is(textarea, .block-text) {
   font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.035em;
 }
-[data-kind='quote'] .block-content textarea {
+[data-kind='quote'] .block-content :is(textarea, .block-text) {
   border-left: 3px solid var(--accent);
   padding-left: 14px;
   border-radius: 0;
   font-style: italic;
 }
-[data-kind='code'] .block-content textarea {
+[data-kind='code'] .block-content :is(textarea, .block-text) {
   font: 14px/1.6 monospace;
   background: var(--bg);
   padding: 14px;
 }
-.block-content input:checked ~ textarea {
+.block-content input:checked ~ :is(textarea, .block-text) {
   text-decoration: line-through;
   color: var(--muted);
 }

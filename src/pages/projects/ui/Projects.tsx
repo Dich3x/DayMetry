@@ -7,6 +7,7 @@ import { TaskList } from '@/widgets/task-list'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
 import { ProjectEditor } from './ProjectEditor'
+import { useEditing } from '@/shared/lib/editing'
 import './projects.css'
 
 export default function Projects({ data, start }: { data: Journal; start: (a: Activity) => void }) {
@@ -14,8 +15,9 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
   const current = data.projects.find((p) => p.id === query.get('project'))
   const [status, setStatus] = useState<string[]>([])
   const [editing, edit] = useState(false)
+  const canEdit = useEditing()
   const projects = data.projects.filter((p) => !status.length || status.includes(p.state))
-  if (editing)
+  if (canEdit && editing)
     return (
       <ProjectEditor
         data={data}
@@ -23,6 +25,7 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
         close={(id) => {
           edit(false)
           if (id) setQuery({ project: id })
+          else if (id === null) setQuery({}, { replace: true })
         }}
       />
     )
@@ -36,10 +39,12 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
             values={status}
             change={setStatus}
           />
-          <button className="primary" onClick={() => edit(true)}>
-            <Plus size={18} />
-            Проект
-          </button>
+          {canEdit && (
+            <button className="primary" onClick={() => edit(true)}>
+              <Plus size={18} />
+              Проект
+            </button>
+          )}
         </div>
         <div className="project-grid">
           {projects.map((p) => {
@@ -67,7 +72,8 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
               </button>
             )
           })}
-          {!projects.length && (
+          {!projects.length && !canEdit && <p>Нет проектов для отображения.</p>}
+          {!projects.length && canEdit && (
             <button className="panel box new-project" onClick={() => edit(true)}>
               <Plus /> Создать проект
             </button>
@@ -82,10 +88,12 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
           <ChevronLeft size={17} />
           Все проекты
         </button>
-        <button className="link" onClick={() => edit(true)}>
-          <Pencil size={15} />
-          Изменить проект
-        </button>
+        {canEdit && (
+          <button className="link" onClick={() => edit(true)}>
+            <Pencil size={15} />
+            Изменить проект
+          </button>
+        )}
       </div>
       <section className="panel box stack">
         <div className="flex items-center gap-3">

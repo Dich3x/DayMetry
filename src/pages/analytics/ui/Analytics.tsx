@@ -115,7 +115,7 @@ export default function Analytics({ data }: { data: Journal }) {
       (!filters.versions.length || filters.versions.includes(o.version)) &&
       (!constrained || rows.some((e) => e.id === o.session)),
   )
-  const fields = measurements(data, obs).filter((m) => m.samples.length)
+  const fields = measurements(data, obs, true).filter((m) => m.samples.length)
   const changes = summarize(fields, rows)
   const metric = fields.find((m) => m.key === metricKey) ?? fields[0]
   const outcomes = fields.filter(

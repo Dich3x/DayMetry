@@ -1,9 +1,16 @@
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { useState } from 'react'
-import { score, type Template, type Observation, type Journal } from '@/entities/journal'
+import { score, local, type Template, type Observation } from '@/entities/journal'
 
-export function commitSurvey(d: Journal, o: Observation) {
-  d.observations.push(o)
+function choicesFor(raw?: string): number[] {
+  if (!raw) return []
+  try {
+    const choices = JSON.parse(raw)
+    if (Array.isArray(choices)) return choices
+  } catch {
+    // Older backups may contain an answer in a different format.
+  }
+  return []
 }
 
 export function Survey({
@@ -11,19 +18,24 @@ export function Survey({
   event,
   done,
   quick = false,
+  initial,
 }: {
   form: Template
   event: string
   done: (answer: Observation) => void
   quick?: boolean
+  initial?: Observation
 }) {
-  const [fast, toggle] = useState(quick)
+  const [fast, toggle] = useState(initial ? initial.method === 'Быстро' : quick)
+  const originalTime = initial && local(new Date(initial.at))
+  const [time, setTime] = useState(originalTime)
   const [error, warn] = useState('')
   function submit(data?: FormData) {
     const o: Observation = {
-      id: crypto.randomUUID(),
+      id: initial?.id ?? crypto.randomUUID(),
+      session: initial?.session,
       event,
-      at: Date.now(),
+      at: initial ? (time && time !== originalTime ? Date.parse(time) : initial.at) : Date.now(),
       version: form.version,
       method: !data ? 'Пропуск' : fast ? 'Быстро' : 'Тест',
       answers: {},
@@ -65,6 +77,17 @@ export function Survey({
         submit(new FormData(e.currentTarget))
       }}
     >
+      {initial && (
+        <label>
+          Дата и время замера
+          <input
+            required
+            type="datetime-local"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+          />
+        </label>
+      )}
       <div className="flex gap-2">
         <button type="button" className={fast ? 'primary' : 'secondary'} onClick={() => toggle(true)}>
           Быстро
@@ -75,8 +98,10 @@ export function Survey({
       </div>
       {form.fields.map((f, i) => {
         const name = String(i)
+        const value = initial?.results[f.name]
         if (f.kind === 'Вычисление') return null
-        if (f.kind === 'Тест' && !fast)
+        if (f.kind === 'Тест' && !fast) {
+          const choices = choicesFor(initial?.answers[name])
           return (
             <div className="stack" key={i}>
               <h3>
@@ -90,7 +115,13 @@ export function Survey({
                   <legend>{q.text}</legend>
                   {q.options.map((a, k) => (
                     <label className="choice" key={k}>
-                      <input type="radio" required name={i + '-' + j} value={k} />
+                      <input
+                        type="radio"
+                        required
+                        name={i + '-' + j}
+                        value={k}
+                        defaultChecked={choices[j] === k}
+                      />
                       {a.label} ({a.score > 0 ? '+' : ''}
                       {a.score})
                     </label>
@@ -99,6 +130,7 @@ export function Survey({
               ))}
             </div>
           )
+        }
         if (f.kind === 'Несколько вариантов')
           return (
             <fieldset key={i}>
@@ -110,7 +142,14 @@ export function Survey({
               </legend>
               {f.options.map((x) => (
                 <label className="choice" key={x}>
-                  <input type="checkbox" name={name} value={x} />
+                  <input
+                    type="checkbox"
+                    name={name}
+                    value={x}
+                    defaultChecked={String(value ?? '')
+                      .split(', ')
+                      .includes(x)}
+                  />
                   {x}
                 </label>
               ))}
@@ -123,7 +162,7 @@ export function Survey({
                 <Mark item={f} size={16} />
                 {f.name}
               </span>
-              <select name={name}>
+              <select name={name} defaultValue={value ?? ''}>
                 <option value="">Не выбрано</option>
                 {(f.kind === 'Да / нет' ? ['Да', 'Нет'] : f.options).map((x) => (
                   <option key={x}>{x}</option>
@@ -141,6 +180,7 @@ export function Survey({
             {f.unit}
             <input
               name={name}
+              defaultValue={value ?? ''}
               type={f.kind === 'Время' ? 'time' : f.kind === 'Текст' ? 'text' : 'number'}
               step={f.kind === 'Время' ? 60 : 'any'}
               min={scale || f.kind === 'Длительность' ? 0 : undefined}
@@ -151,12 +191,19 @@ export function Survey({
         )
       })}
       {error && <p role="alert">{error}</p>}
-      <button className="primary">Сохранить</button>
+      <button className="primary">{initial ? 'Сохранить изменения' : 'Сохранить'}</button>
       <button
         type="button"
         className="link"
         onClick={() => {
-          if (confirm('Пропустить опрос? Оценки останутся пустыми.')) submit()
+          if (
+            confirm(
+              initial
+                ? 'Пометить замер как пропущенный? Сохранённые ответы будут удалены.'
+                : 'Пропустить опрос? Оценки останутся пустыми.',
+            )
+          )
+            submit()
         }}
       >
         Пропустить опрос

@@ -10,6 +10,7 @@ import {
 import type { BlockKind } from '../model/commands'
 import { BlockRow } from './BlockRow'
 import { commands, tools } from './labels'
+import { useEditing } from '@/shared/lib/editing'
 
 type EditorProps = {
   page: DocumentPage
@@ -19,6 +20,7 @@ type EditorProps = {
 }
 
 export function BlockEditor({ page, byId, open, createChild }: EditorProps) {
+  const editing = useEditing()
   const [focus, setFocus] = useState<string>()
   const [settings, showSettings] = useState<string>()
   const upload = useRef<HTMLInputElement>(null)
@@ -65,33 +67,37 @@ export function BlockEditor({ page, byId, open, createChild }: EditorProps) {
           />
         ))}
       </div>
-      <div className="block-tools" role="group" aria-label="Добавить блок">
-        {commands.map((kind) => {
-          const { icon: Icon, label } = tools[kind]
-          return (
-            <button key={kind} onClick={() => insert(kind)}>
-              <Icon size={16} />
-              {label}
-            </button>
-          )
-        })}
-        <input
-          ref={upload}
-          type="file"
-          hidden
-          multiple
-          aria-label="Прикрепить файлы"
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? [])
-            e.target.value = ''
-            void attach(files, filePosition.current)
-          }}
-        />
-      </div>
-      <small className="mt-3">
-        <kbd>/</kbd> — выбор блока · Автосохранение в браузере · Вложения доступны на этом устройстве и в
-        копии JSON.
-      </small>
+      {editing && (
+        <>
+          <div className="block-tools" role="group" aria-label="Добавить блок">
+            {commands.map((kind) => {
+              const { icon: Icon, label } = tools[kind]
+              return (
+                <button key={kind} onClick={() => insert(kind)}>
+                  <Icon size={16} />
+                  {label}
+                </button>
+              )
+            })}
+            <input
+              ref={upload}
+              type="file"
+              hidden
+              multiple
+              aria-label="Прикрепить файлы"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? [])
+                e.target.value = ''
+                void attach(files, filePosition.current)
+              }}
+            />
+          </div>
+          <small className="mt-3">
+            <kbd>/</kbd> — выбор блока · Автосохранение в браузере · Вложения доступны на этом
+            устройстве и в копии JSON.
+          </small>
+        </>
+      )}
     </>
   )
 }

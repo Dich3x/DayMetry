@@ -1,6 +1,7 @@
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import type { Journal } from './schema'
+import { liveActivities } from './activities'
 export const kinds = [
   'Тест',
   'Шкала',
@@ -24,6 +25,7 @@ export const field = z.object({
   unit: z.string().default(''),
 })
 export const template = z.object({
+  archived: z.boolean().optional(),
   presetId: z.string().optional(),
   ...appearance,
   id: z.string(),
@@ -63,14 +65,47 @@ export function score(qs: Field['questions'], indices: number[]) {
 export function makeField(name: string, kind: Field['kind'] = 'Шкала') {
   return field.parse({ name, kind })
 }
-export function latest(templates: Template[]) {
-  return Array.from(new Map(templates.map((t) => [t.id, t])).values())
+export function latest(templates: Template[], includeArchived = false) {
+  const versions = new Map(templates.map((t) => [t.id, t]))
+  return Array.from(versions.values()).filter((t) => includeArchived || !t.archived)
+}
+
+function metricKey(form: Template, field: Field) {
+  return JSON.stringify([form.id, field.name, field.kind, field.unit])
+}
+
+function cleanSignals(data: Journal) {
+  const keys = new Set(
+    latest(data.templates).flatMap((t) =>
+      t.fields.filter((f) => f.kind === 'Шкала' || f.kind === 'Тест').map((f) => metricKey(t, f)),
+    ),
+  )
+  for (const role of ['energy', 'focus', 'motivation'] as const) {
+    const key = data.signals[role]
+    if (key && !keys.has(key)) delete data.signals[role]
+  }
+}
+
+export function publishTemplate(data: Journal, next: Template) {
+  const previous = data.templates.findLast((t) => t.id === next.id)
+  if (previous?.archived || previous?.version !== next.parent) throw Error('Набор изменён или удалён.')
+  data.templates.push(next)
+  cleanSignals(data)
+}
+
+export function removeTemplate(data: Journal, id: string) {
+  const current = data.templates.findLast((t) => t.id === id)
+  if (!current) return
+  // Only the catalog marker changes. Past answers, including a pending survey, use the original fields.
+  current.archived = true
+  for (const a of liveActivities(data)) if (a.template === id) delete a.template
+  cleanSignals(data)
 }
 
 // A field belongs to its template across revisions. Equal labels in other forms are independent.
-export function measurements(data: Journal, observations = data.observations) {
+export function measurements(data: Journal, observations = data.observations, includeArchived = false) {
   const versions = new Map(data.templates.map((t) => [t.version, t]))
-  return latest(data.templates).flatMap((form) => {
+  return latest(data.templates, includeArchived).flatMap((form) => {
     const history = observations.filter((o) => versions.get(o.version)?.id === form.id)
     return form.fields.map((field) => {
       const scaled = field.kind === 'Шкала' || field.kind === 'Тест'
@@ -82,7 +117,7 @@ export function measurements(data: Journal, observations = data.observations) {
           : []
       })
       return {
-        key: JSON.stringify([form.id, field.name, field.kind, field.unit]),
+        key: metricKey(form, field),
         form,
         field,
         scaled,

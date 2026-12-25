@@ -1,0 +1,224 @@
+import { expect, test } from 'vitest'
+import { recordObservation, reviseObservation } from './history'
+import { savePlan } from './plans'
+import { removeGroup, saveGroup, removeActivity } from './activities'
+import { schema, validate } from './schema'
+import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
+import { begin, finish } from './timer'
+import { removeTask, blocked } from './tasks'
+
+const set = {
+  id: 'm',
+  name: 'Фокус',
+  version: 'v1',
+  fields: [makeField('Внимание')],
+  date: 1,
+  comment: '',
+}
+const activity = {
+  title: 'Код',
+  icon: 'Sun',
+  subject: '',
+  minutes: 30,
+  template: 'm',
+  group: 'work',
+  groupName: 'Работа',
+  extraGroups: [{ id: 'study', name: 'Учёба' }],
+}
+const goal = { id: 'g', target: 'work', period: 'День', unit: 'мин', amount: 10, limit: 'Минимум' }
+const plan = {
+  id: 'p',
+  date: '2026-01-02',
+  start: 540,
+  minutes: 10,
+  name: 'Код',
+  task: '',
+  habit: false,
+  repeat: 'Один раз',
+  done: [],
+  skip: [],
+}
+const project = {
+  id: 'project',
+  name: 'Проект',
+  goal: '',
+  activity: 'Код',
+  state: 'Активен',
+  from: '',
+  until: '',
+}
+const task = {
+  id: 't',
+  title: 'Задача',
+  code: '',
+  project: 'project',
+  activity: 'Код',
+  parent: '',
+  status: 'В планах',
+  importance: 'P1',
+  rank: 1,
+  due: '',
+  horizon: '',
+  mode: 'S',
+  area: '',
+  kind: '',
+  assignee: '',
+  minutes: 20,
+  energy: 5,
+  focus: 5,
+  dependencies: [],
+}
+
+function diary() {
+  return schema.parse({
+    entries: [{ id: 'entry', activity, start: 1, duration: 1 }],
+    catalog: [activity],
+    projects: [project],
+    tasks: [task, { ...task, id: 'child', rank: 2, parent: 't', dependencies: ['t'] }],
+    plans: [plan, { ...plan, id: 'habit', habit: true }, { ...plan, id: 'task', task: 't' }],
+    customGroups: {
+      work: { name: 'Работа', color: '#121212' },
+      study: { name: 'Учёба', color: '#123456' },
+    },
+    goals: [goal, { ...goal, id: 'activity', target: 'Код' }],
+    templates: [set, { ...set, version: 'v2', parent: 'v1' }],
+    observations: [
+      {
+        id: 'o',
+        version: 'v1',
+        event: 'Фокус',
+        at: 1,
+        method: 'Быстро',
+        answers: {},
+        results: { Внимание: 0 },
+      },
+    ],
+  })
+}
+
+test('изменение и удаление групп сохраняет снимки и переносит основную группу', () => {
+  const d = diary()
+  begin(d, structuredClone(d.catalog[0]), 1)
+  saveGroup(d, 'study', { name: 'Курс', color: '#223344' })
+  expect(d.catalog[0].extraGroups?.[0].name).toBe('Курс')
+  removeGroup(d, 'work')
+  expect(d.catalog[0]).toMatchObject({
+    group: 'study',
+    groupName: 'Курс',
+    groupColor: '#223344',
+    extraGroups: [],
+  })
+  expect(d.timer?.activity).toEqual(d.catalog[0])
+  expect(d.goals.map((g) => g.id)).toEqual(['activity'])
+  removeGroup(d, 'study')
+  expect(d.catalog[0].group).toBe('')
+  expect(d.catalog[0].groupColor).toBeUndefined()
+  expect(validate(d).entries[0].activity).toEqual(activity)
+})
+
+test('удаление дополнительной группы не меняет основную', () => {
+  const d = diary()
+  removeGroup(d, 'study')
+  expect(d.catalog[0]).toMatchObject({ group: 'work', groupName: 'Работа', extraGroups: [] })
+  expect(d.goals).toHaveLength(2)
+})
+
+test('удалённый набор не возвращается из прежних версий. История и открытый опрос сохраняются', () => {
+  const d = diary()
+  d.signals.focus = measurements(d)[0].key
+  begin(d, structuredClone(d.catalog[0]), 1)
+  finish(d, 60001, structuredClone(d.catalog[0]))
+  removeTemplate(d, 'm')
+  const restored = validate(JSON.parse(JSON.stringify(d)))
+  expect(latest(restored.templates)).toEqual([])
+  expect(restored.signals).toEqual({})
+  expect(restored.catalog[0].template).toBeUndefined()
+  expect(restored.pending?.version).toBe('v2')
+  expect(restored.pending?.next?.template).toBeUndefined()
+  expect(restored.observations).toEqual(d.observations)
+  expect(measurements(restored)).toEqual([])
+  expect(measurements(restored, restored.observations, true)[0].samples[0].value).toBe(0)
+  expect(() => publishTemplate(d, { ...set, version: 'v3', parent: 'v2' })).toThrow()
+})
+
+test('публикация версии очищает только устаревшие назначения шкал', () => {
+  const d = diary()
+  d.signals.focus = measurements(d)[0].key
+  publishTemplate(d, {
+    ...set,
+    version: 'v3',
+    parent: 'v2',
+    fields: [...set.fields, makeField('Силы')],
+  })
+  d.signals.energy = measurements(d)[1].key
+  publishTemplate(d, { ...set, version: 'v4', parent: 'v3', fields: [makeField('Силы')] })
+  expect(d.signals).toEqual({ energy: measurements(d)[0].key })
+  expect(d.observations).toHaveLength(1)
+})
+
+test('удаление занятия затрагивает его планы и цели, но сохраняет одноимённые привычки и задачи', () => {
+  const d = diary()
+  removeActivity(d, 'Код')
+  expect(d.catalog).toEqual([])
+  expect(d.plans.map((p) => p.id)).toEqual(['habit', 'task'])
+  expect(d.goals.map((g) => g.id)).toEqual(['g'])
+  expect(d.projects[0].activity).toBe('')
+  expect(d.tasks[0].activity).toBe('')
+  expect(validate(d).entries[0].activity).toEqual(activity)
+})
+
+test('удаление задачи не блокирует подзадачи и не прерывает таймер', () => {
+  const d = diary()
+  begin(d, { ...d.catalog[0], taskId: 't' }, 1)
+  d.entries[0].links = { t: 'Готово', child: 'В работе' }
+  d.entries[0].activity.taskId = 't'
+  removeTask(d, 't')
+  expect(d.tasks).toHaveLength(1)
+  expect(d.tasks[0]).toMatchObject({ id: 'child', parent: '', dependencies: [] })
+  expect(blocked(d, d.tasks[0])).toBe(false)
+  expect(d.plans.map((p) => p.id)).toEqual(['p', 'habit'])
+  expect(d.entries[0].links).toEqual({ child: 'В работе' })
+  expect(d.entries[0].activity.taskId).toBeUndefined()
+  expect(d.timer?.activity.taskId).toBeUndefined()
+  finish(d, 60001)
+  expect(validate(d).entries).toHaveLength(2)
+  expect(d.entries[1].links).toBeUndefined()
+})
+
+test('правка меняет порядок замеров по времени и сохраняет связь с занятием', () => {
+  const d = diary()
+  const original = {
+    ...d.observations[0],
+    session: 'entry',
+    id: 'linked',
+    at: 10,
+    results: { Внимание: 8 },
+  }
+  recordObservation(d, original)
+  reviseObservation(d, { ...original, session: undefined, at: 0, results: { Внимание: 5 } })
+  expect(d.observations.map((o) => o.id)).toEqual(['linked', 'o'])
+  expect(d.observations[0].session).toBe('entry')
+  expect(measurements(d)[0].samples.map((s) => s.value)).toEqual([5, 0])
+  expect(() => reviseObservation(d, { ...original, id: 'deleted' })).toThrow()
+})
+
+test('можно исправить одно повторение и всю серию без потери отметок выполнения', () => {
+  const d = diary()
+  const first = d.plans[0]
+  first.repeat = 'Ежедневно'
+  first.done = [first.date, '2026-01-03']
+  const occurrence = {
+    ...first,
+    id: 'new',
+    date: '2026-01-10',
+    repeat: 'Один раз' as const,
+    done: [],
+    skip: [],
+  }
+  savePlan(d, occurrence, { id: first.id, date: first.date })
+  expect(first.skip).toEqual(['2026-01-02'])
+  expect(occurrence.done).toEqual(['2026-01-10'])
+  savePlan(d, { ...first, minutes: 15, done: [], skip: [] })
+  expect(first).toMatchObject({ skip: ['2026-01-02'], done: ['2026-01-03'], minutes: 15 })
+  expect(d.plans.filter((p) => p.id === first.id)).toHaveLength(1)
+})

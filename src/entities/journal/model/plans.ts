@@ -27,6 +27,29 @@ export const goal = z.object({
 })
 export type Plan = z.infer<typeof plan>
 export type Goal = z.infer<typeof goal>
+export function savePlan(data: Journal, row: Plan, occurrence?: { id: string; date: string }) {
+  if (occurrence) {
+    const series = data.plans.find((p) => p.id === occurrence.id)
+    if (!series || !occurs(series, occurrence.date)) throw Error('Повтор уже удалён.')
+    if (series.done.includes(occurrence.date)) row.done.push(row.date)
+    skipOccurrence(series, occurrence.date)
+    data.plans.push(row)
+    return
+  }
+  const previous = data.plans.find((p) => p.id === row.id)
+  if (!previous) {
+    data.plans.push(row)
+    return
+  }
+  row.done = previous.repeat === 'Один раз' ? previous.done.map(() => row.date) : previous.done
+  row.skip = row.repeat === 'Один раз' ? [] : previous.skip
+  Object.assign(previous, row)
+}
+
+export function skipOccurrence(series: Plan, date: string) {
+  if (!series.skip.includes(date)) series.skip.push(date)
+  series.done = series.done.filter((day) => day !== date)
+}
 export function shift(date: string, n: number) {
   const d = new Date(date + 'T12:00')
   d.setDate(d.getDate() + n)

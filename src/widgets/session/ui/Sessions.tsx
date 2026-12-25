@@ -1,7 +1,10 @@
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
+import { useEditing } from '@/shared/lib/editing'
 import {
   removeSession,
+  duration,
+  memberships,
   activityFor,
   update,
   type Activity,
@@ -90,6 +93,7 @@ export function useTimer(data: Journal) {
 }
 
 export function FinishForm({ data }: { data: Journal }) {
+  const editing = useEditing()
   const p = data.pending!
   const form = data.templates.find((t) => t.version === p.version)!
   const entry = data.entries.find((e) => e.id === p.id)!
@@ -98,7 +102,7 @@ export function FinishForm({ data }: { data: Journal }) {
   )
   return (
     <div className="stack">
-      <TaskLinks data={data} initial={links} change={setLinks} />
+      {editing && <TaskLinks data={data} initial={links} change={setLinks} />}
       <p>{entry.activity.title} · Время сохранено</p>
       {p.next && (
         <div>
@@ -121,7 +125,7 @@ export function FinishForm({ data }: { data: Journal }) {
         done={(o) =>
           update((d) => {
             if (d.pending?.id !== p.id) return
-            applyLinks(d, p.id, links)
+            if (editing) applyLinks(d, p.id, links)
             commitSurvey(d, { ...o, session: p.id })
             const next = d.pending.next
             delete d.pending
@@ -129,6 +133,34 @@ export function FinishForm({ data }: { data: Journal }) {
           })
         }
       />
+    </div>
+  )
+}
+
+export function SessionDetails({ data, entry }: { data: Journal; entry: Entry }) {
+  return (
+    <div className="stack">
+      <h3 className="font-semibold">
+        {entry.activity.title} · {duration(entry.duration)}
+      </h3>
+      <p>
+        {memberships(entry.activity)
+          .map((g) => g.name)
+          .join(' · ')}
+      </p>
+      {spans(entry).map(([from, to], i) => (
+        <p key={i}>
+          {new Date(from).toLocaleString('ru')} – {new Date(to).toLocaleTimeString('ru')}
+        </p>
+      ))}
+      {data.tasks
+        .filter((t) => entry.links?.[t.id])
+        .map((t) => (
+          <p key={t.id}>
+            {t.title} · {entry.links?.[t.id]}
+          </p>
+        ))}
+      {entry.note && <p className="whitespace-pre-wrap">{entry.note}</p>}
     </div>
   )
 }
@@ -183,7 +215,9 @@ export function SessionForm({
           date,
           id: entry?.id ?? crypto.randomUUID(),
           activity: {
-            ...(entry && choice.title === entry.activity.title && entry.activity.taskId === choice.taskId
+            ...(entry &&
+            choice.title === entry.activity.title &&
+            entry.activity.taskId === choice.taskId
               ? entry.activity
               : choice),
             ...readAppearance(fd),

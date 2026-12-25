@@ -6,6 +6,8 @@ import { QuestionEditor, newQuestion } from './QuestionEditor'
 import { useState } from 'react'
 import {
   latest,
+  removeTemplate,
+  publishTemplate,
   score,
   kinds,
   template,
@@ -50,6 +52,21 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
   const [draft, set] = useState(() => (params.has('new') ? newDraft() : undefined))
 
   const [error, warn] = useState('')
+  async function remove() {
+    const note = draft ? 'Вы убираете последнюю метрику. ' : ''
+    if (
+      !confirm(
+        note +
+          'Удалить набор «' +
+          current.name +
+          '» из метрик? Он будет отключён в занятиях и рекомендациях. Прошлые замеры и версии сохранятся.',
+      )
+    )
+      return
+    await update((d) => removeTemplate(d, current.id))
+    set(undefined)
+    setParams({ view: 'manage' }, { replace: true })
+  }
   const change = (i: number, patch: Partial<Field>) =>
     set({ ...draft!, fields: draft!.fields.map((f, j) => (i === j ? { ...f, ...patch } : f)) })
   function cancel() {
@@ -117,6 +134,9 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             >
               Создать копию
             </button>
+            <button type="button" className="danger" onClick={remove}>
+              Удалить набор
+            </button>
           </div>
         </section>
         <section className="panel box stack">
@@ -144,7 +164,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
                     className="link"
                     onClick={() =>
                       update((d) =>
-                        d.templates.push({
+                        publishTemplate(d, {
                           ...t,
                           parent: current.version,
                           version: crypto.randomUUID(),
@@ -164,6 +184,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
     )
   return (
     <form
+      data-editor
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault()
@@ -210,17 +231,20 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             ...readAppearance(inputs),
             fields,
             version: crypto.randomUUID(),
-            parent: draft.id === current?.id ? current.version : undefined,
+            parent: draft.id === current?.id ? draft.version : undefined,
             date: Date.now(),
             comment:
-              inputs.get('comment') || (draft.id === current?.id ? 'Изменение набора' : 'Первая версия'),
+              inputs.get('comment') ||
+              (draft.id === current?.id ? 'Изменение набора' : 'Первая версия'),
           })
-          await update((d) => d.templates.push(t))
+          await update((d) => publishTemplate(d, t))
           choose(t.id)
           set(undefined)
           warn('')
         } catch {
-          warn('Проверьте уникальные имена полей, варианты ответов и баллы. Нужна хотя бы одна метрика.')
+          warn(
+            'Проверьте уникальные имена полей, варианты ответов и баллы. Нужна хотя бы одна метрика.',
+          )
         }
       }}
     >
@@ -277,10 +301,16 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             className="link"
             type="button"
             onClick={() => {
+              if (draft.id === current?.id && draft.fields.length === 1) return void remove()
+              if (
+                draft.id === current?.id &&
+                !confirm('Убрать метрику «' + f.name + '» из новой версии? Прошлые замеры сохранятся.')
+              )
+                return
               set({ ...draft, fields: draft.fields.filter((_, j) => i !== j) })
             }}
           >
-            Убрать поле
+            {draft.id === current?.id ? 'Удалить метрику' : 'Убрать поле'}
           </button>
         </div>
       ))}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEditing } from '@/shared/lib/editing'
 import { Sunrise, Moon } from 'lucide-react'
 import {
   local,
@@ -12,14 +13,30 @@ import {
 } from '@/entities/journal'
 import { Survey, commitSurvey } from '@/features/check-in'
 
-export function DayForm({ data, close }: { data: Journal; close: () => void }) {
+export function DayForm({
+  data,
+  close,
+  calendarDate,
+}: {
+  data: Journal
+  close: (date?: string) => void
+  calendarDate?: string
+}) {
   const last = data.days.at(-1)
-  const ending = last && !last.end
-  const [bed, setBed] = useState(last?.end ?? '')
-  const [asleep, setAsleep] = useState('')
-  const [woke, setWoke] = useState(local())
-  const [manual, setManual] = useState('')
-  const [end, setEnd] = useState(local())
+  const initial = data.days.find((d) => d.date === calendarDate)
+  const ending = !calendarDate && last && !last.end
+  const [bed, setBed] = useState(initial?.bed ?? (calendarDate ? '' : (last?.end ?? '')))
+  const [asleep, setAsleep] = useState(initial?.asleep ?? '')
+  const [woke, setWoke] = useState(initial?.woke ?? (calendarDate ? calendarDate + 'T07:00' : local()))
+  const [manual, setManual] = useState(() => {
+    if (
+      initial?.sleep === undefined ||
+      (initial.asleep && sleepMinutes(initial.asleep, initial.woke) === initial.sleep)
+    )
+      return ''
+    return String(Math.round((initial.sleep * 100) / 60) / 100)
+  })
+  const [end, setEnd] = useState(calendarDate ? (initial?.end ?? '') : local())
   const forms = latest(data.templates)
   const [selected, select] = useState('')
   const form = forms.find((t) => t.id === selected)
@@ -30,28 +47,38 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
       ? sleepMinutes(asleep, woke)
       : undefined
   const date = woke.slice(0, 10)
+  const otherDays = data.days.filter((d) => d !== initial)
+  const needsEnd = otherDays.some((d) => d.date > date)
+  const timerBlocksEnd = data.timer && initial && !initial.end && end
   const error = ending
     ? end < last.woke
     : !woke ||
       bed > woke ||
       (!!asleep && (asleep < bed || asleep > woke)) ||
-      data.days.some((d) => d.date === date)
+      (!!calendarDate && !!end && end < woke) ||
+      !!timerBlocksEnd ||
+      (needsEnd && (!calendarDate || !end)) ||
+      otherDays.some((d) => d.date === date || (!d.end && d.date < date))
   async function save(o?: Observation) {
     await update((d) => {
       if (ending) d.days.find((day) => day.date === last.date)!.end = end
-      else
+      else {
+        if (initial) d.days = d.days.filter((day) => day.date !== initial.date)
+        if (d.days.some((day) => day.date === date)) throw Error('День уже существует.')
         d.days.push({
           date,
           woke,
           bed,
           asleep,
           sleep: minutes,
-          end: '',
-          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          end: calendarDate ? end : '',
+          zone: initial?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
         })
+        d.days.sort((a, b) => a.date.localeCompare(b.date))
+      }
       if (o) commitSurvey(d, o)
     })
-    close()
+    close(date)
   }
   if (next) return <Survey form={next} event={ending ? 'Вечер' : 'Утро'} done={save} />
   return (
@@ -72,7 +99,7 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
       ) : (
         <>
           <label>
-            Отбой
+            {calendarDate ? 'Отбой перед сном' : 'Отбой'}
             <input type="datetime-local" value={bed} onChange={(e) => setBed(e.target.value)} />
           </label>
           <label>
@@ -101,9 +128,25 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
             />
           </label>
           {!error && minutes !== undefined && <p>Сон — {duration(minutes)}</p>}
+          {calendarDate && (
+            <label>
+              Завершение дня
+              <input
+                required={needsEnd}
+                type="datetime-local"
+                value={end}
+                onChange={(e) => setEnd(e.target.value)}
+              />
+              <small>
+                {needsEnd
+                  ? 'Укажите время завершения прошедшего дня.'
+                  : 'Оставьте пустым, если день ещё идёт.'}
+              </small>
+            </label>
+          )}
         </>
       )}
-      {forms.length > 0 && (
+      {!calendarDate && forms.length > 0 && (
         <label>
           Опрос
           <select value={selected} onChange={(e) => select(e.target.value)}>
@@ -116,16 +159,46 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
           </select>
         </label>
       )}
-      {error && <p role="alert">Проверьте порядок дат. За одну дату можно начать один день.</p>}
+      {error && (
+        <p role="alert">
+          {timerBlocksEnd
+            ? 'Перед завершением дня остановите таймер.'
+            : 'Проверьте порядок дат. За одну дату можно начать один день. Незавершённым может быть только последний день.'}
+        </p>
+      )}
       <button className="primary" disabled={!!error}>
         {form ? 'К опросу' : 'Сохранить'}
       </button>
+      {initial && (
+        <button
+          className="danger"
+          type="button"
+          onClick={async () => {
+            if (
+              !confirm(
+                'Удалить запись дня за ' +
+                  initial.date +
+                  ' вместе с данными сна? Замеры, занятия и планы сохранятся.',
+              )
+            )
+              return
+            await update((d) => {
+              d.days = d.days.filter((day) => day.date !== initial.date)
+            })
+            close()
+          }}
+        >
+          Удалить запись дня
+        </button>
+      )}
     </form>
   )
 }
 export function DayStrip({ data, open, busy }: { data: Journal; open: () => void; busy: boolean }) {
+  const editing = useEditing()
   const last = data.days.at(-1)
   const ending = last && !last.end
+  if (!editing && !ending && last?.date !== local().slice(0, 10)) return null
   if (last?.end && last.date === local().slice(0, 10))
     return <div className="panel box mb-4">День завершён · Отбой в {last.end.slice(-5)}</div>
   const now = local().slice(-5)
@@ -141,9 +214,11 @@ export function DayStrip({ data, open, busy }: { data: Journal; open: () => void
           : 'Как спалось?'}
         {due && now >= due && <b> · По расписанию {due}</b>}
       </span>
-      <button className="link" onClick={open} disabled={!!ending && busy}>
-        {ending ? (busy ? 'Сначала остановите таймер' : 'Завершить день') : 'Начать день'}
-      </button>
+      {editing && (
+        <button className="link" onClick={open} disabled={!!ending && busy}>
+          {ending ? (busy ? 'Сначала остановите таймер' : 'Завершить день') : 'Начать день'}
+        </button>
+      )}
     </section>
   )
 }

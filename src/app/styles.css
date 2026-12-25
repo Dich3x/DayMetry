@@ -43,6 +43,11 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+.block-time:disabled,
+.entry button:disabled {
+  opacity: 1;
+  color: inherit;
+}
 button:hover,
 a:hover {
   color: var(--accent);
@@ -90,7 +95,7 @@ aside {
   letter-spacing: -0.05em;
   gap: 10px;
   padding-left: 13px;
-  margin-bottom: 43px;
+  margin-bottom: 24px;
   font-weight: 720;
 }
 nav {
@@ -141,6 +146,39 @@ nav svg {
   background: var(--panel);
   color: var(--accent);
   box-shadow: 0 1px 5px #17135221;
+}
+.mode-switch {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.mode-switch button {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 7px 3px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.mode-switch button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--panel);
+  box-shadow: 0 1px 5px #17135221;
+}
+.mode-switch button:hover {
+  color: var(--accent);
+}
+@media (min-width: 1021px) and (max-width: 1210px) {
+  .mode-switch button {
+    font-size: 11px;
+  }
 }
 .mobile {
   display: none;
@@ -207,6 +245,28 @@ header {
 }
 .secondary svg {
   margin-right: 4px;
+}
+.group-filter {
+  display: inline-flex;
+  max-width: 100%;
+}
+.group-filter > button:first-child:not(:last-child) {
+  border-radius: 11px 0 0 11px;
+  padding-right: 10px;
+  overflow-wrap: anywhere;
+}
+.edit-group {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  flex-shrink: 0;
+  border-radius: 0 11px 11px 0;
+  border: 1px solid var(--line);
+  border-left: none;
+  color: var(--muted);
+}
+.edit-group:hover {
+  background: var(--tint);
 }
 .round {
   width: 34px;
@@ -525,6 +585,9 @@ label.flex input {
     padding: 4px 0;
     color: var(--muted);
     background: none;
+  }
+  .mobile .mobile-mode {
+    color: var(--accent);
   }
   main {
     padding-bottom: 110px;

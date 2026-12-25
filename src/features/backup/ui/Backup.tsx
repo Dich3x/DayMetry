@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { exportJournal, importJournal, restoreJournal, type Journal } from '@/entities/journal'
 import { download } from '@/shared/lib/download'
+import { useEditing } from '@/shared/lib/editing'
 
 const title = 'Личный дневник'
 
 export function Backup({ data }: { data: Journal }) {
+  const editing = useEditing()
   const [error, setError] = useState('')
   async function backup() {
     download('daymetry-' + title + '.json', await exportJournal(data))
@@ -24,37 +26,39 @@ export function Backup({ data }: { data: Journal }) {
       >
         Скачать копию JSON
       </button>
-      <label>
-        Восстановить из копии
-        <input
-          type="file"
-          accept=".json"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try {
-              const copy = importJournal(await f.text())
-              if (
-                !confirm(
-                  'Заменить дневник данными из копии? Записей занятий — ' +
-                    copy.data.entries.length +
-                    (copy.unavailable.length
-                      ? '. В копии отсутствуют файлы — ' + copy.unavailable.length
-                      : '') +
-                    '. Сначала будет скачана текущая копия.',
+      {editing && (
+        <label>
+          Восстановить из копии
+          <input
+            type="file"
+            accept=".json"
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              try {
+                const copy = importJournal(await f.text())
+                if (
+                  !confirm(
+                    'Заменить дневник данными из копии? Записей занятий — ' +
+                      copy.data.entries.length +
+                      (copy.unavailable.length
+                        ? '. В копии отсутствуют файлы — ' + copy.unavailable.length
+                        : '') +
+                      '. Сначала будет скачана текущая копия.',
+                  )
                 )
-              )
-                return
-              await backup()
-              await restoreJournal(copy.data, copy.files)
-              setError('')
-            } catch {
-              setError('Не удалось восстановить копию. Проверьте формат и версию файла.')
-            }
-          }}
-        />
-      </label>
+                  return
+                await backup()
+                await restoreJournal(copy.data, copy.files)
+                setError('')
+              } catch {
+                setError('Не удалось восстановить копию. Проверьте формат и версию файла.')
+              }
+            }}
+          />
+        </label>
+      )}
       {error && <p role="alert">{error}</p>}
     </section>
   )

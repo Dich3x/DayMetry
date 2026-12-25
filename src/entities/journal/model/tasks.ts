@@ -1,6 +1,7 @@
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import { type Journal, type Activity } from './schema'
+import { liveActivities } from './activities'
 export const project = z.object({
   ...appearance,
   id: z.string(),
@@ -48,6 +49,19 @@ export const task = z.object({
 })
 export type Task = z.infer<typeof task>
 export type Project = z.infer<typeof project>
+export function removeTask(data: Journal, id: string) {
+  data.tasks = data.tasks.filter((t) => t.id !== id)
+  for (const task of data.tasks) {
+    if (task.parent === id) task.parent = ''
+    task.dependencies = task.dependencies.filter((key) => key !== id)
+  }
+  data.plans = data.plans.filter((p) => p.task !== id)
+  for (const entry of data.entries) {
+    if (entry.links) delete entry.links[id]
+    if (entry.activity.taskId === id) delete entry.activity.taskId
+  }
+  for (const a of liveActivities(data)) if (a.taskId === id) delete a.taskId
+}
 export function blocked(d: Journal, t: Task) {
   return (
     t.status === 'Готово' ||

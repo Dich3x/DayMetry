@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { project, update, type Journal, type Project } from '@/entities/journal'
+import {
+  project,
+  update,
+  deleteProject,
+  attachments,
+  type Journal,
+  type Project,
+} from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 export function ProjectEditor({
@@ -9,11 +16,12 @@ export function ProjectEditor({
 }: {
   data: Journal
   initial?: Project
-  close: (id?: string) => void
+  close: (id?: string | null) => void
 }) {
   const [error, warn] = useState('')
   return (
     <form
+      data-editor
       className="panel box stack"
       onSubmit={async (e) => {
         e.preventDefault()
@@ -75,6 +83,31 @@ export function ProjectEditor({
       <button type="button" onClick={() => close()}>
         Отмена
       </button>
+      {initial && (
+        <button
+          type="button"
+          className="danger"
+          onClick={async () => {
+            const pages = data.projectPages.filter((p) => p.projectId === initial.id)
+            if (
+              !confirm(
+                'Удалить проект «' +
+                  initial.name +
+                  '»? Будут удалены все его страницы (' +
+                  pages.length +
+                  ') и их файлы (' +
+                  attachments(pages).length +
+                  '). Задачи останутся без проекта. История сохранится.',
+              )
+            )
+              return
+            await deleteProject(initial.id)
+            close(null)
+          }}
+        >
+          Удалить проект
+        </button>
+      )}
     </form>
   )
 }

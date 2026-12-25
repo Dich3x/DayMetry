@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { task, taskError, nextPriority, update, type Journal, type Task } from '@/entities/journal'
+import {
+  task,
+  taskError,
+  nextPriority,
+  update,
+  removeTask,
+  type Journal,
+  type Task,
+} from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 function Select({
@@ -40,6 +48,7 @@ export function TaskEditor({
   const [error, warn] = useState('')
   return (
     <form
+      data-editor
       className="panel box stack"
       onSubmit={async (e) => {
         e.preventDefault()
@@ -61,7 +70,9 @@ export function TaskEditor({
         let reason: string | undefined
         await update((d) => {
           reason = taskError(d.tasks, item)
-          if (!reason) d.tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
+          if (reason) return
+          d.tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
+          for (const plan of d.plans) if (plan.task === item.id) plan.name = item.title
         })
         if (reason) return warn(reason)
         close()
@@ -156,7 +167,14 @@ export function TaskEditor({
         {data.signals.energy && (
           <label>
             Энергия, 0–10
-            <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
+            <input
+              type="number"
+              required
+              name="energy"
+              min={0}
+              max={10}
+              defaultValue={t?.energy ?? 5}
+            />
           </label>
         )}
         {data.signals.focus && (
@@ -214,6 +232,26 @@ export function TaskEditor({
       <button type="button" onClick={close}>
         Отмена
       </button>
+      {t && (
+        <button
+          className="danger"
+          type="button"
+          onClick={async () => {
+            if (
+              !confirm(
+                'Удалить задачу «' +
+                  t.title +
+                  '» и её блоки плана? Подзадачи и история сохранятся. Связи с удалённой задачей будут сняты.',
+              )
+            )
+              return
+            await update((d) => removeTask(d, t.id))
+            close()
+          }}
+        >
+          Удалить задачу
+        </button>
+      )}
     </form>
   )
 }

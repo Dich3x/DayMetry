@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ChevronRight, Pencil, Plus } from 'lucide-react'
 import { pageTree, type DocumentPage } from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
+import { useEditing } from '@/shared/lib/editing'
 import { BlockEditor } from './BlockEditor'
 import { PageForm, type PageDraft } from './PageForm'
 import './pages.css'
@@ -10,6 +11,7 @@ import './pages.css'
 export function ProjectPages({ projectId, pages }: { projectId: string; pages: DocumentPage[] }) {
   const [query, navigate] = useSearchParams()
   const [draft, setDraft] = useState<PageDraft>()
+  const editing = useEditing()
   const tree = pageTree(pages)
   const current = tree.byId.get(query.get('page') ?? '') ?? tree.roots[0]
   const path = current ? tree.ancestors(current.id) : []
@@ -21,12 +23,14 @@ export function ProjectPages({ projectId, pages }: { projectId: string; pages: D
     <section className="panel box stack project-pages">
       <div className="heading">
         <h2>Страницы</h2>
-        <button className="link" onClick={() => setDraft({ parentId: '' })}>
-          <Plus size={16} />
-          Новая страница
-        </button>
+        {editing && (
+          <button className="link" onClick={() => setDraft({ parentId: '' })}>
+            <Plus size={16} />
+            Новая страница
+          </button>
+        )}
       </div>
-      {draft ? (
+      {editing && draft ? (
         <PageForm
           key={draft.id ?? draft.parentId + '-new'}
           projectId={projectId}
@@ -67,15 +71,17 @@ export function ProjectPages({ projectId, pages }: { projectId: string; pages: D
                 <Mark item={current} size={24} />
                 {current.title}
               </h3>
-              <button
-                className="round shrink-0"
-                aria-label="Изменить страницу"
-                onClick={() =>
-                  setDraft({ id: current.id, parentId: tree.parents.get(current.id)?.id ?? '' })
-                }
-              >
-                <Pencil />
-              </button>
+              {editing && (
+                <button
+                  className="round shrink-0"
+                  aria-label="Изменить страницу"
+                  onClick={() =>
+                    setDraft({ id: current.id, parentId: tree.parents.get(current.id)?.id ?? '' })
+                  }
+                >
+                  <Pencil />
+                </button>
+              )}
             </div>
             <BlockEditor
               page={current}
@@ -86,7 +92,9 @@ export function ProjectPages({ projectId, pages }: { projectId: string; pages: D
           </article>
         </div>
       ) : (
-        <p className="text-[var(--muted)]">Создайте страницу для заметок, списков и файлов проекта.</p>
+        <p className="text-[var(--muted)]">
+          {editing ? 'Создайте страницу для заметок, списков и файлов проекта.' : 'Страниц пока нет.'}
+        </p>
       )}
     </section>
   )

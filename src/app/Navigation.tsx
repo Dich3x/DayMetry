@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Modal } from '../shared/ui/Modal'
+import { useEditing } from '@/shared/lib/editing'
 import {
   Folders,
   LayoutDashboard,
@@ -15,6 +16,8 @@ import {
   Sun,
   Monitor,
   Ellipsis,
+  Eye,
+  Pencil,
 } from 'lucide-react'
 export const pages = [
   ['/', 'Сегодня', LayoutDashboard],
@@ -61,7 +64,18 @@ export function Theme() {
     </div>
   )
 }
-export function Navigation() {
+export function Navigation({ changeMode }: { changeMode: (editing: boolean) => void }) {
+  const editing = useEditing()
+  const modes = (
+    <div role="group" aria-label="Режим работы" className="mode-switch">
+      <button aria-pressed={!editing} onClick={() => changeMode(false)}>
+        <Eye size={17} /> Чтение
+      </button>
+      <button aria-pressed={editing} onClick={() => changeMode(true)}>
+        <Pencil size={16} /> Редактирование
+      </button>
+    </div>
+  )
   const [more, set] = useState(false)
   const mobile = new Set<string>(['/', '/tasks', '/calendar'])
   const nav = pages.map(([url, label, Icon]) => (
@@ -77,6 +91,7 @@ export function Navigation() {
           <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" width="34" />
           DayMetry
         </Link>
+        {modes}
         <nav>{nav.slice(0, -1)}</nav>
         <div className="mt-auto">
           <nav>{nav.at(-1)}</nav>
@@ -85,6 +100,14 @@ export function Navigation() {
       </aside>
       <nav className="mobile">
         {nav.filter((_, i) => mobile.has(pages[i][0]))}
+        <button
+          className="mobile-mode"
+          aria-label={editing ? 'Включить режим чтения' : 'Включить режим редактирования'}
+          onClick={() => changeMode(!editing)}
+        >
+          {editing ? <Pencil size={19} /> : <Eye size={20} />}
+          {editing ? 'Правка' : 'Чтение'}
+        </button>
         <button onClick={() => set(true)}>
           <Ellipsis size={20} />
           Ещё
@@ -92,6 +115,7 @@ export function Navigation() {
       </nav>
       {more && (
         <Modal close={() => set(false)} title="Ещё">
+          {modes}
           <nav>{nav.filter((_, i) => !mobile.has(pages[i][0]))}</nav>
           <Theme />
         </Modal>

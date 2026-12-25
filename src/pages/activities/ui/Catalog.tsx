@@ -1,5 +1,6 @@
 import {
   task,
+  removeActivity,
   memberships,
   matchesGroups,
   duration,
@@ -9,6 +10,7 @@ import {
   type Activity,
 } from '@/entities/journal'
 import { GroupForm } from './GroupForm'
+import { useEditing } from '@/shared/lib/editing'
 import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { toggleOption } from '@/shared/ui/MultiSelect'
 import { readAppearance } from '@/shared/lib/appearance'
@@ -21,9 +23,10 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [draft, set] = useState<Activity>()
-  const creating = params.has('new')
+  const editing = useEditing()
+  const creating = editing && params.has('new')
   const [group, select] = useState<string[]>([])
-  const [creatingGroup, createGroup] = useState(false)
+  const [groupDraft, editGroup] = useState<string>()
   const [primary, setPrimary] = useState('')
   const [additional, setAdditional] = useState<string[]>([])
   const [template, pick] = useState('')
@@ -37,13 +40,15 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
     setAdditional(a.extraGroups?.map((g) => g.id) ?? [])
     pick(a.template ?? '')
   }
-  if (creatingGroup)
+  if (editing && groupDraft !== undefined)
     return (
       <GroupForm
         data={data}
+        groupId={groupDraft}
         done={(id) => {
-          createGroup(false)
+          editGroup(undefined)
           if (id) select([id])
+          else if (id === null) select(group.filter((key) => key !== groupDraft))
         }}
       />
     )
@@ -55,9 +60,10 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
     warn('')
     if (creating) setParams({}, { replace: true })
   }
-  if (draft || creating)
+  if (editing && (draft || creating))
     return (
       <form
+        data-editor
         className="panel box stack mt-5"
         onSubmit={async (e) => {
           e.preventDefault()
@@ -190,21 +196,43 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         <button type="button" onClick={close}>
           Отмена
         </button>
+        {draft && (
+          <button
+            className="danger"
+            type="button"
+            onClick={async () => {
+              if (
+                !confirm(
+                  'Удалить занятие «' +
+                    draft.title +
+                    '» из каталога? Его планы и цели будут удалены. Проекты, задачи, записи и таймер сохранятся.',
+                )
+              )
+                return
+              await update((d) => removeActivity(d, draft.title))
+              close()
+            }}
+          >
+            Удалить занятие
+          </button>
+        )}
       </form>
     )
   return (
     <section className="panel box stack mt-5">
       <div className="heading">
         <h2>Занятия</h2>
-        <button
-          className="link"
-          onClick={() => {
-            setPrimary(group[0] ?? '')
-            setParams({ new: '1' })
-          }}
-        >
-          + Занятие
-        </button>
+        {editing && (
+          <button
+            className="link"
+            onClick={() => {
+              setPrimary(group[0] ?? '')
+              setParams({ new: '1' })
+            }}
+          >
+            + Занятие
+          </button>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         {Object.keys(all).length > 0 && (
@@ -213,19 +241,31 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           </button>
         )}
         {Object.entries(all).map(([key, g]) => (
-          <button
-            key={key}
-            className={group.includes(key) ? 'primary' : 'secondary'}
-            aria-pressed={group.includes(key)}
-            onClick={() => select(toggleOption(group, key))}
-          >
-            <Mark item={g} />
-            {g.name}
-          </button>
+          <div className="group-filter" key={key}>
+            <button
+              className={group.includes(key) ? 'primary' : 'secondary'}
+              aria-pressed={group.includes(key)}
+              onClick={() => select(toggleOption(group, key))}
+            >
+              <Mark item={g} />
+              {g.name}
+            </button>
+            {editing && (
+              <button
+                className="edit-group"
+                aria-label={'Изменить группу ' + g.name}
+                onClick={() => editGroup(key)}
+              >
+                <Pencil size={15} />
+              </button>
+            )}
+          </div>
         ))}
-        <button className="link" onClick={() => createGroup(true)}>
-          + Группа
-        </button>
+        {editing && (
+          <button className="link" onClick={() => editGroup('')}>
+            + Группа
+          </button>
+        )}
       </div>
       <div>
         {!list.length && (
@@ -244,15 +284,17 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
                 {forms.filter((t) => t.id === a.template).map((t) => ' · ' + t.name)}
               </small>
             </div>
-            <button
-              className="round"
-              aria-label={'Изменить ' + a.title}
-              onClick={() => {
-                edit(a)
-              }}
-            >
-              <Pencil />
-            </button>
+            {editing && (
+              <button
+                className="round"
+                aria-label={'Изменить ' + a.title}
+                onClick={() => {
+                  edit(a)
+                }}
+              >
+                <Pencil />
+              </button>
+            )}
             <button
               className="round"
               aria-label={'Начать ' + a.title}

@@ -1,7 +1,8 @@
-import { Switcher, FinishForm, SessionForm, useTimer } from '@/widgets/session'
+import { Switcher, FinishForm, SessionForm, SessionDetails, useTimer } from '@/widgets/session'
 import { Today } from '@/pages/today'
 import { Navigation, Theme, pages } from './Navigation'
 import { Modal } from '../shared/ui/Modal'
+import { EditingContext } from '@/shared/lib/editing'
 import { Plus } from 'lucide-react'
 import { SyncPanel, useSync } from '@/features/sync'
 import { lazy, Suspense, useState, useEffect } from 'react'
@@ -34,6 +35,7 @@ export default function App() {
 }
 function JournalApp({ data }: { data: Journal }) {
   useSync()
+  const [editing, setEditing] = useState(() => localStorage.getItem('daymetry-mode') !== 'read')
   const path = useLocation().pathname
   const page = pages.find((p) => p[0] === path)
   const [modal, open] = useState('')
@@ -64,7 +66,19 @@ function JournalApp({ data }: { data: Journal }) {
   }
   const edit = (e?: Entry) => {
     select(e)
-    open('Записать результат')
+    open(editing ? 'Записать результат' : 'Запись занятия')
+  }
+  function changeMode(next: boolean) {
+    if (editing === next) return
+    if (
+      !next &&
+      document.querySelector('main form[data-editor]') &&
+      !confirm('Перейти в режим чтения? Несохранённые изменения в форме будут потеряны.')
+    )
+      return
+    localStorage.setItem('daymetry-mode', next ? 'edit' : 'read')
+    setEditing(next)
+    close()
   }
   const date = (path === '/calendar' ? new Date(calendar + 'T12:00') : new Date()).toLocaleDateString(
     'ru',
@@ -77,22 +91,28 @@ function JournalApp({ data }: { data: Journal }) {
         <Theme />
         <small>Сборка {__BUILD_SHA__}</small>
       </section>
-      <Preferences data={data} />
-      <Schedule data={data} />
+      {editing ? (
+        <>
+          <Preferences data={data} />
+          <Schedule data={data} />
+        </>
+      ) : (
+        <p>Включите редактирование, чтобы изменить настройки дневника или восстановить копию.</p>
+      )}
       <Backup data={data} />
-      <SyncPanel data={data} />
+      {editing && <SyncPanel data={data} />}
     </div>
   )
   return (
-    <>
-      <Navigation />
-      <main>
+    <EditingContext.Provider value={editing}>
+      <Navigation changeMode={changeMode} />
+      <main key={String(editing)}>
         <header className="flex items-center justify-between">
           <div className="page-title">
             <h1>{page[1]}</h1>
             <span>{date}</span>
           </div>
-          {(data.catalog.length > 0 || data.tasks.length > 0) && (
+          {editing && (data.catalog.length > 0 || data.tasks.length > 0) && (
             <button className="secondary" onClick={() => edit()}>
               <Plus size={18} />
               Записать<span className="hidden sm:inline">результат</span>
@@ -125,7 +145,7 @@ function JournalApp({ data }: { data: Journal }) {
       </main>
       {modal && (
         <Modal title={modal} close={close}>
-          {!form && ['Начать день', 'Завершить день'].includes(modal) && (
+          {editing && !form && ['Начать день', 'Завершить день'].includes(modal) && (
             <DayForm data={data} close={close} />
           )}
           {form && (
@@ -138,7 +158,10 @@ function JournalApp({ data }: { data: Journal }) {
               }}
             />
           )}
-          {!form && modal === 'Записать результат' && (
+          {!editing && !form && entry && modal === 'Запись занятия' && (
+            <SessionDetails data={data} entry={entry} />
+          )}
+          {editing && !form && modal === 'Записать результат' && (
             <SessionForm
               defaultDate={path === '/calendar' ? calendar : today()}
               data={data}
@@ -158,6 +181,6 @@ function JournalApp({ data }: { data: Journal }) {
           <FinishForm data={data} />
         </Modal>
       )}
-    </>
+    </EditingContext.Provider>
   )
 }

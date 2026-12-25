@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useEditing } from '@/shared/lib/editing'
 import { Link } from 'react-router-dom'
 import { latest, update, type Journal } from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
@@ -7,6 +8,7 @@ import { addPreset, presets } from '../model/presets'
 import './templates.css'
 
 export function Templates({ data }: { data: Journal }) {
+  const editing = useEditing()
   const sets = latest(data.templates)
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
@@ -26,10 +28,16 @@ export function Templates({ data }: { data: Journal }) {
   return (
     <div className="stack">
       <div className="preset-intro">
-        <p>Выберите готовый набор. После добавления в метрики можно изменить название и поля.</p>
-        <Link className="link" to="/metrics?view=manage">
-          Управление метриками <ArrowRight size={16} />
-        </Link>
+        <p>
+          {editing
+            ? 'Выберите готовый набор. После добавления в метрики можно изменить название и поля.'
+            : 'Чтобы добавить шаблон в свои метрики, включите редактирование.'}
+        </p>
+        {editing && (
+          <Link className="link" to="/metrics?view=manage">
+            Управление метриками <ArrowRight size={16} />
+          </Link>
+        )}
       </div>
       <div className="preset-grid">
         {presets.map((preset) => {
@@ -52,21 +60,30 @@ export function Templates({ data }: { data: Journal }) {
                   </div>
                 ))}
               </dl>
-              {error === preset.id && <p role="alert">Не удалось добавить набор. Попробуйте ещё раз.</p>}
+              {error === preset.id && (
+                <p role="alert">Не удалось добавить набор. Попробуйте ещё раз.</p>
+              )}
               {saved ? (
                 <div className="preset-saved">
                   <span role="status">
                     <Check size={17} />В метриках
                   </span>
-                  <Link className="link" to={'/metrics?view=manage&set=' + encodeURIComponent(saved.id)}>
+                  <Link
+                    className="link"
+                    to={
+                      editing ? '/metrics?view=manage&set=' + encodeURIComponent(saved.id) : '/metrics'
+                    }
+                  >
                     Открыть <ArrowRight size={16} />
                   </Link>
                 </div>
               ) : (
-                <button className="secondary" disabled={!!pending} onClick={() => add(preset)}>
-                  <Plus size={17} />
-                  {pending === preset.id ? 'Добавляем…' : 'Добавить в метрики'}
-                </button>
+                editing && (
+                  <button className="secondary" disabled={!!pending} onClick={() => add(preset)}>
+                    <Plus size={17} />
+                    {pending === preset.id ? 'Добавляем…' : 'Добавить в метрики'}
+                  </button>
+                )
               )}
             </article>
           )

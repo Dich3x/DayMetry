@@ -1,5 +1,8 @@
 import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
+import { useEditing } from '@/shared/lib/editing'
+import { Modal } from '@/shared/ui/Modal'
+import { DayForm } from '@/widgets/day'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, CalendarDays, Clock3 } from 'lucide-react'
 import {
@@ -13,6 +16,8 @@ import {
   type Entry,
   type Activity,
   plan,
+  savePlan,
+  skipOccurrence,
   goal,
   shift,
   occurs,
@@ -20,12 +25,17 @@ import {
   clip,
   lanes,
   type Plan,
+  type Goal,
   activityFor,
 } from '@/entities/journal'
 import { Timeline } from '@/widgets/dashboard'
 
 export function Goals({ data, date }: { data: Journal; date: string }) {
   const all = data.customGroups
+  const editing = useEditing()
+  const [draft, setDraft] = useState<Goal | 'new'>()
+  const initial = draft === 'new' ? undefined : draft
+  if (!editing && !data.goals.length) return null
   return (
     <section className="panel box stack">
       <h2>Цели</h2>
@@ -38,15 +48,11 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
                 <Mark item={g} />
                 {all[g.target]?.name ?? g.target} · {g.period}
               </b>
-              <button
-                className="link"
-                onClick={() => {
-                  if (confirm('Убрать цель?'))
-                    void update((d) => (d.goals = d.goals.filter((x) => x.id !== g.id)))
-                }}
-              >
-                Убрать
-              </button>
+              {editing && (
+                <button className="link" onClick={() => setDraft(g)}>
+                  Изменить цель
+                </button>
+              )}
             </div>
             <small>
               {g.limit} · {value} / {g.amount} {g.unit}
@@ -55,9 +61,16 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
           </div>
         )
       })}
-      {Object.keys(all).length || data.catalog.length ? (
-        <details>
-          <summary>+ Добавить цель</summary>
+      {editing &&
+        (Object.keys(all).length || data.catalog.length ? (
+          <button className="link self-start" onClick={() => setDraft('new')}>
+            + Добавить цель
+          </button>
+        ) : (
+          <p>Чтобы добавить цель, создайте группу или занятие.</p>
+        ))}
+      {editing && draft && (
+        <Modal title={initial ? 'Изменить цель' : 'Новая цель'} close={() => setDraft(undefined)}>
           <form
             className="stack mt-4"
             onSubmit={async (e) => {
@@ -67,14 +80,17 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
               const g = goal.parse({
                 ...values,
                 ...readAppearance(new FormData(form)),
-                id: crypto.randomUUID(),
+                id: initial?.id ?? crypto.randomUUID(),
                 amount: Number(values.amount),
               })
-              await update((d) => d.goals.push(g))
-              form.reset()
+              await update((d) => {
+                if (!initial) d.goals.push(g)
+                else d.goals = d.goals.map((x) => (x.id === g.id ? g : x))
+              })
+              setDraft(undefined)
             }}
           >
-            <select name="target" aria-label="Цель">
+            <select name="target" aria-label="Цель" defaultValue={initial?.target}>
               {Object.entries(all).map(([id, g]) => (
                 <option key={id} value={id}>
                   {g.name}
@@ -86,20 +102,49 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
             </select>
             <div className="fields">
               {(['period', 'limit', 'unit'] as const).map((key) => (
-                <select name={key} aria-label={key} key={key}>
+                <select
+                  name={key}
+                  aria-label={
+                    { period: 'Период', limit: 'Ограничение', unit: 'Единица измерения' }[key]
+                  }
+                  key={key}
+                  defaultValue={initial?.[key]}
+                >
                   {goal.shape[key].options.map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
               ))}
-              <input type="number" min={1} required name="amount" placeholder="Количество" />
+              <input
+                type="number"
+                min={1}
+                required
+                name="amount"
+                aria-label="Количество"
+                placeholder="Количество"
+                defaultValue={initial?.amount}
+              />
             </div>
-            <AppearancePicker fallback="Target" />
-            <button className="primary">Добавить цель</button>
+            <AppearancePicker value={initial} fallback="Target" />
+            <button className="primary">{initial ? 'Сохранить цель' : 'Добавить цель'}</button>
+            {initial && (
+              <button
+                className="danger"
+                type="button"
+                onClick={async () => {
+                  if (!confirm('Удалить цель «' + (all[initial.target]?.name ?? initial.target) + '»?'))
+                    return
+                  await update((d) => {
+                    d.goals = d.goals.filter((g) => g.id !== initial.id)
+                  })
+                  setDraft(undefined)
+                }}
+              >
+                Удалить цель
+              </button>
+            )}
           </form>
-        </details>
-      ) : (
-        <p>Чтобы добавить цель, создайте группу или занятие.</p>
+        </Modal>
       )}
     </section>
   )
@@ -117,11 +162,15 @@ function PlanEditor({
   close: () => void
 }) {
   const [choice, choose] = useState(
-    edit?.task || edit?.name || data.catalog[0]?.title || data.tasks[0]?.id || '',
+    edit?.task || (!edit?.habit && edit?.name) || data.catalog[0]?.title || data.tasks[0]?.id || '',
   )
   const [habit, toggle] = useState(edit?.habit ?? !choice)
+  const repeating = edit && edit.repeat !== 'Один раз'
+  const [series, setSeries] = useState(false)
+  const single = repeating && !series
   return (
     <form
+      data-editor
       className="stack panel box"
       onSubmit={async (e) => {
         e.preventDefault()
@@ -131,10 +180,10 @@ function PlanEditor({
         if (habit && !String(fd.get('name')).trim()) return
         const row = plan.parse({
           ...readAppearance(fd),
-          id: crypto.randomUUID(),
+          id: edit && !single ? edit.id : crypto.randomUUID(),
           start: h * 60 + m,
           minutes: Number(fd.get('minutes')),
-          repeat: fd.get('repeat'),
+          repeat: single ? 'Один раз' : fd.get('repeat'),
           task: habit ? '' : (task?.id ?? ''),
           name: habit ? String(fd.get('name')).trim() : (task?.title ?? choice),
           habit,
@@ -142,15 +191,24 @@ function PlanEditor({
           done: [],
           skip: [],
         })
-        await update((d) => {
-          if (edit) d.plans.find((p) => p.id === edit.id)!.skip.push(date)
-          d.plans.push(row)
-        })
+        await update((d) => savePlan(d, row, edit && single ? { id: edit.id, date } : undefined))
         close()
       }}
     >
       <AppearancePicker value={edit} fallback="Calendar" />
-      <h2>{edit ? 'Перенести этот блок' : 'Добавить в план'}</h2>
+      <h2>{edit ? 'Изменить блок плана' : 'Добавить в план'}</h2>
+      {repeating && (
+        <label>
+          Применить изменения
+          <select
+            value={series ? 'series' : 'once'}
+            onChange={(e) => setSeries(e.target.value === 'series')}
+          >
+            <option value="once">Только на эту дату</option>
+            <option value="series">Ко всей серии</option>
+          </select>
+        </label>
+      )}
       <label className="choice">
         <input
           type="checkbox"
@@ -186,8 +244,14 @@ function PlanEditor({
       )}
       <div className="fields">
         <label>
-          Дата
-          <input type="date" name="date" defaultValue={date} required />
+          {series ? 'Начало серии' : 'Дата'}
+          <input
+            key={String(series)}
+            type="date"
+            name="date"
+            defaultValue={series ? edit?.date : date}
+            required
+          />
         </label>
         <label>
           Начало
@@ -207,9 +271,10 @@ function PlanEditor({
         <label>
           Повтор
           <select
-            key={String(habit)}
+            key={String(habit) + series}
+            disabled={!!single}
             name="repeat"
-            defaultValue={habit && !edit ? 'Ежедневно' : 'Один раз'}
+            defaultValue={series ? edit?.repeat : habit && !edit ? 'Ежедневно' : 'Один раз'}
           >
             {plan.shape.repeat.options.map((x) => (
               <option key={x}>{x}</option>
@@ -222,30 +287,43 @@ function PlanEditor({
         <button type="button" className="secondary" onClick={close}>
           Отмена
         </button>
-        {edit && (
+        {edit && single && (
           <button
             type="button"
-            className="link"
+            className="danger"
             onClick={async () => {
-              await update((d) => d.plans.find((p) => p.id === edit.id)!.skip.push(date))
+              if (
+                !confirm(
+                  'Убрать «' + edit.name + '» из плана на ' + date + '? Остальная серия сохранится.',
+                )
+              )
+                return
+              await update((d) => {
+                const row = d.plans.find((p) => p.id === edit.id)
+                if (row) skipOccurrence(row, date)
+              })
               close()
             }}
           >
             Убрать на эту дату
           </button>
         )}
-        {edit && edit.repeat !== 'Один раз' && (
+        {edit && (
           <button
             type="button"
-            className="link"
+            className="danger"
             onClick={async () => {
-              if (confirm('Удалить всю серию из плана?')) {
+              if (
+                confirm(
+                  repeating ? 'Удалить всю серию из плана?' : 'Удалить «' + edit.name + '» из плана?',
+                )
+              ) {
                 await update((d) => (d.plans = d.plans.filter((p) => p.id !== edit.id)))
                 close()
               }
             }}
           >
-            Убрать серию
+            {repeating ? 'Удалить серию' : 'Удалить блок'}
           </button>
         )}
       </div>
@@ -253,7 +331,7 @@ function PlanEditor({
   )
 }
 
-type Block = { name: string; start: number; end: number; color: string; action: () => void }
+type Block = { name: string; start: number; end: number; color: string; action?: () => void }
 function Ruler({ planned, actual, date }: { planned: Block[]; actual: Block[]; date: string }) {
   const [full, set] = useState(false)
   const all = [...planned, ...actual]
@@ -293,6 +371,7 @@ function Ruler({ planned, actual, date }: { planned: Block[]; actual: Block[]; d
                       key={i}
                       className={'block-time ' + (end - start < 20 ? 'short' : '')}
                       onClick={action}
+                      disabled={!action}
                       aria-label={name + ' ' + times}
                       title={name + ' · ' + times}
                       style={{
@@ -335,6 +414,8 @@ export default function Calendar({
   start: (a: Activity) => void
 }) {
   const [draft, show] = useState<Plan | 'new'>()
+  const editing = useEditing()
+  const [editDay, setEditDay] = useState(false)
   const [occurrence, selectOccurrence] = useState(date)
   function modify(p: Plan, day = date) {
     selectOccurrence(day)
@@ -355,7 +436,7 @@ export default function Calendar({
     start: i >= plans.length ? 0 : p.start,
     end: i >= plans.length ? p.start + p.minutes - 1440 : Math.min(1440, p.start + p.minutes),
     color: p.color ?? '#7868f5',
-    action: () => modify(p, i >= plans.length ? shift(date, -1) : date),
+    action: editing ? () => modify(p, i >= plans.length ? shift(date, -1) : date) : undefined,
   }))
   const actual = rows.flatMap((row) =>
     row.intervals.map(([a, b]) => ({
@@ -409,12 +490,31 @@ export default function Calendar({
         <button className="link" onClick={() => set(today())}>
           Сегодня
         </button>
-        <button className="primary ml-auto" onClick={() => show('new')}>
-          <CalendarDays size={16} />
-          Добавить в план
-        </button>
+        {editing && !day && (
+          <button className="link" onClick={() => setEditDay(true)}>
+            Добавить данные сна
+          </button>
+        )}
+        {editing && (
+          <button className="primary ml-auto" onClick={() => show('new')}>
+            <CalendarDays size={16} />
+            Добавить в план
+          </button>
+        )}
       </div>
-      {draft && (
+      {editing && editDay && (
+        <Modal title={day ? 'Изменить запись дня' : 'Записать сон'} close={() => setEditDay(false)}>
+          <DayForm
+            data={data}
+            calendarDate={date}
+            close={(next) => {
+              setEditDay(false)
+              if (next) set(next)
+            }}
+          />
+        </Modal>
+      )}
+      {editing && draft && (
         <PlanEditor
           key={String(draft === 'new' ? 'new' : draft.id)}
           data={data}
@@ -424,9 +524,16 @@ export default function Calendar({
         />
       )}
       {day && (
-        <div className="panel box">
-          Подъём {day.woke.slice(-5)} · Сон {day.sleep === undefined ? '—' : duration(day.sleep)} · Отбой{' '}
-          {day.end.slice(-5) || '—'}
+        <div className="panel box heading flex-wrap">
+          <span>
+            Подъём {day.woke.slice(-5)} · Сон {day.sleep === undefined ? '—' : duration(day.sleep)} ·
+            Отбой {day.end.slice(-5) || '—'}
+          </span>
+          {editing && (
+            <button className="link" onClick={() => setEditDay(true)}>
+              Изменить запись дня
+            </button>
+          )}
         </div>
       )}
       <section className="panel box">
@@ -441,12 +548,15 @@ export default function Calendar({
           <h2>Задачи и привычки</h2>
           {plans.map((p) => {
             const t = data.tasks.find((t) => t.id === p.task)
-            const a = t ? activityFor(data, t) : data.catalog.find((a) => a.title === p.name)
+            const a = t
+              ? activityFor(data, t)
+              : !p.habit && data.catalog.find((a) => a.title === p.name)
             return (
               <div key={p.id} className="entry">
                 <input
                   type="checkbox"
                   aria-label={p.name}
+                  disabled={!editing}
                   checked={p.done.includes(date)}
                   onChange={() =>
                     update((d) => {
@@ -457,7 +567,7 @@ export default function Calendar({
                     })
                   }
                 />
-                <button className="grow text-left" onClick={() => modify(p)}>
+                <button className="grow text-left" disabled={!editing} onClick={() => modify(p)}>
                   <Mark item={p} />
                   {hhmm(p.start)} · {p.name}
                   <small>{p.repeat}</small>

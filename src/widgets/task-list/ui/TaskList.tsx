@@ -4,6 +4,8 @@ import { ArrowRightLeft, Play, Square } from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
 import { Mark } from '@/shared/ui/AppearancePicker'
+import { useEditing } from '@/shared/lib/editing'
+import { Modal } from '@/shared/ui/Modal'
 import {
   type Journal,
   type Activity,
@@ -24,6 +26,9 @@ export function TaskList({
   project?: string
 }) {
   const [editing, edit] = useState<Task | 'new'>()
+  const canEdit = useEditing()
+  const [selected, select] = useState('')
+  const details = data.tasks.find((t) => t.id === selected)
   const [projects, filterProjects] = useState<string[]>([])
   const [modes, filterModes] = useState<string[]>([])
   const [importance, filterImportance] = useState<string[]>([])
@@ -44,7 +49,7 @@ export function TaskList({
         a.project.localeCompare(b.project) ||
         (a.project ? a.rank - b.rank : 0),
   )
-  if (editing)
+  if (canEdit && editing)
     return (
       <TaskEditor
         data={data}
@@ -57,9 +62,11 @@ export function TaskList({
     <section className="panel box stack">
       <div className="heading">
         <h2>Задачи · {rows.length}</h2>
-        <button className="link" onClick={() => edit('new')}>
-          + Задача
-        </button>
+        {canEdit && (
+          <button className="link" onClick={() => edit('new')}>
+            + Задача
+          </button>
+        )}
       </div>
       {!project && (
         <Link className="link self-start" to="/projects">
@@ -101,7 +108,10 @@ export function TaskList({
             />
             <MultiSelect
               label="Статус"
-              options={Array.from(new Set(data.tasks.map((t) => t.status)), (id) => ({ id, label: id }))}
+              options={Array.from(new Set(data.tasks.map((t) => t.status)), (id) => ({
+                id,
+                label: id,
+              }))}
               values={status}
               change={filterStatus}
             />
@@ -112,7 +122,9 @@ export function TaskList({
         <p>
           {data.tasks.length
             ? 'Нет подходящих задач.'
-            : 'Создайте задачу, чтобы добавить её в рекомендации.'}
+            : canEdit
+              ? 'Создайте задачу, чтобы добавить её в рекомендации.'
+              : 'Задач пока нет.'}
         </p>
       )}
       <div>
@@ -122,6 +134,7 @@ export function TaskList({
             <div key={t.id} className="entry">
               <input
                 type="checkbox"
+                disabled={!canEdit}
                 checked={t.status === 'Готово'}
                 aria-label={'Готово ' + t.title}
                 onChange={() =>
@@ -132,7 +145,7 @@ export function TaskList({
                 }
               />
               <Mark item={t} />
-              <button className="grow text-left" onClick={() => edit(t)}>
+              <button className="grow text-left" onClick={() => (canEdit ? edit(t) : select(t.id))}>
                 <b>{t.title}</b>
                 <small>
                   {[
@@ -176,6 +189,44 @@ export function TaskList({
           )
         })}
       </div>
+      {details && (
+        <Modal title={details.title} close={() => select('')}>
+          <div className="stack">
+            <p>
+              {[
+                details.code,
+                details.status,
+                details.importance,
+                details.mode,
+                details.minutes + ' мин',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <p>
+              {[
+                details.activity,
+                details.kind,
+                details.area,
+                details.assignee,
+                details.horizon,
+                details.due,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {details.dependencies.length > 0 && (
+              <p>
+                Сначала завершить —{' '}
+                {data.tasks
+                  .filter((t) => details.dependencies.includes(t.id))
+                  .map((t) => t.title)
+                  .join(', ')}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
     </section>
   )
 }
