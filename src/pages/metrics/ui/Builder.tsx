@@ -1,4 +1,5 @@
-import { Plus, PanelsTopLeft } from 'lucide-react'
+import { Plus, SlidersHorizontal } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { QuestionEditor, newQuestion } from './QuestionEditor'
@@ -28,35 +29,49 @@ function editQuestions(f: Field) {
     .map((q) => [q.text, ...q.options.map((o) => o.label + '=' + o.score)].join(' | '))
     .join('\n')
 }
+function newDraft() {
+  return createDraft({
+    id: crypto.randomUUID(),
+    name: '',
+    fields: [],
+    version: '',
+    date: 0,
+    comment: '',
+  })
+}
+
 export function Builder({ data, run }: { data: Journal; run: (t: Template) => void }) {
-  const [id, choose] = useState('')
+  const [params, setParams] = useSearchParams()
+  const id = params.get('set')
+  const choose = (set: string) => setParams({ view: 'manage', set }, { replace: true })
   const forms = latest(data.templates)
   const current = forms.find((t) => t.id === id) ?? forms[0]
   const versions = data.templates.filter((t) => t.id === current?.id)
-  const [draft, set] = useState<ReturnType<typeof createDraft>>()
+  const [draft, set] = useState(() => (params.has('new') ? newDraft() : undefined))
 
   const [error, warn] = useState('')
   const change = (i: number, patch: Partial<Field>) =>
     set({ ...draft!, fields: draft!.fields.map((f, j) => (i === j ? { ...f, ...patch } : f)) })
-  function create() {
+  function cancel() {
+    if (params.has('new')) setParams({}, { replace: true })
+    set(undefined)
     warn('')
-    set(
-      createDraft({ id: crypto.randomUUID(), name: '', fields: [], version: '', date: 0, comment: '' }),
-    )
   }
   if (!draft && !current)
     return (
       <section className="panel box empty-state">
-        <PanelsTopLeft size={30} />
-        <h2>Пока нет шаблонов</h2>
-        <p>
-          Добавьте свои вопросы и метрики. Шаблон можно использовать для замеров, начала и завершения дня
-          или после занятия.
-        </p>
-        <button className="primary" onClick={create}>
-          <Plus size={18} />
-          Новый шаблон
-        </button>
+        <SlidersHorizontal size={30} />
+        <h2>Пока нет наборов метрик</h2>
+        <p>Объедините несколько показателей в один опрос или создайте набор с одной метрикой.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <button className="primary" onClick={() => set(newDraft())}>
+            <Plus size={18} />
+            Создать набор
+          </button>
+          <Link className="secondary" to="/templates">
+            Выбрать шаблон
+          </Link>
+        </div>
       </section>
     )
   if (!draft)
@@ -66,13 +81,13 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
           <div className="heading">
             <h2 className="flex items-center gap-2">
               <Mark item={current} />
-              Шаблоны
+              Мои наборы
             </h2>
-            <button className="link" onClick={create}>
-              <Plus size={16} /> Новый шаблон
+            <button className="link" onClick={() => set(newDraft())}>
+              <Plus size={16} /> Новый набор
             </button>
           </div>
-          <select aria-label="Шаблон" value={current.id} onChange={(e) => choose(e.target.value)}>
+          <select aria-label="Набор метрик" value={current.id} onChange={(e) => choose(e.target.value)}>
             {forms.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -91,7 +106,12 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
               className="link"
               onClick={() =>
                 set(
-                  createDraft({ ...current, id: crypto.randomUUID(), name: current.name + ' — копия' }),
+                  createDraft({
+                    ...current,
+                    presetId: undefined,
+                    id: crypto.randomUUID(),
+                    name: current.name + ' — копия',
+                  }),
                 )
               }
             >
@@ -154,7 +174,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             !name ||
             forms.some((t) => t.id !== draft.id && t.name.toLowerCase() === name.toLowerCase())
           ) {
-            warn('Введите уникальное название шаблона.')
+            warn('Введите уникальное название набора.')
             return
           }
           const names = new Set<string>()
@@ -193,8 +213,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             parent: draft.id === current?.id ? current.version : undefined,
             date: Date.now(),
             comment:
-              inputs.get('comment') ||
-              (draft.id === current?.id ? 'Изменение шаблона' : 'Первая версия'),
+              inputs.get('comment') || (draft.id === current?.id ? 'Изменение набора' : 'Первая версия'),
           })
           await update((d) => d.templates.push(t))
           choose(t.id)
@@ -205,8 +224,9 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         }
       }}
     >
+      <h2>{draft.id === current?.id ? 'Изменить набор' : 'Новый набор метрик'}</h2>
       <label>
-        Шаблон
+        Название набора
         <input required value={draft.name} onChange={(e) => set({ ...draft, name: e.target.value })} />
       </label>
       <AppearancePicker value={draft} fallback="ChartLine" />
@@ -276,13 +296,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
       <input placeholder="Комментарий к версии" name="comment" />
       {error && <p role="alert">{error}</p>}
       <button className="primary">Опубликовать версию</button>
-      <button
-        type="button"
-        onClick={() => {
-          set(undefined)
-          warn('')
-        }}
-      >
+      <button type="button" onClick={cancel}>
         Отмена
       </button>
     </form>

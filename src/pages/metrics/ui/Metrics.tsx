@@ -1,20 +1,51 @@
-import { Link } from 'react-router-dom'
-import { ChartLine, Plus } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ChartLine, Plus, SlidersHorizontal, PanelsTopLeft } from 'lucide-react'
 import { latest, type Journal, type Template } from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
+import { Builder } from './Builder'
+import './metrics.css'
 
-export function Metrics({ data, run }: { data: Journal; run: (t: Template) => void }) {
+type Props = { data: Journal; run: (t: Template) => void }
+
+export function Metrics(props: Props) {
+  const [params] = useSearchParams()
+  const manage = params.get('view') === 'manage'
+  return (
+    <div className="stack">
+      <div className="metric-views" role="group" aria-label="Разделы метрик">
+        <Link to="/metrics" aria-current={!manage ? 'page' : undefined}>
+          <ChartLine size={17} /> Замеры
+        </Link>
+        <Link
+          to={manage ? '/metrics?' + params.toString() : '/metrics?view=manage'}
+          aria-current={manage ? 'page' : undefined}
+        >
+          <SlidersHorizontal size={17} /> Управление метриками
+        </Link>
+      </div>
+      {manage ? <Builder key={params.toString()} {...props} /> : <Measurements {...props} />}
+    </div>
+  )
+}
+
+function Measurements({ data, run }: Props) {
   const forms = latest(data.templates)
   if (!forms.length && !data.observations.length)
     return (
       <section className="panel box empty-state">
         <ChartLine size={30} />
         <h2>Пока нет метрик</h2>
-        <p>Создайте шаблон с нужными полями, чтобы записать первый замер.</p>
-        <Link className="primary" to="/templates">
-          <Plus size={18} />
-          Создать шаблон
-        </Link>
+        <p>Создайте свой набор или выберите готовый шаблон для первого замера.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link className="primary" to="/metrics?view=manage&new=1">
+            <Plus size={18} />
+            Создать набор
+          </Link>
+          <Link className="secondary" to="/templates">
+            <PanelsTopLeft size={17} />
+            Выбрать шаблон
+          </Link>
+        </div>
       </section>
     )
   return (
@@ -23,7 +54,7 @@ export function Metrics({ data, run }: { data: Journal; run: (t: Template) => vo
         <div className="heading">
           <h2>Новый замер</h2>
           <Link className="link" to="/templates">
-            Управлять шаблонами
+            Выбрать шаблон
           </Link>
         </div>
         <div>

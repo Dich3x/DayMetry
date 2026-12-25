@@ -10,7 +10,7 @@ import { Tasks } from '@/pages/tasks'
 import { DayForm, Schedule } from '@/widgets/day'
 import { today, type Template, update, useJournal, type Journal, type Entry } from '@/entities/journal'
 import { Metrics } from '@/pages/metrics'
-import { Builder } from '@/pages/templates'
+import { Templates } from '@/pages/templates'
 import { Survey, commitSurvey } from '@/features/check-in'
 import { Link, useLocation, Navigate } from 'react-router-dom'
 import { Backup } from '@/features/backup'
@@ -118,7 +118,7 @@ function JournalApp({ data }: { data: Journal }) {
           </Suspense>
         )}
         {path === '/metrics' && <Metrics data={data} run={run} />}
-        {path === '/templates' && <Builder data={data} run={run} />}
+        {path === '/templates' && <Templates data={data} />}
         {path === '/projects' && <Projects data={data} start={start} />}
         {path === '/tasks' && <Tasks data={data} start={start} />}
         {path === '/settings' && settings}

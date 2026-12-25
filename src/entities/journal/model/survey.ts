@@ -24,6 +24,7 @@ export const field = z.object({
   unit: z.string().default(''),
 })
 export const template = z.object({
+  presetId: z.string().optional(),
   ...appearance,
   id: z.string(),
   name: z.string().min(1),

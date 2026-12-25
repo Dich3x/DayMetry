@@ -1,0 +1,67 @@
+.preset-intro,
+.preset-saved,
+.preset dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.preset-intro {
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.preset-intro p,
+.preset > p:not([role]),
+.preset dd {
+  color: var(--muted);
+}
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 18px;
+}
+.preset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.preset-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  width: 42px;
+  height: 42px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.preset dl {
+  margin-bottom: auto;
+  padding: 4px 0 8px;
+  font-size: 13px;
+}
+.preset dl > div {
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+}
+.preset dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.preset .secondary {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+}
+.preset .secondary:hover {
+  border-color: var(--accent);
+}
+.preset-saved {
+  min-height: 42px;
+}
+.preset-saved span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: light-dark(#16765d, #6ad8bb);
+  font-weight: 560;
+}

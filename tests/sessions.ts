@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 
-export async function createTemplate(page: Page) {
-  await page.goto('./#/templates')
-  await page.getByRole('button', { name: 'Новый шаблон' }).click()
-  await page.getByLabel('Шаблон', { exact: true }).fill('Самооценка')
+export async function createMetricSet(page: Page) {
+  await page.goto('./#/metrics?view=manage')
+  await page.getByRole('button', { name: 'Создать набор' }).click()
+  await page.getByLabel('Название набора', { exact: true }).fill('Самооценка')
   await page.getByText('+ Добавить метрику').click()
   await page.getByPlaceholder('Название метрики').fill('Бодрость')
   await page.getByText('Опубликовать версию').click()

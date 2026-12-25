@@ -1,0 +1,31 @@
+.metric-views {
+  display: flex;
+  gap: clamp(14px, 3vw, 30px);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.metric-views a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px 14px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 560;
+}
+.metric-views a:hover,
+.metric-views a[aria-current] {
+  color: var(--accent);
+}
+.metric-views a[aria-current] {
+  border-color: currentColor;
+}
+@media (max-width: 420px) {
+  .metric-views a {
+    font-size: 13px;
+  }
+  .metric-views svg {
+    display: none;
+  }
+}

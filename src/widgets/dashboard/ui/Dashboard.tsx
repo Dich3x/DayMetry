@@ -183,9 +183,9 @@ export function StateCards({ data, run }: { data: Journal; run: (t: Template) =>
             Записать замер
           </Link>
         ) : (
-          <Link className="link" to="/templates">
+          <Link className="link" to="/metrics?view=manage">
             <Plus size={15} />
-            Создать шаблон
+            Управление метриками
           </Link>
         )}
       </div>

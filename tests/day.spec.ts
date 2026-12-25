@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { createActivity, createTemplate } from './sessions'
+import { createActivity, createMetricSet } from './sessions'
 import { readFile } from 'node:fs/promises'
 
 test('после обновления дневник пуст, а новые данные сохраняются при перезагрузке', async ({ page }) => {
@@ -48,9 +48,9 @@ test('после обновления дневник пуст, а новые д�
   expect(files).toEqual([])
   await page.goto('./#/metrics')
   await expect(page.getByText('Пока нет метрик')).toBeVisible()
-  await page.getByText('Создать шаблон').click()
-  await expect(page.getByText('Пока нет шаблонов')).toBeVisible()
-  await createTemplate(page)
+  await page.getByRole('link', { name: 'Управление метриками' }).click()
+  await expect(page.getByText('Пока нет наборов метрик')).toBeVisible()
+  await createMetricSet(page)
   await page.goto('./')
   await page.locator('.metric').click()
   await page.getByRole('dialog').getByLabel('Бодрость', { exact: true }).fill('3')
@@ -67,7 +67,7 @@ test('после обновления дневник пуст, а новые д�
 
 test('личный дневник, офлайн-перезапуск, смена занятия и резервная копия', async ({ page, context }) => {
   page.on('dialog', (d) => d.accept())
-  await createTemplate(page)
+  await createMetricSet(page)
   await createActivity(page, 'Работа', 'Самооценка')
   await createActivity(page, 'Прогулка', 'Самооценка')
   await page.goto('./')
@@ -144,9 +144,9 @@ test('запись с паузой на шкале времени и добав�
   await expect(page.getByRole('checkbox', { name: /Проверить графики/ })).toBeChecked()
 })
 test('собственный тест с отрицательным ответом, оценка и восстановление версии', async ({ page }) => {
-  await page.goto('./#/templates')
-  await page.getByText('Новый шаблон').click()
-  await page.getByLabel('Шаблон', { exact: true }).fill('Фокус')
+  await page.goto('./#/metrics?view=manage')
+  await page.getByRole('button', { name: 'Создать набор' }).click()
+  await page.getByLabel('Название набора', { exact: true }).fill('Фокус')
   await page.getByText('+ Добавить метрику').click()
   await page.getByPlaceholder('Название метрики').fill('Нагрузка')
   await page.locator('form select').selectOption({ label: 'Тест' })
@@ -170,11 +170,11 @@ test('собственный тест с отрицательным ответо
   await page.goto('./#/metrics')
   await page.locator('summary').filter({ hasText: 'Фокус' }).click()
   await expect(page.getByText('Нагрузка — 5')).toBeVisible()
-  await page.goto('./#/templates')
+  await page.goto('./#/metrics?view=manage')
   await page.getByText('Изменить', { exact: true }).click()
   await page.getByLabel('Баллы').first().fill('10')
   await page.getByText('Опубликовать версию').click()
-  await expect(page.locator('summary').first()).toContainText('Изменение шаблона')
+  await expect(page.locator('summary').first()).toContainText('Изменение набора')
   await page.locator('summary').filter({ hasText: 'Первая версия' }).click()
   await page.getByText('Восстановить новой версией').click()
   await expect(page.locator('summary').first()).toContainText('Восстановлено')
@@ -182,9 +182,9 @@ test('собственный тест с отрицательным ответо
 test('иконка и цвет остаются у выбранной метрики после добавления и удаления соседних полей', async ({
   page,
 }) => {
-  await page.goto('./#/templates')
-  await page.getByText('Новый шаблон').click()
-  await page.getByLabel('Шаблон', { exact: true }).fill('Утренняя прогулка')
+  await page.goto('./#/metrics?view=manage')
+  await page.getByRole('button', { name: 'Создать набор' }).click()
+  await page.getByLabel('Название набора', { exact: true }).fill('Утренняя прогулка')
   const add = page.getByText('+ Добавить метрику')
   await add.click()
   await page.getByPlaceholder('Название метрики').fill('Ненужное поле')

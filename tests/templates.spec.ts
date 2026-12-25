@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test'
+
+test('просмотр шаблонов и отмена создания набора оставляют дневник пустым на телефоне', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('./#/templates')
+  await expect(page.getByRole('article')).toHaveCount(6)
+  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(6)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await page.getByRole('link', { name: 'Управление метриками' }).click()
+  await expect(page.getByText('Пока нет наборов метрик')).toBeVisible()
+  await page.getByRole('link', { name: 'Замеры' }).click()
+  await page.getByRole('link', { name: 'Создать набор' }).click()
+  await expect(page.getByLabel('Название набора')).toHaveValue('')
+  await page.getByRole('button', { name: 'Отмена' }).click()
+  await expect(page.getByText('Пока нет метрик')).toBeVisible()
+  await page.getByRole('link', { name: 'Выбрать шаблон' }).click()
+  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(6)
+})
+
+test('из каталога открывается нужный личный набор, а изменения не затрагивают исходный шаблон', async ({
+  page,
+}) => {
+  await page.goto('./#/templates')
+  const state = page.getByRole('article', { name: 'Моё состояние' })
+  const morning = page.getByRole('article', { name: 'Начало дня' })
+  await expect(morning).toContainText('Качество сна')
+  await state.getByRole('button', { name: 'Добавить в метрики' }).click()
+  await expect(state.getByRole('status')).toHaveText('В метриках')
+  await morning.getByRole('button', { name: 'Добавить в метрики' }).click()
+  await morning.getByRole('link', { name: 'Открыть' }).click()
+  const selected = page.getByLabel('Набор метрик', { exact: true }).locator('option:checked')
+  await expect(selected).toHaveText('Начало дня')
+  await page.getByRole('button', { name: 'Изменить', exact: true }).click()
+  await page.getByLabel('Название набора').fill('Моё утро')
+  await page.getByPlaceholder('Название метрики').first().fill('Мой сон')
+  await page.getByRole('button', { name: 'Опубликовать версию' }).click()
+  await expect(selected).toHaveText('Моё утро')
+  await page.goto('./#/templates')
+  await page.reload()
+  await expect(morning.getByRole('status')).toHaveText('В метриках')
+  await expect(morning).toContainText('Качество сна')
+  await expect(morning).not.toContainText('Мой сон')
+  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(4)
+  await morning.getByRole('link', { name: 'Открыть' }).click()
+  await expect(selected).toHaveText('Моё утро')
+  await page.getByRole('link', { name: 'Замеры' }).click()
+  await expect(page.getByRole('button', { name: /Моё утро/ })).toContainText('Мой сон')
+  await expect(page.getByText('Замеров пока нет.')).toBeVisible()
+})
