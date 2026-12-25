@@ -132,7 +132,11 @@ test('запись с паузой на шкале времени и добав�
   await page.locator('input[name=pause]').fill('10')
   await page.locator('input[name=pauseAt]').fill('14:20')
   await page.getByText(/Связанные задачи/).click()
-  await page.getByLabel('Проверить графики').selectOption({ label: 'Готово' })
+  await page
+    .locator('details')
+    .filter({ hasText: 'Связанные задачи' })
+    .getByLabel('Проверить графики')
+    .selectOption({ label: 'Готово' })
   await page.getByText('Сохранить', { exact: true }).click()
   await expect(page.getByLabel('Проверить графики 14:00 – 14:20')).toHaveCount(1)
   await expect(page.getByLabel('Проверить графики 14:30 – 15:00')).toHaveCount(1)
