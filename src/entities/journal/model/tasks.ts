@@ -57,13 +57,14 @@ export function blocked(d: Journal, t: Task) {
 }
 export function activityFor(d: Journal, t: Task): Activity {
   const project = d.projects.find((p) => p.id === t.project)
-  const a = d.catalog.find((a) => a.title === (t.activity || project?.activity)) ?? d.catalog[0]
+  const a = d.catalog.find((a) => a.title === (t.activity || project?.activity))
   return {
     ...a,
-    icon: t.icon ?? a.icon,
-    color: t.color ?? a.color,
+    group: a?.group ?? '',
+    icon: t.icon ?? a?.icon ?? 'Check',
+    color: t.color ?? a?.color,
     title: t.title,
-    subject: project?.name || a.title,
+    subject: project?.name || a?.title || '',
     minutes: t.minutes,
     taskId: t.id,
   }

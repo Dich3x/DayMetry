@@ -4,8 +4,8 @@ type Questions = Field['questions']
 export const newQuestion = () => ({
   text: '',
   options: [
-    { label: 'Да', score: 1 },
-    { label: 'Нет', score: 0 },
+    { label: '', score: 1 },
+    { label: '', score: 0 },
   ],
 })
 export function QuestionEditor({

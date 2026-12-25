@@ -5,7 +5,9 @@ export function Switcher({ data, start }: { data: Journal; start: (a: Activity) 
   return (
     <div className="stack">
       <small>
-        Текущий таймер остановится. Следующий запустится после опроса или подтверждения пропуска.
+        {data.timer?.activity.template
+          ? 'Текущий таймер остановится. Следующий запустится после опроса или подтверждения пропуска.'
+          : 'При выборе нового занятия текущая запись сохранится, и запустится следующий таймер.'}
       </small>
       {!!tasks.length && (
         <section>
@@ -19,15 +21,17 @@ export function Switcher({ data, start }: { data: Journal; start: (a: Activity) 
           ))}
         </section>
       )}
-      <section>
-        <h3>Занятия</h3>
-        {data.catalog.map((a) => (
-          <button className="entry" key={a.title} onClick={() => start(a)}>
-            <Mark item={a} />
-            {a.title}
-          </button>
-        ))}
-      </section>
+      {data.catalog.length > 0 && (
+        <section>
+          <h3>Занятия</h3>
+          {data.catalog.map((a) => (
+            <button className="entry" key={a.title} onClick={() => start(a)}>
+              <Mark item={a} />
+              {a.title}
+            </button>
+          ))}
+        </section>
+      )}
     </div>
   )
 }

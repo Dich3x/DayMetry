@@ -32,9 +32,6 @@ test('два устройства, разрыв связи, повтор зап�
       await route.fulfill({ json: { revision: String(revision), data: latest } })
     })
     await page.goto('./#/settings')
-    await page.getByText('Открыть личный дневник').click()
-    await expect(page.getByText('Начать день', { exact: true })).toBeVisible()
-    await page.goto('./#/settings')
     await page.getByLabel('Адрес API').fill('https://daymetry.test')
     await page.getByText('Подключить сервер').click()
   }
@@ -86,9 +83,6 @@ test('отдельный обмен с Notion через тестовый сер
     }
     return route.fulfill({ json: { revision: 'r1', data: request.postDataJSON().data } })
   })
-  await page.goto('./#/settings')
-  await page.getByText('Открыть личный дневник').click()
-  await expect(page.getByText('Начать день', { exact: true })).toBeVisible()
   await page.goto('./#/settings')
   await page.getByLabel('Адрес API').fill('https://daymetry.test')
   await page.getByText('Подключить сервер').click()

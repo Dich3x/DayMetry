@@ -1,5 +1,5 @@
 import { type Activity, type Journal } from './schema'
-import { templateOf, minutesOfDay } from './activities'
+import { minutesOfDay } from './activities'
 import { today } from './day'
 import { latest } from './survey'
 export type Timer = NonNullable<Journal['timer']>
@@ -16,8 +16,8 @@ export function pauseTimer(t: Timer, now: number) {
   else t.intervals.push([now, null])
 }
 export function ask(d: Journal, id: string, a: Activity, next?: Activity) {
-  const form = latest(d.templates).find((t) => t.id === templateOf(a)) ?? d.templates[0]
-  d.pending = { id, version: form.version, next }
+  const form = a.template && latest(d.templates).find((t) => t.id === a.template)
+  if (form) d.pending = { id, version: form.version, next }
 }
 export function finish(d: Journal, now: number, next?: Activity) {
   const t = d.timer
@@ -32,8 +32,10 @@ export function finish(d: Journal, now: number, next?: Activity) {
     start: minutesOfDay(start),
     duration: Math.max(1, Math.round(elapsed(t, now) / 60000)),
     activity: t.activity,
+    links: t.activity.taskId ? { [t.activity.taskId]: 'В работе' } : undefined,
     intervals: t.intervals,
   })
   ask(d, id, t.activity, next)
   delete d.timer
+  if (next && !d.pending) begin(d, next, now)
 }

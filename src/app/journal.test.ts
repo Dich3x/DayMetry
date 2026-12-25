@@ -3,9 +3,12 @@ import {
   distribution,
   duration,
   hhmm,
-  initialEntries,
+  type Entry,
   overlaps,
-  defaults,
+  measurements,
+  makeField,
+  schema,
+  type Activity,
   score,
   sleepMinutes,
   elapsed,
@@ -14,7 +17,6 @@ import {
   bounds,
   clip,
   lanes,
-  activities,
   type Journal,
   occurs,
   type Plan,
@@ -22,6 +24,24 @@ import {
 import { recommendations } from '@/features/recommendations'
 import { bars, periodBounds, total } from '@/pages/analytics'
 import { checkRelations, planning } from '@/features/sync'
+
+const activities: Activity[] = ['Алгебра', 'Прогулка', 'Код', 'Зарядка', 'Чтение', 'Перерыв'].map(
+  (title, i) => ({
+    title,
+    subject: '',
+    minutes: i === 1 ? 20 : 45,
+    icon: 'Sun',
+    rest: i === 1 || i === 5,
+    group: ['study', 'rest', 'work', 'sport', 'study', 'rest'][i],
+  }),
+)
+const initialEntries: Entry[] = [
+  { id: 'a', activity: activities[2], start: 625, duration: 90 },
+  { id: 'b', activity: activities[5], start: 610, duration: 15 },
+  { id: 'c', activity: activities[4], start: 540, duration: 60 },
+  { id: 'd', activity: activities[1], start: 510, duration: 30 },
+  { id: 'e', activity: activities[3], start: 465, duration: 30 },
+]
 
 test('сумма по группам соответствует ленте', () => {
   expect(distribution(initialEntries).map((g) => g.minutes)).toEqual([90, 60, 45, 30])
@@ -38,7 +58,14 @@ test('редактирование и соседние записи не соз�
   expect(overlaps(initialEntries, { ...first, start: first.start - 1 })).toBe(true)
 })
 test('нормализация учитывает отрицательные баллы', () => {
-  const qs = defaults[0].fields[0].questions
+  const qs = [
+    [3, 1, 0],
+    [-2, -1, 0],
+    [3, 1, 0],
+  ].map((scores) => ({
+    text: 'Оценка',
+    options: scores.map((score) => ({ label: String(score), score })),
+  }))
   expect(score(qs, [0, 1, 1])).toBe(6.3)
   expect(score(qs, [2, 0, 2])).toBe(0)
   expect(score(qs, [0, 2, 0])).toBe(10)
@@ -81,16 +108,26 @@ test('шкала разделяет пересечения и сохраняет
   ).toBe(2)
 })
 test('ограничение времени и усталость меняют рекомендации', () => {
-  const data = {
-    tasks: [],
-    goals: [],
-    plans: [],
-    values: [2, 3, 2],
+  const data = schema.parse({
     catalog: activities.slice(0, 3),
-    weights: Array(10).fill(1),
     entries: [],
     available: 20,
-  } as unknown as Journal
+    templates: [
+      { id: 't', version: 'v', name: 'Опрос', date: 1, comment: '', fields: [makeField('Силы')] },
+    ],
+    observations: [
+      {
+        id: 'o',
+        version: 'v',
+        at: 1,
+        event: 'Опрос',
+        method: 'Быстро',
+        answers: {},
+        results: { Силы: 2 },
+      },
+    ],
+  })
+  data.signals.energy = measurements(data)[0].key
   expect(recommendations(data, new Date())[0].title).toBe('Прогулка')
 })
 test('диапазон обрезает начало и конец занятий', () => {

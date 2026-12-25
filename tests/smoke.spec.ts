@@ -1,18 +1,38 @@
 import { test, expect } from '@playwright/test'
+import { recordSession, createActivity } from './sessions'
+
 for (const width of [1440, 390]) {
   test('Экран ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 })
     await page.goto('./')
     await expect(page.getByRole('heading', { name: 'Сегодня' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Начать день' })).toBeVisible()
+    await expect(page.getByText('Нет записей за этот день')).toBeVisible()
+    await expect(page.locator('.metric')).toHaveCount(0)
+    await expect(page.locator('.hero h2')).toHaveText('Чем займётесь?')
+    await expect(page.getByText(/демо/i)).toHaveCount(0)
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: 'test-results/' + width + '.png' })
+    await page.getByText('Начать день', { exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Сохранить' }).click()
+    await expect(page.getByText('Завершить день', { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Добавить занятие' }).click()
+    await page.getByLabel('Название', { exact: true }).fill('Прогулка')
+    await expect(page.getByLabel('Основная группа').locator('option')).toHaveCount(1)
+    await expect(page.getByLabel('Опрос после занятия').locator('option')).toHaveCount(1)
+    await page.getByText('Сохранить занятие').click()
+    await expect(page.getByLabel('Изменить Прогулка')).toBeVisible()
+    await createActivity(page, 'Чтение')
+    await page.goto('./')
     await page.getByLabel('Следующая рекомендация').click()
     await page.getByText('Начать', { exact: true }).click()
     await page.getByLabel('Пауза').click()
     await expect(page.getByLabel('Продолжить')).toBeVisible()
     await page.goto('./#/settings')
     await page.reload()
+    await expect(page.getByText('Скачать копию JSON')).toBeVisible()
+    await expect(page.getByText(/демо|Открыть личный дневник/i)).toHaveCount(0)
     await page.getByTitle('Тёмная').last().click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   })
@@ -20,7 +40,19 @@ for (const width of [1440, 390]) {
 for (const width of [1440, 390]) {
   test('План и факт, аналитика ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 })
+    for (const title of ['Английский язык', 'Перерыв', 'Разработка интерфейса']) {
+      await createActivity(page, title)
+    }
     await page.goto('./#/calendar')
+    await expect(page.getByText('План · 0 мин')).toBeVisible()
+    await expect(page.getByText('Факт · 0 мин')).toBeVisible()
+    await page.getByRole('button', { name: 'Добавить в план' }).click()
+    await page.getByLabel('Занятие или задача').selectOption({ label: 'Английский язык' })
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    await expect(page.getByText('План · 30 мин')).toBeVisible()
+    await recordSession(page, 'Английский язык', '09:00', 60)
+    await recordSession(page, 'Перерыв', '10:10', 15)
+    await recordSession(page, 'Разработка интерфейса', '10:25', 90)
     await expect(page.getByRole('button', { name: 'Разработка интерфейса 10:25 – 11:55' })).toBeVisible()
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)
     await page.screenshot({ path: 'test-results/cal' + width + '.png' })
@@ -28,7 +60,7 @@ for (const width of [1440, 390]) {
     for (const period of ['День', 'Неделя', 'Месяц']) {
       await page.getByRole('button', { name: period, exact: true }).click()
       if (period === 'День')
-        await expect(page.getByRole('heading', { name: '3 ч 45 мин' })).toBeVisible()
+        await expect(page.getByRole('heading', { name: '2 ч 45 мин' })).toBeVisible()
       if (period === 'Неделя') await expect(page.locator('.bars>div')).toHaveCount(7)
       if (period === 'Месяц') expect(await page.locator('.bars>div').count()).toBeGreaterThanOrEqual(28)
       expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)

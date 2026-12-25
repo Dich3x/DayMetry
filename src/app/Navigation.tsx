@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Modal } from '../shared/ui/Modal'
-import { mode } from '@/entities/journal'
 import {
   Folders,
   LayoutDashboard,
@@ -11,17 +10,18 @@ import {
   CalendarDays,
   Settings,
   ListChecks,
+  PanelsTopLeft,
   Moon,
   Sun,
   Monitor,
   Ellipsis,
-  Info,
 } from 'lucide-react'
 export const pages = [
   ['/', 'Сегодня', LayoutDashboard],
   ['/activities', 'Деятельность', Pulse],
   ['/tasks', 'Задачи', SquareCheckBig],
   ['/metrics', 'Метрики', ListChecks],
+  ['/templates', 'Шаблоны', PanelsTopLeft],
   ['/calendar', 'Календарь', CalendarDays],
   ['/analytics', 'Аналитика', ChartNoAxesCombined],
   ['/projects', 'Проекты', Folders],
@@ -61,7 +61,7 @@ export function Theme() {
     </div>
   )
 }
-export function Navigation({ showInfo }: { showInfo: () => void }) {
+export function Navigation() {
   const [more, set] = useState(false)
   const mobile = new Set<string>(['/', '/tasks', '/calendar'])
   const nav = pages.map(([url, label, Icon]) => (
@@ -79,10 +79,6 @@ export function Navigation({ showInfo }: { showInfo: () => void }) {
         </Link>
         <nav>{nav.slice(0, -1)}</nav>
         <div className="mt-auto">
-          <button className="demo" onClick={showInfo}>
-            <Info size={16} />
-            {mode}
-          </button>
           <nav>{nav.at(-1)}</nav>
           <Theme />
         </div>
@@ -97,15 +93,6 @@ export function Navigation({ showInfo }: { showInfo: () => void }) {
       {more && (
         <Modal close={() => set(false)} title="Ещё">
           <nav>{nav.filter((_, i) => !mobile.has(pages[i][0]))}</nav>
-          <button
-            className="demo"
-            onClick={() => {
-              set(false)
-              showInfo()
-            }}
-          >
-            {mode}
-          </button>
           <Theme />
         </Modal>
       )}

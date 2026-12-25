@@ -8,18 +8,9 @@ import { lazy, Suspense, useState, useEffect } from 'react'
 import { Preferences } from '@/features/recommendations'
 import { Tasks } from '@/pages/tasks'
 import { DayForm, Schedule } from '@/widgets/day'
-import {
-  today,
-  demo,
-  latest,
-  type Template,
-  update,
-  useJournal,
-  mode,
-  type Journal,
-  type Entry,
-} from '@/entities/journal'
-import { Builder } from '@/pages/metrics'
+import { today, type Template, update, useJournal, type Journal, type Entry } from '@/entities/journal'
+import { Metrics } from '@/pages/metrics'
+import { Builder } from '@/pages/templates'
 import { Survey, commitSurvey } from '@/features/check-in'
 import { Link, useLocation, Navigate } from 'react-router-dom'
 import { Backup } from '@/features/backup'
@@ -67,6 +58,10 @@ function JournalApp({ data }: { data: Journal }) {
     setForm(undefined)
     open('')
   }
+  const run = (t: Template) => {
+    setForm(t)
+    open(t.name)
+  }
   const edit = (e?: Entry) => {
     select(e)
     open('Записать результат')
@@ -85,34 +80,33 @@ function JournalApp({ data }: { data: Journal }) {
       <Preferences data={data} />
       <Schedule data={data} />
       <Backup data={data} />
-      {!demo && <SyncPanel data={data} />}
+      <SyncPanel data={data} />
     </div>
   )
   return (
     <>
-      <Navigation showInfo={() => open(mode)} />
+      <Navigation />
       <main>
-        {demo && path === '/' && (
-          <button className="mobile-demo" onClick={() => open(mode)}>
-            Демо · Открыть личный дневник
-          </button>
-        )}
         <header className="flex items-center justify-between">
           <div className="page-title">
             <h1>{page[1]}</h1>
             <span>{date}</span>
           </div>
-          <button className="secondary" onClick={() => edit()}>
-            <Plus size={18} />
-            Записать<span className="hidden sm:inline">результат</span>
-          </button>
+          {(data.catalog.length > 0 || data.tasks.length > 0) && (
+            <button className="secondary" onClick={() => edit()}>
+              <Plus size={18} />
+              Записать<span className="hidden sm:inline">результат</span>
+            </button>
+          )}
         </header>
         {active && path !== '/' && (
           <Link className="link mb-4" to="/">
             {active.title} · {Math.floor(timer.seconds / 60)} мин · К таймеру
           </Link>
         )}
-        {path === '/' && <Today data={data} entries={entries} timer={timer} edit={edit} open={open} />}
+        {path === '/' && (
+          <Today data={data} entries={entries} timer={timer} edit={edit} open={open} run={run} />
+        )}
         {path === '/calendar' && (
           <Calendar date={calendar} set={setCalendar} data={data} start={start} edit={edit} />
         )}
@@ -123,15 +117,8 @@ function JournalApp({ data }: { data: Journal }) {
             <Analytics data={data} />
           </Suspense>
         )}
-        {path === '/metrics' && (
-          <Builder
-            data={data}
-            run={(t) => {
-              setForm(t)
-              open(t.name)
-            }}
-          />
-        )}
+        {path === '/metrics' && <Metrics data={data} run={run} />}
+        {path === '/templates' && <Builder data={data} run={run} />}
         {path === '/projects' && <Projects data={data} start={start} />}
         {path === '/tasks' && <Tasks data={data} start={start} />}
         {path === '/settings' && settings}
@@ -141,11 +128,9 @@ function JournalApp({ data }: { data: Journal }) {
           {!form && ['Начать день', 'Завершить день'].includes(modal) && (
             <DayForm data={data} close={close} />
           )}
-          {!form && modal === mode && settings}
-          {(form || modal === 'Моё состояние') && (
+          {form && (
             <Survey
-              form={form ?? latest(data.templates)[0]}
-              quick={!form}
+              form={form}
               event={modal}
               done={async (o) => {
                 await update((d) => commitSurvey(d, o))

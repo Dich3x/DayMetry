@@ -88,9 +88,6 @@ test('при конфликте другая копия содержит мес�
     expect(route.request().postData()).not.toContain(content.toString('base64'))
     await route.fulfill({ status: 409, json: { revision: 'r1', data: { ...data, projectPages: [] } } })
   })
-  await page.goto('./#/settings')
-  await page.getByText('Открыть личный дневник').click()
-  await expect(page.getByText('Начать день', { exact: true })).toBeVisible()
   await newProject(page)
   await addPage(page, 'Черновик')
   await addFile(page)
@@ -110,10 +107,9 @@ test('обновление личной базы с версии 2 сохран�
   )
   await page.goto('./before-update.html')
   await page.evaluate(async () => {
-    localStorage.setItem('profile', 'personal')
     // Dexie multiplies schema versions by ten for the native IndexedDB version.
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('daymetry-personal', 20)
+      const req = indexedDB.open('daymetry-journal', 20)
       req.onupgradeneeded = () => {
         const db = req.result
         db.createObjectStore('sync', { keyPath: 'id' })

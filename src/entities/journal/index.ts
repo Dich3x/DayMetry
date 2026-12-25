@@ -1,6 +1,4 @@
 export {
-  demo,
-  mode,
   update,
   useJournal,
   useSyncState,

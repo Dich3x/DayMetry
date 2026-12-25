@@ -1,5 +1,6 @@
 import {
   matchesGroups,
+  measurements,
   minutesOfDay,
   today,
   activityFor,
@@ -30,9 +31,16 @@ export function recommendations(data: Journal, now: Date) {
     data.available || Infinity,
     ...plans.filter((p) => p.start > minute).map((p) => p.start - minute),
   )
-  const [energy, motivation, focus] = data.values
+  const fields = measurements(data)
+  function signal(key?: string) {
+    const value = fields.find((m) => m.scaled && m.key === key)?.samples.at(-1)?.value
+    return typeof value === 'number' ? value : null
+  }
+  const energy = signal(data.signals.energy)
+  const motivation = signal(data.signals.motivation)
+  const focus = signal(data.signals.focus)
   const work = data.entries
-    .filter((e) => e.date === date && e.activity.group !== 'rest')
+    .filter((e) => e.date === date && !e.activity.rest)
     .reduce((s, e) => s + e.duration, 0)
   const last = data.entries.filter((e) => e.date === date).sort((a, b) => b.start - a.start)[0]
   function rank(a: Activity, t?: Task) {
@@ -40,7 +48,7 @@ export function recommendations(data: Journal, now: Date) {
     function add(index: number, value: number, reason: string) {
       parts.push({ reason, value: value * data.weights[index] })
     }
-    const rest = a.group === 'rest'
+    const rest = a.rest
     const importance = t?.importance ?? a.importance ?? 'P1'
     add(0, { P0: 10, P1: 5, P2: 2 }[importance], 'Важность ' + importance)
     if (t) {
@@ -70,8 +78,7 @@ export function recommendations(data: Journal, now: Date) {
         motivation >= 6 && !rest ? 2 : motivation < 5 && a.minutes <= 25 ? 3 : 0,
         'Подходит по мотивации',
       )
-    if (work >= 90 && rest && last?.activity.group !== 'rest')
-      add(7, Math.min(14, work / 15), 'Время для перерыва')
+    if (work >= 90 && rest && !last?.activity.rest) add(7, Math.min(14, work / 15), 'Время для перерыва')
     for (const g of data.goals.filter((g) => g.target === a.title || matchesGroups(a, [g.target]))) {
       const done = progress(data, g, date)
       add(

@@ -97,8 +97,7 @@ nav {
   display: grid;
   gap: 5px;
 }
-nav a,
-.demo {
+nav a {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -115,16 +114,11 @@ nav a.active {
   font-weight: 610;
 }
 nav a:hover,
-.demo:hover,
 .entry:hover {
   background: var(--bg);
 }
 nav svg {
   stroke-width: 1.85;
-}
-.demo {
-  font-size: 13px;
-  gap: 8px;
 }
 .themes {
   display: flex;
@@ -314,6 +308,8 @@ header {
   gap: 14px;
 }
 .metric {
+  overflow-wrap: anywhere;
+  min-width: 0;
   padding: 18px;
   font-size: 14px;
   font-weight: 530;
@@ -644,13 +640,13 @@ label.flex input {
   .sparkline {
     width: 54px;
   }
-  .metric:last-child {
+  .metric:last-child:nth-child(odd) {
     grid-column: span 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
-  .metric:last-child > div + div {
+  .metric:last-child:nth-child(odd) > div + div {
     margin: 0;
     gap: 12px;
   }
@@ -863,22 +859,12 @@ h3 {
     padding-inline: 11px;
   }
 }
-.mobile-demo,
 .mobile-time {
   display: none;
 }
 @media (max-width: 1210px) {
   .mobile-time {
     display: inline;
-  }
-}
-@media (max-width: 1020px) {
-  .mobile-demo {
-    display: block;
-    color: var(--accent);
-    font-weight: 550;
-    font-size: 12px;
-    margin-bottom: 12px;
   }
 }
 @media (min-width: 631px) and (max-width: 820px) {
@@ -927,4 +913,22 @@ dialog .stack {
 fieldset.stack {
   border-top: 1px solid var(--line);
   padding-top: 12px;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  padding-block: 48px;
+}
+.empty-state > svg {
+  color: var(--accent);
+}
+.empty-state p {
+  color: var(--muted);
+  max-width: 46ch;
+}
+.empty-state .primary {
+  margin-top: 6px;
 }

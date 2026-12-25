@@ -1,4 +1,4 @@
-import { groups, type Journal } from '@/entities/journal'
+import { memberships, type Journal } from '@/entities/journal'
 import { MultiSelect, type Option } from '@/shared/ui/MultiSelect'
 import { emptyFilters, type Filters } from '../model/filters'
 export function FiltersPanel({
@@ -15,7 +15,10 @@ export function FiltersPanel({
   const fields: Record<keyof Filters, [string, Option[]]> = {
     groups: [
       'Группы',
-      Object.entries({ ...groups, ...data.customGroups }).map(([id, g]) => ({ id, label: g.name })),
+      Array.from(
+        new Map(data.entries.flatMap((e) => memberships(e.activity).map((g) => [g.id, g.name]))),
+        ([id, label]) => ({ id, label }),
+      ),
     ],
     activities: [
       'Занятия',
@@ -23,7 +26,10 @@ export function FiltersPanel({
     ],
     projects: ['Проекты', data.projects.map((p) => ({ id: p.id, label: p.name }))],
     tasks: ['Задачи', tasks.map((t) => ({ id: t.id, label: t.title }))],
-    methods: ['Способы оценки', ['Быстро', 'Тест', 'Пропуск'].map((id) => ({ id, label: id }))],
+    methods: [
+      'Способы оценки',
+      Array.from(new Set(data.observations.map((o) => o.method)), (id) => ({ id, label: id })),
+    ],
     versions: [
       'Версии',
       data.templates.map((t) => ({

@@ -5,10 +5,9 @@ import {
   bounds,
   spans,
   today,
-  metrics,
+  type Measurement,
   type Journal,
   type Entry,
-  type Observation,
 } from '@/entities/journal'
 export function periodBounds(date: string, period: string) {
   const [first, last] = bounds(date, period)
@@ -51,48 +50,50 @@ export function bars(rows: Entry[], from: number, to: number) {
 export function average(ns: number[]) {
   return ns.length ? Math.round((ns.reduce((a, b) => a + b, 0) / ns.length) * 10) / 10 : null
 }
-export function summarize(obs: Observation[], rows: Entry[]) {
-  const changes = metrics.map((m) => {
+export function summarize(fields: Measurement[], rows: Entry[]) {
+  return fields.flatMap(({ key, form, field, samples, scaled }) => {
+    const scores = samples.map((s) => s.value).filter((v) => typeof v === 'number')
+    if (!scores.length) return []
     const delta: number[] = []
     for (const entry of rows) {
       const start = spans(entry)[0][0]
-      const before = obs
-        .filter(
-          (o) => o.at <= start && o.at >= start - 3600000 && typeof o.results[m.label] === 'number',
-        )
+      const before = samples
+        .filter((s) => s.at <= start && s.at >= start - 3600000)
         .sort((a, b) => b.at - a.at)[0]
-      const after = obs.find((o) => o.session === entry.id && typeof o.results[m.label] === 'number')
-      if (before && after) delta.push(Number(after.results[m.label]) - Number(before.results[m.label]))
+      const after = samples.find((s) => s.session === entry.id)
+      if (before && after) delta.push(Number(after.value) - Number(before.value))
     }
-    const scores = obs.map((o) => o.results[m.label]).filter((n) => typeof n === 'number')
-    return {
-      label: m.label,
-      count: scores.length,
-      mean: average(scores),
-      change: average(delta),
-      pairs: delta.length,
-    }
+    return [
+      {
+        key,
+        label: [form.name, field.name, scaled ? 'из 10' : field.unit].filter(Boolean).join(' · '),
+        count: scores.length,
+        mean: average(scores),
+        change: average(delta),
+        pairs: delta.length,
+      },
+    ]
   })
-  const distractions = new Map<string, number>()
+}
+
+export function detailsFor(metric?: Measurement, outcome?: Measurement) {
+  const answers = new Map<string, number>()
   const hours = new Map<number, number[]>()
-  const difficulty = new Map<number, number[]>()
-  for (const o of obs) {
-    const hour = new Date(o.at).getHours()
-    const r = o.results
-    if (r['Отвлечения'])
-      for (const x of String(r['Отвлечения']).split(',')) {
-        const key = x.trim()
-        distractions.set(key, (distractions.get(key) || 0) + 1)
-      }
-    if (typeof r['Концентрация'] === 'number')
-      hours.set(hour, [...(hours.get(hour) ?? []), r['Концентрация']])
-    if (typeof r['Сложность'] === 'number' && r['Выполнено'])
-      difficulty.set(r['Сложность'], [
-        ...(difficulty.get(r['Сложность']) ?? []),
-        r['Выполнено'] === 'Да' ? 100 : 0,
-      ])
+  const completion = new Map<string, number[]>()
+  const outcomes = new Map(outcome?.samples.map((s) => [s.id, s.value]))
+  for (const sample of metric?.samples ?? []) {
+    const hour = new Date(sample.at).getHours()
+    const { value, id } = sample
+    if (typeof value === 'number') hours.set(hour, [...(hours.get(hour) ?? []), value])
+    const keys =
+      metric?.field.kind === 'Несколько вариантов' ? String(value).split(', ') : [String(value)]
+    for (const key of keys) {
+      answers.set(key, (answers.get(key) ?? 0) + 1)
+      if (outcomes.has(id))
+        completion.set(key, [...(completion.get(key) ?? []), outcomes.get(id) === 'Да' ? 100 : 0])
+    }
   }
-  return { changes, distractions, hours, difficulty }
+  return { answers, hours, completion }
 }
 export function exportRows(data: Journal, rows: Entry[]) {
   return rows.flatMap((e) =>

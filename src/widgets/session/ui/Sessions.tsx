@@ -2,6 +2,7 @@ import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import {
   removeSession,
+  activityFor,
   update,
   type Activity,
   type Entry,
@@ -145,8 +146,17 @@ export function SessionForm({
 }) {
   const [error, warn] = useState('')
   const [links, setLinks] = useState(entry?.links ?? {})
-  const choices = data.catalog.slice()
-  if (entry && !choices.some((a) => a.title === entry.activity.title)) choices.push(entry.activity)
+  const choices = [...data.catalog, ...data.tasks.map((t) => activityFor(data, t))]
+  if (
+    entry &&
+    !choices.some((a) => a.title === entry.activity.title && a.taskId === entry.activity.taskId)
+  )
+    choices.push(entry.activity)
+  const [selected, choose] = useState(
+    entry
+      ? choices.findIndex((a) => a.title === entry.activity.title && a.taskId === entry.activity.taskId)
+      : 0,
+  )
   const [personalize, customize] = useState(false)
   const [end, setEnd] = useState(false)
   const [pause, setPause] = useState(0)
@@ -166,14 +176,16 @@ export function SessionForm({
           (end ? (time('end') - start + 1440) % 1440 : Number(fd.get('duration'))) -
           Number(fd.get('pause'))
         if (duration <= 0) return warn('Укажите положительную длительность без пауз.')
+        const choice = choices[selected]
+        if (!choice) return warn('Выберите занятие или задачу.')
         const row = {
           ...entry,
           date,
           id: entry?.id ?? crypto.randomUUID(),
           activity: {
-            ...(entry && choices[Number(fd.get('activity'))].title === entry.activity.title
+            ...(entry && choice.title === entry.activity.title && entry.activity.taskId === choice.taskId
               ? entry.activity
-              : choices[Number(fd.get('activity'))]),
+              : choice),
             ...readAppearance(fd),
           },
           start,
@@ -211,10 +223,13 @@ export function SessionForm({
         Деятельность
         <select
           name="activity"
-          defaultValue={entry ? choices.findIndex((a) => a.title === entry.activity.title) : 0}
+          value={selected}
+          onChange={(e) => choose(Number(e.target.value))}
+          required
         >
           {choices.map((a, i) => (
             <option key={i} value={i}>
+              {a.taskId ? 'Задача · ' : ''}
               {a.title}
             </option>
           ))}
@@ -292,7 +307,7 @@ export function SessionForm({
         Заметка
         <textarea name="note" defaultValue={entry?.note} />
       </label>
-      {entry && (
+      {entry && choices[selected]?.template && (
         <label className="choice">
           <input name="again" type="checkbox" />
           Пройти опрос после сохранения

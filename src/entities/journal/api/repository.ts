@@ -1,19 +1,11 @@
 import { schema, validate, type Journal } from '../model/schema'
-import { today } from '../model/day'
-import { examples } from '../model/examples'
 import { exchange } from './sync'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { activities, metrics } from '../model/activities'
-import { db, demo } from './database'
-export { demo, mode } from './database'
+import { db } from './database'
 
-const seed = () =>
-  schema.parse(
-    demo ? { plans: examplePlans(), ...examples() } : { entries: [], values: metrics.map(() => null) },
-  )
 async function read() {
   const row = await db.journal.get('current')
-  return row ? schema.parse(row.data) : seed()
+  return schema.parse(row ? row.data : { entries: [] })
 }
 export function useJournal() {
   return useLiveQuery(read, [], undefined)
@@ -43,26 +35,11 @@ export async function commit(
     throw err
   }
 }
-function examplePlans() {
-  return [3, 4, 2].map((index, i) => ({
-    name: activities[index].title,
-    id: 'demo-' + i,
-    task: '',
-    habit: false,
-    repeat: 'Один раз',
-    start: [450, 525, 615][i],
-    minutes: [30, 75, 90][i],
-    date: today(),
-    done: [],
-    skip: [],
-  }))
-}
 
 export function useSyncState() {
   return useLiveQuery(() => db.sync.get('state'))
 }
 export async function connect(endpoint?: string) {
-  if (demo) return
   if (!endpoint) {
     await db.sync.delete('state')
     return
@@ -83,7 +60,7 @@ export async function resolveConflict(remote: boolean) {
 }
 let busy = false
 export async function synchronize() {
-  if (demo || busy || !navigator.onLine) return
+  if (busy || !navigator.onLine) return
   busy = true
   try {
     const { meta, data } = await db.transaction('r', db.sync, db.journal, async () => ({

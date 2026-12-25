@@ -3,12 +3,13 @@ import { MultiSelect } from '@/shared/ui/MultiSelect'
 import {
   memberships,
   matchesGroups,
-  type Observation,
+  type Journal,
+  type Template,
   spans,
   duration,
   hhmm,
   groupOf,
-  metrics,
+  measurements,
   distribution,
   type Entry,
   type Activity,
@@ -23,7 +24,7 @@ import {
   Pause,
   Square,
   ArrowRight,
-  GraduationCap,
+  Plus,
   ListFilter,
 } from 'lucide-react'
 import { useState, useRef } from 'react'
@@ -51,9 +52,29 @@ export function Hero({
 }) {
   const [index, setIndex] = useState(0)
   const touch = useRef(0)
-  const current = index % cards.length
+  if (!active && !cards.length)
+    return (
+      <section className="hero">
+        <div className="flex items-center gap-2 font-semibold text-sm text-accent">
+          <Clock3 size={18} /> Таймер
+        </div>
+        <h2>Чем займётесь?</h2>
+        <p className="meta max-w-sm">Добавьте занятие или задачу, чтобы начать учёт времени.</p>
+        <div className="flex gap-3 flex-wrap mt-6">
+          <Link className="primary" to="/activities?new=1">
+            <Plus size={18} />
+            Добавить занятие
+          </Link>
+          <Link className="secondary" to="/tasks">
+            К задачам
+          </Link>
+        </div>
+      </section>
+    )
+  const current = cards.length ? index % cards.length : 0
   const item = active ?? cards[current]
-  const move = (delta: number) => setIndex((current + delta + cards.length) % cards.length)
+  const move = (delta: number) =>
+    cards.length > 1 && setIndex((current + delta + cards.length) % cards.length)
   return (
     <section
       tabIndex={0}
@@ -74,10 +95,9 @@ export function Hero({
       </div>
       <h2 aria-live="polite">{item.title}</h2>
       <div className="meta flex flex-wrap items-center gap-2">
-        {item.group === 'study' ? <GraduationCap size={18} /> : <SymbolIcon item={item} />}
+        <SymbolIcon item={item} />
         {groupOf(item).name}
-        <span>·</span>
-        {item.subject}
+        {item.subject && <> · {item.subject}</>}
         <i />
         <Clock3 size={15} />
         {item.minutes} мин
@@ -102,17 +122,24 @@ export function Hero({
               <Play size={16} fill="currentColor" />
               Начать
             </button>
-            <button aria-label="Предыдущая рекомендация" className="round" onClick={() => move(-1)}>
-              <ChevronLeft />
-            </button>
-            <div className="flex gap-1.5">
-              {cards.map((a, i) => (
-                <span key={a.taskId || a.title} className={'dot ' + (current === i ? 'selected' : '')} />
-              ))}
-            </div>
-            <button aria-label="Следующая рекомендация" className="round" onClick={() => move(1)}>
-              <ChevronRight />
-            </button>
+            {cards.length > 1 && (
+              <>
+                <button aria-label="Предыдущая рекомендация" className="round" onClick={() => move(-1)}>
+                  <ChevronLeft />
+                </button>
+                <div className="flex gap-1.5">
+                  {cards.map((a, i) => (
+                    <span
+                      key={a.taskId || a.title}
+                      className={'dot ' + (current === i ? 'selected' : '')}
+                    />
+                  ))}
+                </div>
+                <button aria-label="Следующая рекомендация" className="round" onClick={() => move(1)}>
+                  <ChevronRight />
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
@@ -120,9 +147,9 @@ export function Hero({
   )
 }
 
-function Sparkline({ values, id }: { values: (number | null)[]; id: number }) {
+function Sparkline({ values, id }: { values: number[]; id: number }) {
   if (values.length < 2) return null
-  const pts = values.map((n, i) => [(i * 70) / (values.length - 1), 34 - (n ?? 0) * 3.1])
+  const pts = values.map((n, i) => [(i * 70) / (values.length - 1), 34 - n * 3.1])
   const curve = pts
     .slice(1)
     .reduce(
@@ -144,54 +171,59 @@ function Sparkline({ values, id }: { values: (number | null)[]; id: number }) {
   )
 }
 
-export function StateCards({
-  values,
-  edit,
-  history: observations,
-}: {
-  history?: Observation[]
-  values: (number | null)[]
-  edit: () => void
-}) {
+export function StateCards({ data, run }: { data: Journal; run: (t: Template) => void }) {
+  const fields = measurements(data)
   return (
     <section className="state">
       <div className="heading">
-        <h2>Моё состояние</h2>
-        <button className="link" onClick={edit}>
-          <Pencil size={15} />
-          Обновить
-        </button>
+        <h2>Мои метрики</h2>
+        {fields.length ? (
+          <Link className="link" to="/metrics">
+            <Pencil size={15} />
+            Записать замер
+          </Link>
+        ) : (
+          <Link className="link" to="/templates">
+            <Plus size={15} />
+            Создать шаблон
+          </Link>
+        )}
       </div>
-      <div className="metrics">
-        {metrics.map(({ label, color, icon: Icon, values: history }, i) => (
-          <button key={label} className="panel metric" onClick={edit}>
-            <div className="flex items-center gap-2">
-              <Icon size={19} style={{ color }} />
-              {label}
-            </div>
-            <div className="flex items-end justify-between">
-              <span>
-                <b>{values[i] ?? '–'}</b> / 10
-              </span>
-              <span style={{ color }}>
-                {values[i] !== null && (
-                  <Sparkline
-                    values={
-                      observations
-                        ? observations
-                            .map((o) => o.results[label])
-                            .filter((n) => typeof n === 'number')
-                            .slice(-8)
-                        : [...history.slice(0, -1), values[i]]
-                    }
-                    id={i}
-                  />
-                )}
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
+      {fields.length > 0 && (
+        <div className="metrics">
+          {fields.map(({ key, field, samples, form, scaled }, i) => {
+            const value = samples.at(-1)?.value
+            const color = field.color ?? 'var(--accent)'
+            return (
+              <button key={key} className="panel metric" onClick={() => run(form)}>
+                <div>
+                  <small>{form.name}</small>
+                  <div className="flex items-center gap-2">
+                    <Mark item={field} />
+                    {field.name}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1 items-end justify-between">
+                  <span>
+                    <b>{value ?? '–'}</b> {scaled ? '/ 10' : field.unit}
+                  </span>
+                  {scaled && (
+                    <span style={{ color }}>
+                      <Sparkline
+                        values={samples
+                          .map((s) => s.value)
+                          .filter((n) => typeof n === 'number')
+                          .slice(-8)}
+                        id={i}
+                      />
+                    </span>
+                  )}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

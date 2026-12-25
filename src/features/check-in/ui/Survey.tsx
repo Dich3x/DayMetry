@@ -1,13 +1,9 @@
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { useState } from 'react'
-import { score, type Template, type Observation, type Journal, metrics } from '@/entities/journal'
+import { score, type Template, type Observation, type Journal } from '@/entities/journal'
 
 export function commitSurvey(d: Journal, o: Observation) {
   d.observations.push(o)
-  metrics.forEach((m, i) => {
-    const v = o.results[m.label]
-    if (typeof v === 'number' && v >= 0 && v <= 10) d.values[i] = v
-  })
 }
 
 export function Survey({

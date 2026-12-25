@@ -2,8 +2,6 @@ import {
   task,
   memberships,
   matchesGroups,
-  groups,
-  templateOf,
   duration,
   latest,
   update,
@@ -15,27 +13,29 @@ import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { toggleOption } from '@/shared/ui/MultiSelect'
 import { readAppearance } from '@/shared/lib/appearance'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Pencil, Play } from 'lucide-react'
 import { SymbolIcon } from '@/widgets/dashboard'
 
 export default function Catalog({ data, start }: { data: Journal; start: (a: Activity) => void }) {
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const [draft, set] = useState<Activity>()
+  const creating = params.has('new')
   const [group, select] = useState<string[]>([])
   const [creatingGroup, createGroup] = useState(false)
-  const [primary, setPrimary] = useState('study')
+  const [primary, setPrimary] = useState('')
   const [additional, setAdditional] = useState<string[]>([])
   const [template, pick] = useState('')
   const [error, warn] = useState('')
-  const all = { ...groups, ...data.customGroups }
+  const all = data.customGroups
   const forms = latest(data.templates)
   const list = data.catalog.filter((a) => matchesGroups(a, group))
   function edit(a: Activity) {
     set(a)
     setPrimary(a.group)
     setAdditional(a.extraGroups?.map((g) => g.id) ?? [])
-    pick(templateOf(a))
+    pick(a.template ?? '')
   }
   if (creatingGroup)
     return (
@@ -47,7 +47,15 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         }}
       />
     )
-  if (draft)
+  function close() {
+    set(undefined)
+    setPrimary('')
+    setAdditional([])
+    pick('')
+    warn('')
+    if (creating) setParams({}, { replace: true })
+  }
+  if (draft || creating)
     return (
       <form
         className="panel box stack mt-5"
@@ -56,26 +64,28 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           const fd = new FormData(e.currentTarget)
           const title = String(fd.get('title')).trim()
           const group = String(fd.get('group'))
-          if (!title || data.catalog.some((a) => a.title === title && a.title !== draft.title))
+          if (!title || data.catalog.some((a) => a.title === title && a.title !== draft?.title))
             return warn('Введите уникальное название')
           const a: Activity = {
+            icon: 'Sun',
             ...draft,
             ...readAppearance(fd),
             extraGroups: additional
-              .filter((id) => id !== group)
+              .filter((id) => group && id !== group && all[id])
               .map((id) => ({ id, name: all[id].name })),
             importance: task.shape.importance.parse(fd.get('importance')),
             title,
             group,
             subject: String(fd.get('subject')),
-            groupName: all[group].name,
-            groupColor: all[group].color,
+            groupName: all[group]?.name,
+            groupColor: all[group]?.color,
+            rest: fd.has('rest'),
             minutes: Number(fd.get('minutes')),
-            template,
+            template: template || undefined,
           }
           await update((d) => {
-            const i = d.catalog.findIndex((x) => x.title === draft.title)
-            if (i < 0) d.catalog.push(a)
+            const i = d.catalog.findIndex((x) => x.title === draft?.title)
+            if (!draft || i < 0) d.catalog.push(a)
             else {
               d.catalog[i] = a
               if (title !== draft.title) {
@@ -87,19 +97,19 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
               }
             }
           })
-          set(undefined)
+          close()
           select([])
-          warn('')
         }}
       >
-        <h2>{draft.title || 'Новое занятие'}</h2>
+        <h2>{draft?.title || 'Новое занятие'}</h2>
         <label>
           Название
-          <input name="title" defaultValue={draft.title} required />
+          <input name="title" defaultValue={draft?.title} required />
         </label>
         <label>
           Основная группа
           <select name="group" value={primary} onChange={(e) => setPrimary(e.target.value)}>
+            <option value="">Без группы</option>
             {Object.entries(all).map(([k, g]) => (
               <option key={k} value={k}>
                 {g.name}
@@ -107,28 +117,37 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             ))}
           </select>
         </label>
-        <fieldset>
-          <legend>Дополнительные группы</legend>
-          {Object.entries(all)
-            .filter(([id]) => id !== primary)
-            .map(([id, g]) => (
-              <label key={id} className="choice">
-                <input
-                  type="checkbox"
-                  checked={additional.includes(id)}
-                  onChange={() => setAdditional(toggleOption(additional, id))}
-                />
-                {g.name}
-              </label>
-            ))}
-          <small className="mt-2">
-            Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз.
-          </small>
-        </fieldset>
-        <AppearancePicker value={{ ...draft, color: draft.color ?? all[primary]?.color }} />
+        {primary && Object.keys(all).length > 1 && (
+          <fieldset>
+            <legend>Дополнительные группы</legend>
+            {Object.entries(all)
+              .filter(([id]) => id !== primary)
+              .map(([id, g]) => (
+                <label key={id} className="choice">
+                  <input
+                    type="checkbox"
+                    checked={additional.includes(id)}
+                    onChange={() => setAdditional(toggleOption(additional, id))}
+                  />
+                  {g.name}
+                </label>
+              ))}
+            <small className="mt-2">
+              Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз.
+            </small>
+          </fieldset>
+        )}
+        <AppearancePicker
+          value={{ ...draft, color: draft?.color ?? all[primary]?.color }}
+          fallback="Sun"
+        />
+        <label className="choice">
+          <input type="checkbox" name="rest" defaultChecked={draft?.rest} />
+          Считать отдыхом при подборе рекомендаций
+        </label>
         <label>
           Важность среди всех занятий
-          <select name="importance" defaultValue={draft.importance ?? 'P1'}>
+          <select name="importance" defaultValue={draft?.importance ?? 'P1'}>
             {task.shape.importance.options.map((i) => (
               <option key={i}>{i}</option>
             ))}
@@ -136,15 +155,23 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         </label>
         <label>
           Направление
-          <input name="subject" defaultValue={draft.subject} />
+          <input name="subject" defaultValue={draft?.subject} />
         </label>
         <label>
           План, мин
-          <input name="minutes" type="number" defaultValue={draft.minutes} min="1" max="1440" required />
+          <input
+            name="minutes"
+            type="number"
+            defaultValue={draft?.minutes ?? 30}
+            min="1"
+            max="1440"
+            required
+          />
         </label>
         <label>
           Опрос после занятия
           <select value={template} onChange={(e) => pick(e.target.value)}>
+            <option value="">Без опроса</option>
             {forms.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -160,7 +187,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         </small>
         {error && <p role="alert">{error}</p>}
         <button className="primary">Сохранить занятие</button>
-        <button type="button" onClick={() => set(undefined)}>
+        <button type="button" onClick={close}>
           Отмена
         </button>
       </form>
@@ -172,22 +199,19 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         <button
           className="link"
           onClick={() => {
-            edit({
-              title: '',
-              subject: '',
-              group: group[0] || 'study',
-              icon: all[group[0]]?.icon || 'Sun',
-              minutes: 30,
-            })
+            setPrimary(group[0] ?? '')
+            setParams({ new: '1' })
           }}
         >
           + Занятие
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={!group.length ? 'primary' : 'secondary'} onClick={() => select([])}>
-          Все
-        </button>
+        {Object.keys(all).length > 0 && (
+          <button className={!group.length ? 'primary' : 'secondary'} onClick={() => select([])}>
+            Все
+          </button>
+        )}
         {Object.entries(all).map(([key, g]) => (
           <button
             key={key}
@@ -204,6 +228,9 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
         </button>
       </div>
       <div>
+        {!list.length && (
+          <p>{data.catalog.length ? 'В этой группе нет занятий.' : 'Занятий пока нет.'}</p>
+        )}
         {list.map((a) => (
           <div key={a.title} className="entry">
             <SymbolIcon item={a} />
@@ -213,7 +240,8 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
                 {memberships(a)
                   .map((g) => g.name)
                   .join(' · ')}{' '}
-                · {duration(a.minutes)} · {forms.find((t) => t.id === templateOf(a))?.name}
+                · {duration(a.minutes)}
+                {forms.filter((t) => t.id === a.template).map((t) => ' · ' + t.name)}
               </small>
             </div>
             <button

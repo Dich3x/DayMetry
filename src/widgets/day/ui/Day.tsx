@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { Sunrise, Moon } from 'lucide-react'
-import { local, sleepMinutes, duration, update, type Journal, latest } from '@/entities/journal'
+import {
+  local,
+  sleepMinutes,
+  duration,
+  update,
+  type Journal,
+  type Observation,
+  type Template,
+  latest,
+} from '@/entities/journal'
 import { Survey, commitSurvey } from '@/features/check-in'
 
 export function DayForm({ data, close }: { data: Journal; close: () => void }) {
@@ -11,7 +20,10 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
   const [woke, setWoke] = useState(local())
   const [manual, setManual] = useState('')
   const [end, setEnd] = useState(local())
-  const [next, setNext] = useState(false)
+  const forms = latest(data.templates)
+  const [selected, select] = useState('')
+  const form = forms.find((t) => t.id === selected)
+  const [next, setNext] = useState<Template>()
   const minutes = manual
     ? Math.round(Number(manual) * 60)
     : asleep
@@ -24,36 +36,32 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
       bed > woke ||
       (!!asleep && (asleep < bed || asleep > woke)) ||
       data.days.some((d) => d.date === date)
-  if (next)
-    return (
-      <Survey
-        form={latest(data.templates).find((t) => t.id === (ending ? 'evening' : 'morning'))!}
-        event={ending ? 'Вечер' : 'Утро'}
-        done={async (o) => {
-          await update((d) => {
-            if (ending) d.days.find((day) => day.date === last.date)!.end = end
-            else
-              d.days.push({
-                date,
-                woke,
-                bed,
-                asleep,
-                sleep: minutes,
-                end: '',
-                zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              })
-            commitSurvey(d, o)
-          })
-          close()
-        }}
-      />
-    )
+  async function save(o?: Observation) {
+    await update((d) => {
+      if (ending) d.days.find((day) => day.date === last.date)!.end = end
+      else
+        d.days.push({
+          date,
+          woke,
+          bed,
+          asleep,
+          sleep: minutes,
+          end: '',
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        })
+      if (o) commitSurvey(d, o)
+    })
+    close()
+  }
+  if (next) return <Survey form={next} event={ending ? 'Вечер' : 'Утро'} done={save} />
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!error) setNext(true)
+        if (error) return
+        if (form) setNext(form)
+        else void save()
       }}
     >
       {ending ? (
@@ -95,9 +103,22 @@ export function DayForm({ data, close }: { data: Journal; close: () => void }) {
           {!error && minutes !== undefined && <p>Сон — {duration(minutes)}</p>}
         </>
       )}
+      {forms.length > 0 && (
+        <label>
+          Опрос
+          <select value={selected} onChange={(e) => select(e.target.value)}>
+            <option value="">Без опроса</option>
+            {forms.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {error && <p role="alert">Проверьте порядок дат. За одну дату можно начать один день.</p>}
       <button className="primary" disabled={!!error}>
-        К опросу
+        {form ? 'К опросу' : 'Сохранить'}
       </button>
     </form>
   )

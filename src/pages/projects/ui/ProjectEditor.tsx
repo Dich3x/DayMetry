@@ -47,7 +47,7 @@ export function ProjectEditor({
         <label>
           Занятие
           <select name="activity" defaultValue={initial?.activity}>
-            <option value="">По умолчанию</option>
+            <option value="">Без занятия</option>
             {data.catalog.map((a) => (
               <option key={a.title}>{a.title}</option>
             ))}

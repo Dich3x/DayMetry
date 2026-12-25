@@ -52,8 +52,8 @@ export function TaskEditor({
           title: String(fields.title).trim(),
           rank: Number(fields.rank ?? 1),
           minutes: Number(fields.minutes),
-          energy: Number(fields.energy),
-          focus: Number(fields.focus),
+          energy: Number(fields.energy ?? t?.energy ?? 5),
+          focus: Number(fields.focus ?? t?.focus ?? 5),
           dependencies: fd.getAll('dependencies'),
         })
         if (!result.success) return warn('Проверьте поля задачи.')
@@ -86,7 +86,9 @@ export function TaskEditor({
       <label>
         Занятие
         <select name="activity" defaultValue={t?.activity}>
-          <option value="">По умолчанию</option>
+          <option value="">
+            {data.projects.find((p) => p.id === projectId)?.activity || 'Без занятия'}
+          </option>
           {data.catalog.map((a) => (
             <option key={a.title}>{a.title}</option>
           ))}
@@ -142,20 +144,27 @@ export function TaskEditor({
           Длительность, мин
           <input required type="number" name="minutes" min={1} defaultValue={t?.minutes ?? 30} />
         </label>
-        <Select
-          name="horizon"
-          label="Горизонт"
-          values={['День', 'Неделя', 'Месяц', 'Backlog']}
-          selected={t?.horizon}
-        />
         <label>
-          Энергия, 0–10
-          <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
+          Горизонт
+          <input name="horizon" list="task-horizons" defaultValue={t?.horizon} />
+          <datalist id="task-horizons">
+            {Array.from(new Set(data.tasks.map((x) => x.horizon).filter(Boolean)), (v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
         </label>
-        <label>
-          Концентрация, 0–10
-          <input type="number" required name="focus" min={0} max={10} defaultValue={t?.focus ?? 5} />
-        </label>
+        {data.signals.energy && (
+          <label>
+            Энергия, 0–10
+            <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
+          </label>
+        )}
+        {data.signals.focus && (
+          <label>
+            Концентрация, 0–10
+            <input type="number" required name="focus" min={0} max={10} defaultValue={t?.focus ?? 5} />
+          </label>
+        )}
       </div>
       <details>
         <summary>Зависимости и поля Notion</summary>
@@ -188,12 +197,15 @@ export function TaskEditor({
             Исполнитель
             <input name="assignee" defaultValue={t?.assignee} />
           </label>
-          <Select
-            name="kind"
-            label="Тип"
-            values={['Development', 'Learning', 'Maintenance']}
-            selected={t?.kind}
-          />
+          <label>
+            Тип
+            <input name="kind" list="task-kinds" defaultValue={t?.kind} />
+            <datalist id="task-kinds">
+              {Array.from(new Set(data.tasks.map((x) => x.kind).filter(Boolean)), (v) => (
+                <option key={v} value={v} />
+              ))}
+            </datalist>
+          </label>
         </div>
       </details>
 

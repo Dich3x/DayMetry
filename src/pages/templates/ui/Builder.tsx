@@ -1,3 +1,4 @@
+import { Plus, PanelsTopLeft } from 'lucide-react'
 import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { QuestionEditor, newQuestion } from './QuestionEditor'
@@ -28,16 +29,36 @@ function editQuestions(f: Field) {
     .join('\n')
 }
 export function Builder({ data, run }: { data: Journal; run: (t: Template) => void }) {
-  const [id, choose] = useState('state')
-  const versions = data.templates.filter((t) => t.id === id)
-  const current = versions.at(-1) ?? data.templates[0]
+  const [id, choose] = useState('')
+  const forms = latest(data.templates)
+  const current = forms.find((t) => t.id === id) ?? forms[0]
+  const versions = data.templates.filter((t) => t.id === current?.id)
   const [draft, set] = useState<ReturnType<typeof createDraft>>()
 
   const [error, warn] = useState('')
   const change = (i: number, patch: Partial<Field>) =>
     set({ ...draft!, fields: draft!.fields.map((f, j) => (i === j ? { ...f, ...patch } : f)) })
-  if (!current) return null
-  if (!draft && !versions.length) return <p>Открываем версию…</p>
+  function create() {
+    warn('')
+    set(
+      createDraft({ id: crypto.randomUUID(), name: '', fields: [], version: '', date: 0, comment: '' }),
+    )
+  }
+  if (!draft && !current)
+    return (
+      <section className="panel box empty-state">
+        <PanelsTopLeft size={30} />
+        <h2>Пока нет шаблонов</h2>
+        <p>
+          Добавьте свои вопросы и метрики. Шаблон можно использовать для замеров, начала и завершения дня
+          или после занятия.
+        </p>
+        <button className="primary" onClick={create}>
+          <Plus size={18} />
+          Новый шаблон
+        </button>
+      </section>
+    )
   if (!draft)
     return (
       <div className="stack">
@@ -47,15 +68,12 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
               <Mark item={current} />
               Шаблоны
             </h2>
-            <button
-              className="link"
-              onClick={() => set({ ...current, id: crypto.randomUUID(), name: '', fields: [] })}
-            >
-              + Новый шаблон
+            <button className="link" onClick={create}>
+              <Plus size={16} /> Новый шаблон
             </button>
           </div>
-          <select aria-label="Шаблон" value={id} onChange={(e) => choose(e.target.value)}>
-            {latest(data.templates).map((t) => (
+          <select aria-label="Шаблон" value={current.id} onChange={(e) => choose(e.target.value)}>
+            {forms.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
@@ -122,25 +140,6 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
               </details>
             ))}
         </section>
-        <section className="panel box stack">
-          <h2>История замеров</h2>
-          {data.observations
-            .slice()
-            .reverse()
-            .map((o) => (
-              <details key={o.id}>
-                <summary>
-                  {new Date(o.at).toLocaleString('ru')} · {o.event} · {o.method}
-                </summary>
-                <small>{data.templates.find((t) => t.version === o.version)?.comment}</small>
-                {Object.entries(o.results).map(([k, v]) => (
-                  <p key={k}>
-                    {k} — {v}
-                  </p>
-                ))}
-              </details>
-            ))}
-        </section>
       </div>
     )
   return (
@@ -150,9 +149,17 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         e.preventDefault()
         const inputs = new FormData(e.currentTarget)
         try {
+          const name = draft.name.trim()
+          if (
+            !name ||
+            forms.some((t) => t.id !== draft.id && t.name.toLowerCase() === name.toLowerCase())
+          ) {
+            warn('Введите уникальное название шаблона.')
+            return
+          }
           const names = new Set<string>()
           const fields = draft.fields.map((field, index) => {
-            const f = { ...field, ...readAppearance(inputs, 'field' + index) }
+            const f = { ...field, name: field.name.trim(), ...readAppearance(inputs, 'field' + index) }
             if (!f.name.trim() || names.has(f.name)) throw Error()
             if (
               f.kind === 'Вычисление' &&
@@ -162,7 +169,13 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             )
               throw Error()
             names.add(f.name)
-            if (f.kind.includes('вариант') && f.options.length < 2) throw Error()
+            if (
+              f.kind.includes('вариант') &&
+              (f.options.length < 2 ||
+                f.options.some((s) => !s.trim()) ||
+                new Set(f.options).size !== f.options.length)
+            )
+              throw Error()
             if (f.kind !== 'Тест') return f
             const questions = f.questions
             score(
@@ -173,12 +186,15 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
           })
           const t = template.parse({
             ...draft,
+            name,
             ...readAppearance(inputs),
             fields,
             version: crypto.randomUUID(),
-            parent: draft.id === current.id ? current.version : undefined,
+            parent: draft.id === current?.id ? current.version : undefined,
             date: Date.now(),
-            comment: inputs.get('comment') || 'Изменение шаблона',
+            comment:
+              inputs.get('comment') ||
+              (draft.id === current?.id ? 'Изменение шаблона' : 'Первая версия'),
           })
           await update((d) => d.templates.push(t))
           choose(t.id)
@@ -264,6 +280,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         type="button"
         onClick={() => {
           set(undefined)
+          warn('')
         }}
       >
         Отмена

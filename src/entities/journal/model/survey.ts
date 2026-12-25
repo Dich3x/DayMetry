@@ -1,6 +1,6 @@
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
-import { metrics } from './activities'
+import type { Journal } from './schema'
 export const kinds = [
   'Тест',
   'Шкала',
@@ -59,82 +59,35 @@ export function score(qs: Field['questions'], indices: number[]) {
   if (high === low || !Number.isFinite(raw)) throw Error('Проверьте баллы и ответы')
   return Math.round((100 * (raw - low)) / (high - low)) / 10
 }
-const prompts = [
-  ['Чувствуешь бодрость?', 'Хочется снова лечь спать?', 'Есть силы на привычные дела?'],
-  ['Есть желание начать работу?', 'Хочется отложить дела?'],
-  ['Легко удерживать внимание?', 'Мысли часто отвлекают?'],
-  ['Сегодня что-то радует?', 'Чувствуешь раздражение?'],
-  ['Комфортно двигаться?', 'Что-то болит?'],
-]
-const base = metrics.map((m, i) =>
-  field.parse({
-    name: m.label,
-    kind: 'Тест',
-    questions: prompts[i].map((text, j) => ({
-      text,
-      options: ['Да', 'Отчасти', 'Нет'].map((label, k) => ({
-        label,
-        score: (j === 1 ? [-2, -1, 0] : [3, 1, 0])[k],
-      })),
-    })),
-  }),
-)
 export function makeField(name: string, kind: Field['kind'] = 'Шкала') {
   return field.parse({ name, kind })
 }
-const health = [
-  makeField('Состояние здоровья', 'Текст'),
-  makeField('Симптомы', 'Текст'),
-  makeField('Локализация боли', 'Текст'),
-  makeField('Выраженность симптомов'),
-]
-const standard = [
-  ['state', 'Состояние', []],
-  ['morning', 'Утро', [makeField('Качество сна'), makeField('Вес, кг', 'Число'), ...health]],
-  ['evening', 'Вечер', health],
-  [
-    'work',
-    'Работа и учёба',
-    [
-      makeField('Формат работы', 'Текст'),
-      makeField('Качество'),
-      makeField('Сложность'),
-      makeField('Отвлечения', 'Текст'),
-      makeField('Удовольствие'),
-      makeField('Выполнено', 'Да / нет'),
-    ],
-  ],
-  [
-    'sport',
-    'Тренировка',
-    [
-      makeField('Темп'),
-      makeField('Интервал, мин', 'Длительность'),
-      makeField('Сложность'),
-      makeField('Выполнено', 'Да / нет'),
-    ],
-  ],
-  ['rest', 'Отдых', [makeField('Удовольствие'), makeField('Заметка', 'Текст')]],
-  [
-    'leet',
-    'LeetCode',
-    [
-      makeField('Номер', 'Число'),
-      makeField('Название', 'Текст'),
-      makeField('Подсказки', 'Число'),
-      makeField('Понимание'),
-      makeField('Сложность'),
-    ],
-  ],
-] as const
-export const defaults: Template[] = standard.map(([id, name, fields]) => ({
-  id,
-  name,
-  fields: [...base, ...fields],
-  date: 0,
-  version: id,
-  comment: 'Исходная версия',
-}))
 export function latest(templates: Template[]) {
   return Array.from(new Map(templates.map((t) => [t.id, t])).values())
 }
+
+// A field belongs to its template across revisions. Equal labels in other forms are independent.
+export function measurements(data: Journal, observations = data.observations) {
+  const versions = new Map(data.templates.map((t) => [t.version, t]))
+  return latest(data.templates).flatMap((form) => {
+    const history = observations.filter((o) => versions.get(o.version)?.id === form.id)
+    return form.fields.map((field) => {
+      const scaled = field.kind === 'Шкала' || field.kind === 'Тест'
+      const samples = history.flatMap((o) => {
+        const previous = versions.get(o.version)?.fields.find((f) => f.name === field.name)
+        const value = o.results[field.name]
+        return previous?.kind === field.kind && previous.unit === field.unit && value !== undefined
+          ? [{ id: o.id, value, at: o.at, session: o.session, event: o.event }]
+          : []
+      })
+      return {
+        key: JSON.stringify([form.id, field.name, field.kind, field.unit]),
+        form,
+        field,
+        scaled,
+        samples,
+      }
+    })
+  })
+}
+export type Measurement = ReturnType<typeof measurements>[number]

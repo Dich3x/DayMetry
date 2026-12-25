@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { groups, update, type Journal } from '@/entities/journal'
+import { update, type Journal } from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 
@@ -14,9 +14,7 @@ export function GroupForm({ data, done }: { data: Journal; done: (id?: string) =
         const name = String(fd.get('name')).trim()
         if (
           !name ||
-          Object.values({ ...groups, ...data.customGroups }).some(
-            (g) => g.name.toLowerCase() === name.toLowerCase(),
-          )
+          Object.values(data.customGroups).some((g) => g.name.toLowerCase() === name.toLowerCase())
         )
           return warn('Введите уникальное название группы.')
         const id = crypto.randomUUID()

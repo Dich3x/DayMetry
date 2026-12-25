@@ -8,7 +8,6 @@ import {
   type Journal,
   type Activity,
   type Task,
-  task,
   blocked,
   activityFor,
   update,
@@ -84,22 +83,25 @@ export function TaskList({
             )}
             <MultiSelect
               label="Исполнение"
-              options={[
-                { id: 'S', label: 'S — самостоятельно' },
-                { id: 'AI', label: 'AI — делегировать нейросети' },
-              ]}
+              options={Array.from(new Set(data.tasks.map((t) => t.mode)), (id) => ({
+                id,
+                label: id === 'S' ? 'S — самостоятельно' : 'AI — делегировать нейросети',
+              }))}
               values={modes}
               change={filterModes}
             />
             <MultiSelect
               label="Важность"
-              options={task.shape.importance.options.map((id) => ({ id, label: id }))}
+              options={Array.from(new Set(data.tasks.map((t) => t.importance)), (id) => ({
+                id,
+                label: id,
+              }))}
               values={importance}
               change={filterImportance}
             />
             <MultiSelect
               label="Статус"
-              options={task.shape.status.options.map((id) => ({ id, label: id }))}
+              options={Array.from(new Set(data.tasks.map((t) => t.status)), (id) => ({ id, label: id }))}
               values={status}
               change={filterStatus}
             />

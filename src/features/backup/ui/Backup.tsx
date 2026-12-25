@@ -1,36 +1,18 @@
 import { useState } from 'react'
-import {
-  exportJournal,
-  importJournal,
-  demo,
-  mode,
-  restoreJournal,
-  type Journal,
-} from '@/entities/journal'
+import { exportJournal, importJournal, restoreJournal, type Journal } from '@/entities/journal'
 import { download } from '@/shared/lib/download'
+
+const title = 'Личный дневник'
+
 export function Backup({ data }: { data: Journal }) {
   const [error, setError] = useState('')
   async function backup() {
-    download('daymetry-' + mode + '.json', await exportJournal(data))
+    download('daymetry-' + title + '.json', await exportJournal(data))
   }
   return (
     <section className="panel box stack">
-      <h2>{mode}</h2>
-      <p>
-        {demo
-          ? 'Вымышленные примеры. Для своих записей откройте отдельный личный дневник.'
-          : 'Данные хранятся в этом браузере. Скачивайте резервные копии перед очисткой данных сайта.'}
-      </p>
-      <button
-        className="primary"
-        onClick={() => {
-          localStorage.setItem('profile', demo ? 'personal' : 'demo')
-          location.hash = '/'
-          location.reload()
-        }}
-      >
-        {demo ? 'Открыть личный дневник' : 'Посмотреть демо'}
-      </button>
+      <h2>{title}</h2>
+      <p>Данные хранятся в этом браузере. Скачивайте резервные копии перед очисткой данных сайта.</p>
       <small>Копия JSON включает страницы и файлы, доступные на этом устройстве.</small>
       <button
         className="secondary"

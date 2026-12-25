@@ -3,9 +3,10 @@ import { filterEntries, emptyFilters } from '../model/filters'
 import { download } from '../../../shared/lib/download'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import { type Journal, groups, duration, today, local, clip, progress } from '@/entities/journal'
+import { type Journal, measurements, duration, today, local, clip, progress } from '@/entities/journal'
 import {
   average,
+  detailsFor,
   bars,
   csv,
   exportRows,
@@ -23,12 +24,14 @@ export default function Analytics({ data }: { data: Journal }) {
   const [date, set] = useState(today())
   const [from, setFrom] = useState(today() + 'T00:00')
   const [to, setTo] = useState(local(new Date(periodBounds(today(), 'День')[1])))
+  const [metricKey, selectMetric] = useState('')
+  const [outcomeKey, selectOutcome] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
   const activeFilters = Object.values(filters).flat().length
   const [compare, toggle] = useState(true)
   const custom = period === 'Диапазон'
   const [a, b] = custom ? [Date.parse(from), Date.parse(to)] : periodBounds(date, period)
-  const all = { ...groups, ...data.customGroups }
+  const all = data.customGroups
   const source = filterEntries(data, filters)
   const constrained = [filters.groups, filters.activities, filters.tasks, filters.projects].some(
     (ids) => ids.length > 0,
@@ -112,7 +115,14 @@ export default function Analytics({ data }: { data: Journal }) {
       (!filters.versions.length || filters.versions.includes(o.version)) &&
       (!constrained || rows.some((e) => e.id === o.session)),
   )
-  const { changes, hours, distractions, difficulty } = summarize(obs, rows)
+  const fields = measurements(data, obs).filter((m) => m.samples.length)
+  const changes = summarize(fields, rows)
+  const metric = fields.find((m) => m.key === metricKey) ?? fields[0]
+  const outcomes = fields.filter(
+    (m) => m.field.kind === 'Да / нет' && m.form.id === metric?.form.id && m !== metric,
+  )
+  const outcome = outcomes.find((m) => m.key === outcomeKey)
+  const { hours, answers, completion } = detailsFor(metric, outcome)
   const days = data.days.filter((d) => Date.parse(d.woke) >= a && Date.parse(d.woke) < b)
   const buckets = bars(rows, a, b)
   const max = Math.max(1, ...buckets.map((x) => x.minutes))
@@ -159,10 +169,14 @@ export default function Analytics({ data }: { data: Journal }) {
       <div className="columns">
         <Breakdown entries={rows.map((e) => ({ ...e, duration: Math.round(e.duration) }))} />
         <section className="panel box stack">
-          <h2>Состояние</h2>
-          <small>Среднее из 10 · изменение после занятия</small>
+          <h2>Метрики</h2>
+          {changes.length ? (
+            <small>Среднее · изменение после занятия</small>
+          ) : (
+            <p>Пока нет числовых замеров за этот период.</p>
+          )}
           {changes.map((x) => (
-            <div key={x.label} className="heading">
+            <div key={x.key} className="heading">
               <span>
                 {x.label}
                 <small>
@@ -181,42 +195,83 @@ export default function Analytics({ data }: { data: Journal }) {
       <section className="panel box stack">
         <h2>Наблюдения</h2>
         <details>
-          <summary>Сон и утренняя энергия · {days.length}</summary>
+          <summary>Сон и утренние замеры · {days.length}</summary>
           {days.map((d) => (
             <p key={d.date}>
-              {d.date} · {d.sleep === undefined ? '—' : duration(d.sleep)} · Энергия{' '}
-              {obs.find((o) => o.event === 'Утро' && today(new Date(o.at)) === d.date)?.results[
-                'Энергия'
-              ] ?? '—'}
+              {d.date} · Сон {d.sleep === undefined ? '—' : duration(d.sleep)}
+              {metric?.samples
+                .filter((s) => s.event === 'Утро' && today(new Date(s.at)) === d.date)
+                .map((s) => (
+                  <span key={s.id}>
+                    {' '}
+                    · {metric.field.name} {s.value}
+                  </span>
+                ))}
             </p>
           ))}
         </details>
-        <details>
-          <summary>Концентрация по часам · {hours.size}</summary>
-          {Array.from(hours)
-            .sort(([a], [b]) => a - b)
-            .map(([h, v]) => (
-              <p key={h}>
-                {h}:00 · {average(v)}/10 · {v.length} замеров
-              </p>
-            ))}
-        </details>
-        <details>
-          <summary>Отвлечения · {distractions.size}</summary>
-          {Array.from(distractions).map(([k, v]) => (
-            <p key={k}>
-              {k} · {v}
-            </p>
-          ))}
-        </details>
-        <details>
-          <summary>Выполнение по сложности · {difficulty.size}</summary>
-          {Array.from(difficulty).map(([k, v]) => (
-            <p key={k}>
-              {k}/10 · выполнено {average(v)}%
-            </p>
-          ))}
-        </details>
+        {metric && (
+          <>
+            <label>
+              Метрика для анализа
+              <select
+                value={metric.key}
+                onChange={(e) => {
+                  selectMetric(e.target.value)
+                  selectOutcome('')
+                }}
+              >
+                {fields.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.form.name} · {m.field.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {hours.size > 0 && (
+              <details>
+                <summary>Среднее по часам · {hours.size}</summary>
+                {Array.from(hours)
+                  .sort((a, b) => a[0] - b[0])
+                  .map(([h, v]) => (
+                    <p key={h}>
+                      {h}:00 · {average(v)} {metric.field.unit} · {v.length} замеров
+                    </p>
+                  ))}
+              </details>
+            )}
+            <details>
+              <summary>Частота ответов · {answers.size}</summary>
+              {Array.from(answers).map(([k, v]) => (
+                <p key={k}>
+                  {k} · {v}
+                </p>
+              ))}
+            </details>
+            {outcomes.length > 0 && (
+              <details>
+                <summary>Доля ответов «Да» по значениям метрики</summary>
+                <select
+                  aria-label="Поле для сравнения"
+                  value={outcome?.key ?? ''}
+                  onChange={(e) => selectOutcome(e.target.value)}
+                >
+                  <option value="">Выберите поле</option>
+                  {outcomes.map((m) => (
+                    <option key={m.key} value={m.key}>
+                      {m.field.name}
+                    </option>
+                  ))}
+                </select>
+                {Array.from(completion).map(([k, v]) => (
+                  <p key={k}>
+                    {k} · {average(v)}%
+                  </p>
+                ))}
+              </details>
+            )}
+          </>
+        )}
         <details>
           <summary>Время по проектам · {projects.length}</summary>
           {projects.map((p) => (

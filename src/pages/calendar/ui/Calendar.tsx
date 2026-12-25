@@ -6,7 +6,6 @@ import {
   today,
   duration,
   groupOf,
-  groups,
   hhmm,
   minutesOfDay,
   update,
@@ -26,7 +25,7 @@ import {
 import { Timeline } from '@/widgets/dashboard'
 
 export function Goals({ data, date }: { data: Journal; date: string }) {
-  const all = { ...groups, ...data.customGroups }
+  const all = data.customGroups
   return (
     <section className="panel box stack">
       <h2>Цели</h2>
@@ -56,48 +55,52 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
           </div>
         )
       })}
-      <details>
-        <summary>+ Добавить цель</summary>
-        <form
-          className="stack mt-4"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const values = Object.fromEntries(new FormData(form))
-            const g = goal.parse({
-              ...values,
-              ...readAppearance(new FormData(form)),
-              id: crypto.randomUUID(),
-              amount: Number(values.amount),
-            })
-            await update((d) => d.goals.push(g))
-            form.reset()
-          }}
-        >
-          <select name="target" aria-label="Цель">
-            {Object.entries(all).map(([id, g]) => (
-              <option key={id} value={id}>
-                {g.name}
-              </option>
-            ))}
-            {data.catalog.map((a) => (
-              <option key={a.title}>{a.title}</option>
-            ))}
-          </select>
-          <div className="fields">
-            {(['period', 'limit', 'unit'] as const).map((key) => (
-              <select name={key} aria-label={key} key={key}>
-                {goal.shape[key].options.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            ))}
-            <input type="number" min={1} required name="amount" placeholder="Количество" />
-          </div>
-          <AppearancePicker fallback="Target" />
-          <button className="primary">Добавить цель</button>
-        </form>
-      </details>
+      {Object.keys(all).length || data.catalog.length ? (
+        <details>
+          <summary>+ Добавить цель</summary>
+          <form
+            className="stack mt-4"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const form = e.currentTarget
+              const values = Object.fromEntries(new FormData(form))
+              const g = goal.parse({
+                ...values,
+                ...readAppearance(new FormData(form)),
+                id: crypto.randomUUID(),
+                amount: Number(values.amount),
+              })
+              await update((d) => d.goals.push(g))
+              form.reset()
+            }}
+          >
+            <select name="target" aria-label="Цель">
+              {Object.entries(all).map(([id, g]) => (
+                <option key={id} value={id}>
+                  {g.name}
+                </option>
+              ))}
+              {data.catalog.map((a) => (
+                <option key={a.title}>{a.title}</option>
+              ))}
+            </select>
+            <div className="fields">
+              {(['period', 'limit', 'unit'] as const).map((key) => (
+                <select name={key} aria-label={key} key={key}>
+                  {goal.shape[key].options.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              ))}
+              <input type="number" min={1} required name="amount" placeholder="Количество" />
+            </div>
+            <AppearancePicker fallback="Target" />
+            <button className="primary">Добавить цель</button>
+          </form>
+        </details>
+      ) : (
+        <p>Чтобы добавить цель, создайте группу или занятие.</p>
+      )}
     </section>
   )
 }
@@ -113,8 +116,10 @@ function PlanEditor({
   edit?: Plan
   close: () => void
 }) {
-  const [choice, choose] = useState(edit?.task || edit?.name || data.catalog[0].title)
-  const [habit, toggle] = useState(edit?.habit ?? false)
+  const [choice, choose] = useState(
+    edit?.task || edit?.name || data.catalog[0]?.title || data.tasks[0]?.id || '',
+  )
+  const [habit, toggle] = useState(edit?.habit ?? !choice)
   return (
     <form
       className="stack panel box"
@@ -123,6 +128,7 @@ function PlanEditor({
         const fd = new FormData(e.currentTarget)
         const [h, m] = String(fd.get('start')).split(':').map(Number)
         const task = data.tasks.find((t) => t.id === choice)
+        if (habit && !String(fd.get('name')).trim()) return
         const row = plan.parse({
           ...readAppearance(fd),
           id: crypto.randomUUID(),
@@ -130,7 +136,7 @@ function PlanEditor({
           minutes: Number(fd.get('minutes')),
           repeat: fd.get('repeat'),
           task: habit ? '' : (task?.id ?? ''),
-          name: habit ? fd.get('name') : (task?.title ?? choice),
+          name: habit ? String(fd.get('name')).trim() : (task?.title ?? choice),
           habit,
           date: fd.get('date'),
           done: [],
@@ -146,15 +152,27 @@ function PlanEditor({
       <AppearancePicker value={edit} fallback="Calendar" />
       <h2>{edit ? 'Перенести этот блок' : 'Добавить в план'}</h2>
       <label className="choice">
-        <input type="checkbox" checked={habit} onChange={(e) => toggle(e.target.checked)} />
+        <input
+          type="checkbox"
+          disabled={!data.tasks.length && !data.catalog.length}
+          checked={habit}
+          onChange={(e) => toggle(e.target.checked)}
+        />
         Привычка
       </label>
       {habit ? (
-        <input name="name" required defaultValue={edit?.name} placeholder="Название привычки" />
+        <input
+          name="name"
+          required
+          pattern=".*\S.*"
+          defaultValue={edit?.name}
+          placeholder="Название привычки"
+        />
       ) : (
         <label>
           Занятие или задача
-          <select value={choice} onChange={(e) => choose(e.target.value)}>
+          <select required value={choice} onChange={(e) => choose(e.target.value)}>
+            {!choice && <option value="">Сначала создайте занятие или задачу</option>}
             {data.catalog.map((a) => (
               <option key={a.title}>{a.title}</option>
             ))}

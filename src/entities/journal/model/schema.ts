@@ -4,15 +4,15 @@ import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
 import { task, project } from './tasks'
 import { daySchema } from './day'
-import { defaults, observation, template } from './survey'
+import { observation, template } from './survey'
 import { z } from 'zod'
-import { activities } from './activities'
 export const activity = z.object({
   taskId: z.string().optional(),
   importance: task.shape.importance.optional(),
   title: z.string().min(1),
   subject: z.string(),
-  group: z.string().min(1),
+  group: z.string(),
+  rest: z.boolean().optional(),
   groupName: z.string().optional(),
   color: z.string().optional(),
   template: z.string().optional(),
@@ -44,17 +44,23 @@ export const schema = z.object({
   projectPages: z.array(documentSchema).default([]),
   timer: z.object({ activity, intervals, notified: z.boolean() }).optional(),
   pending: z.object({ id: z.string(), version: z.string(), next: activity.optional() }).optional(),
-  catalog: z.array(activity).default(activities),
+  catalog: z.array(activity).default([]),
   customGroups: z
     .record(z.string(), z.object({ ...appearance, name: z.string(), color: z.string() }))
     .default({}),
   days: z.array(daySchema).default([]),
   morning: z.string().default(''),
   evening: z.string().default(''),
-  templates: z.array(template).min(1).default(defaults),
+  templates: z.array(template).default([]),
   observations: z.array(observation).default([]),
   entries: z.array(entry),
-  values: z.array(z.number().min(0).max(10).nullable()).length(5),
+  signals: z
+    .object({
+      energy: z.string().optional(),
+      motivation: z.string().optional(),
+      focus: z.string().optional(),
+    })
+    .default({}),
 })
 export type Journal = z.infer<typeof schema>
 export function validate(raw: unknown) {
@@ -66,13 +72,10 @@ export function validate(raw: unknown) {
   const blockIds = data.projectPages.flatMap((p) => p.blocks.map((b) => b.id))
   if (new Set(blockIds).size !== blockIds.length)
     throw Error('Повторяющийся идентификатор страницы или блока.')
-  for (const t of defaults)
-    if (!data.templates.some((x) => x.id === t.id)) throw Error('Отсутствует шаблон')
   if (
-    !data.catalog.length ||
-    (data.pending &&
-      (!data.entries.some((e) => e.id === data.pending?.id) ||
-        !data.templates.some((t) => t.version === data.pending?.version)))
+    data.pending &&
+    (!data.entries.some((e) => e.id === data.pending?.id) ||
+      !data.templates.some((t) => t.version === data.pending?.version))
   )
     throw Error('Неверные связи')
   return data

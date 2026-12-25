@@ -1,12 +1,81 @@
 import { test, expect } from '@playwright/test'
+import { createActivity, createTemplate } from './sessions'
+import { readFile } from 'node:fs/promises'
+
+test('после обновления дневник пуст, а новые данные сохраняются при перезагрузке', async ({ page }) => {
+  await page.route('**/previous.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+  )
+  await page.goto('./previous.html')
+  await page.evaluate(async () => {
+    localStorage.setItem('profile', 'personal')
+    for (const name of ['daymetry-personal', 'daymetry-demo']) {
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(name, 10)
+        req.onupgradeneeded = () => {
+          const store = req.result.createObjectStore('journal', { keyPath: 'id' })
+          store.add({
+            id: 'current',
+            data: { entries: [], values: [9, 8, 7, 6, 5], morning: '06:00' },
+          })
+        }
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          req.result.close()
+          resolve()
+        }
+      })
+    }
+  })
+  await page.goto('./#/settings')
+  const download = page.waitForEvent('download')
+  await page.getByText('Скачать копию JSON').click()
+  const { data, files } = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(data).toMatchObject({
+    entries: [],
+    plans: [],
+    observations: [],
+    days: [],
+    goals: [],
+    projects: [],
+    projectPages: [],
+    tasks: [],
+    templates: [],
+    catalog: [],
+    customGroups: {},
+    morning: '',
+  })
+  expect(files).toEqual([])
+  await page.goto('./#/metrics')
+  await expect(page.getByText('Пока нет метрик')).toBeVisible()
+  await page.getByText('Создать шаблон').click()
+  await expect(page.getByText('Пока нет шаблонов')).toBeVisible()
+  await createTemplate(page)
+  await page.goto('./')
+  await page.locator('.metric').click()
+  await page.getByRole('dialog').getByLabel('Бодрость', { exact: true }).fill('3')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const energy = page.locator('.metric b').first()
+  await expect(energy).toHaveText('3')
+  await page.evaluate(() => localStorage.setItem('profile', 'demo'))
+  await page.reload()
+  await expect(energy).toHaveText('3')
+  await expect(page.locator('.sparkline')).toHaveCount(0)
+  await page.goto('./#/analytics')
+  await expect(page.getByText('Самооценка · Бодрость · из 10')).toBeVisible()
+})
+
 test('личный дневник, офлайн-перезапуск, смена занятия и резервная копия', async ({ page, context }) => {
   page.on('dialog', (d) => d.accept())
-  await page.goto('./#/settings')
-  await page.getByText('Открыть личный дневник').click()
+  await createTemplate(page)
+  await createActivity(page, 'Работа', 'Самооценка')
+  await createActivity(page, 'Прогулка', 'Самооценка')
+  await page.goto('./')
   await page.getByText('Начать день', { exact: true }).click()
+  await page.getByRole('dialog').getByRole('combobox').selectOption({ label: 'Самооценка' })
   await page.getByText('К опросу').click()
   await page.getByText('Быстро', { exact: true }).click()
-  await page.getByRole('dialog').getByLabel('Энергия', { exact: true }).fill('0')
+  await page.getByRole('dialog').getByLabel('Бодрость', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(page.getByText('Завершить день', { exact: true })).toBeVisible()
   await expect(page.locator('.metric b').first()).toHaveText('0')
@@ -33,15 +102,18 @@ test('личный дневник, офлайн-перезапуск, смена
   const download = page.waitForEvent('download')
   await page.getByText('Скачать копию JSON').click()
   const f = await download
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  })
   await expect(page.getByRole('alert')).toBeVisible()
   await page.locator('input[type=file]').setInputFiles(await f.path())
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.goto('./')
   await expect(page.locator('.entry')).toHaveCount(2)
   await page.getByText('Завершить день', { exact: true }).click()
+  await page.getByRole('dialog').getByRole('combobox').selectOption({ label: 'Самооценка' })
   await page.getByText('К опросу').click()
   await page.getByText('Пропустить опрос').click()
   await expect(page.getByText(/День завершён/)).toBeVisible()
@@ -62,20 +134,21 @@ test('запись с паузой на шкале времени и добав�
   await page.getByText(/Связанные задачи/).click()
   await page.getByLabel('Проверить графики').selectOption({ label: 'Готово' })
   await page.getByText('Сохранить', { exact: true }).click()
-  await page.getByText('Пропустить опрос').click()
   await expect(page.getByLabel('Проверить графики 14:00 – 14:20')).toHaveCount(1)
   await expect(page.getByLabel('Проверить графики 14:30 – 15:00')).toHaveCount(1)
   await page.goto('./#/tasks')
   await expect(page.getByRole('checkbox', { name: /Проверить графики/ })).toBeChecked()
 })
 test('собственный тест с отрицательным ответом, оценка и восстановление версии', async ({ page }) => {
-  await page.goto('./#/metrics')
-  await page.getByText('+ Новый шаблон').click()
+  await page.goto('./#/templates')
+  await page.getByText('Новый шаблон').click()
   await page.getByLabel('Шаблон', { exact: true }).fill('Фокус')
   await page.getByText('+ Добавить метрику').click()
   await page.getByPlaceholder('Название метрики').fill('Нагрузка')
   await page.locator('form select').selectOption({ label: 'Тест' })
   await page.getByPlaceholder('Текст вопроса').fill('Сложно?')
+  await page.getByPlaceholder('Вариант', { exact: true }).nth(0).fill('Трудно')
+  await page.getByPlaceholder('Вариант', { exact: true }).nth(1).fill('Легко')
   await page.getByText('+ Вариант ответа').click()
   await page.getByPlaceholder('Вариант').last().fill('Отчасти')
   await page.getByLabel('Баллы').nth(0).fill('3')
@@ -89,8 +162,11 @@ test('собственный тест с отрицательным ответо
   await page.getByText('Пройти опрос').click()
   await page.getByText('Отчасти (+1)').click()
   await page.getByText('Сохранить', { exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goto('./#/metrics')
   await page.locator('summary').filter({ hasText: 'Фокус' }).click()
   await expect(page.getByText('Нагрузка — 5')).toBeVisible()
+  await page.goto('./#/templates')
   await page.getByText('Изменить', { exact: true }).click()
   await page.getByLabel('Баллы').first().fill('10')
   await page.getByText('Опубликовать версию').click()
@@ -102,8 +178,8 @@ test('собственный тест с отрицательным ответо
 test('иконка и цвет остаются у выбранной метрики после добавления и удаления соседних полей', async ({
   page,
 }) => {
-  await page.goto('./#/metrics')
-  await page.getByText('+ Новый шаблон').click()
+  await page.goto('./#/templates')
+  await page.getByText('Новый шаблон').click()
   await page.getByLabel('Шаблон', { exact: true }).fill('Утренняя прогулка')
   const add = page.getByText('+ Добавить метрику')
   await add.click()
