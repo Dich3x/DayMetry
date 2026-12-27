@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightLeft, Play, Square } from 'lucide-react'
+import {
+  ArrowRightLeft,
+  ChevronDown,
+  CircleCheck,
+  CircleDashed,
+  CirclePlay,
+  Play,
+  Square,
+} from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
 import { Mark } from '@/shared/ui/AppearancePicker'
@@ -10,12 +18,39 @@ import {
   type Journal,
   type Activity,
   type Task,
+  type Timer,
   blocked,
   activityFor,
   update,
   timeLabel,
   timerLabel,
+  taskStatusLabels,
+  unfinished,
 } from '@/entities/journal'
+
+const lists = [
+  {
+    status: 'В планах',
+    title: 'Не начаты',
+    icon: CircleDashed,
+    color: 'text-[var(--muted)]',
+    empty: 'Нет новых задач',
+  },
+  {
+    status: 'В работе',
+    title: 'В работе',
+    icon: CirclePlay,
+    color: 'text-accent',
+    empty: 'Задачи появятся здесь после запуска таймера.',
+  },
+  {
+    status: 'Готово',
+    title: 'Завершены',
+    icon: CircleCheck,
+    color: 'text-emerald-600',
+    empty: 'Нет завершённых задач',
+  },
+] as const
 
 export type TaskListProps = {
   data: Journal
@@ -33,7 +68,9 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [modes, filterModes] = useState<string[]>([])
   const [importance, filterImportance] = useState<string[]>([])
   const [status, filterStatus] = useState<string[]>([])
-  const current = data.timer?.activity
+  const [collapsed, setCollapsed] = useState<string[]>([])
+  const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
+  const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
   const eligible = data.tasks.filter(
     (t) =>
       (!project || t.project === project) &&
@@ -59,20 +96,21 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
       />
     )
   return (
-    <section className="panel box stack">
-      <div className="heading">
-        <h2>Задачи · {rows.length}</h2>
+    <section className="stack">
+      <div className="heading flex-wrap gap-3">
+        {project ? (
+          <h2>Задачи · {rows.length}</h2>
+        ) : (
+          <Link className="link" to="/projects">
+            Открыть проекты →
+          </Link>
+        )}
         {canEdit && (
-          <button className="link" onClick={() => edit('new')}>
+          <button className="primary" onClick={() => edit('new')}>
             + Задача
           </button>
         )}
       </div>
-      {!project && (
-        <Link className="link self-start" to="/projects">
-          Открыть проекты →
-        </Link>
-      )}
       {!!data.tasks.length && (
         <details>
           <summary>Фильтры</summary>
@@ -108,80 +146,69 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
             />
             <MultiSelect
               label="Статус"
-              options={Array.from(new Set(data.tasks.map((t) => t.status)), (id) => ({
-                id,
-                label: id,
-              }))}
+              options={lists.map((list) => ({ id: list.status, label: list.title }))}
               values={status}
               change={filterStatus}
             />
           </div>
         </details>
       )}
-      {!rows.length && (
-        <p>
-          {data.tasks.length
-            ? 'Нет подходящих задач.'
-            : canEdit
-              ? 'Создайте задачу, чтобы добавить её в рекомендации.'
-              : 'Задач пока нет.'}
-        </p>
-      )}
-      <div>
-        {rows.map((t) => {
-          const running = current?.taskId === t.id
-          const paused = data.pausedTimers.some((item) => item.activity.taskId === t.id)
+      <div
+        className={
+          'grid items-start gap-4 ' +
+          (visibleLists.length === 3
+            ? 'min-[1200px]:grid-cols-3'
+            : visibleLists.length === 2
+              ? 'md:grid-cols-2'
+              : '')
+        }
+      >
+        {visibleLists.map(({ status: id, title, icon: Icon, color, empty }) => {
+          const items = rows.filter((t) => t.status === id)
+          const expanded = !collapsed.includes(id)
           return (
-            <div key={t.id} className="entry">
-              <input
-                type="checkbox"
-                disabled={!canEdit}
-                checked={t.status === 'Готово'}
-                aria-label={'Готово ' + t.title}
-                onChange={() =>
-                  update((d) => {
-                    const row = d.tasks.find((x) => x.id === t.id)
-                    if (row) row.status = row.status === 'Готово' ? 'В планах' : 'Готово'
-                  })
-                }
-              />
-              <Mark item={t} />
-              <button className="grow text-left" onClick={() => (canEdit ? edit(t) : select(t.id))}>
-                <b>{t.title}</b>
-                <small>
-                  {[
-                    t.mode,
-                    t.importance,
-                    data.projects.find((p) => p.id === t.project)?.name,
-                    t.project ? '№ ' + t.rank : '',
-                    data.tasks.find((x) => x.id === t.parent)?.title,
-                    t.status,
-                    paused ? 'На паузе' : '',
-                    timerLabel(t),
-                    t.due,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </button>
-              {running ? (
-                <button className="round" aria-label={'Остановить ' + t.title} onClick={stop}>
-                  <Square />
+            <section key={id} aria-label={title} className="panel min-w-0 px-4 pb-4">
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  className="flex w-full items-center gap-2 pt-4 text-left"
+                  onClick={() =>
+                    setCollapsed(expanded ? [...collapsed, id] : collapsed.filter((x) => x !== id))
+                  }
+                >
+                  <Icon size={18} className={color} />
+                  {title}
+                  <span className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-xs tabular-nums">
+                    {items.length}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={'ml-auto text-[var(--muted)] ' + (expanded ? '' : '-rotate-90')}
+                  />
                 </button>
-              ) : (
-                !blocked(data, t) && (
-                  <button
-                    className="round"
-                    aria-label={
-                      (paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title
-                    }
-                    onClick={() => start(activityFor(data, t))}
-                  >
-                    {current ? <ArrowRightLeft /> : <Play />}
-                  </button>
-                )
+              </h3>
+              {expanded && !items.length && (
+                <small className="mt-3">
+                  {projects.length || modes.length || importance.length
+                    ? 'Нет подходящих задач.'
+                    : empty}
+                </small>
               )}
-            </div>
+              {expanded &&
+                items.map((t) => (
+                  <TaskRow
+                    key={t.id}
+                    data={data}
+                    project={project}
+                    start={start}
+                    stop={stop}
+                    task={t}
+                    timer={timers.get(t.id)}
+                    open={() => (canEdit ? edit(t) : select(t.id))}
+                  />
+                ))}
+            </section>
           )
         })}
       </div>
@@ -189,7 +216,13 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         <Modal title={details.title} close={() => select('')}>
           <div className="stack">
             <p>
-              {[details.code, details.status, details.importance, details.mode, timerLabel(details)]
+              {[
+                details.code,
+                taskStatusLabels[details.status],
+                details.importance,
+                details.mode,
+                timerLabel(details),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -227,5 +260,75 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         </Modal>
       )}
     </section>
+  )
+}
+
+function TaskRow({
+  data,
+  project,
+  start,
+  stop,
+  task: t,
+  timer,
+  open,
+}: TaskListProps & { task: Task; timer?: Timer; open: () => void }) {
+  const canEdit = useEditing()
+  const current = data.timer?.activity
+  const paused = timer && timer.intervals.at(-1)?.[1] !== null
+  const running = timer && !paused
+  return (
+    <div className="entry">
+      <input
+        type="checkbox"
+        disabled={!canEdit}
+        checked={t.status === 'Готово'}
+        aria-label={'Готово ' + t.title}
+        onChange={() =>
+          update((d) => {
+            const row = d.tasks.find((x) => x.id === t.id)
+            if (row) row.status = row.status === 'Готово' ? 'В планах' : 'Готово'
+          })
+        }
+      />
+      {t.icon !== 'Check' && <Mark item={t} />}
+      <button className="min-w-0 grow text-left" onClick={open}>
+        <b>{t.title}</b>
+        {timer && (
+          <small className={running ? 'text-accent' : ''}>{running ? 'Таймер идёт' : 'На паузе'}</small>
+        )}
+        <small>
+          {[
+            t.mode,
+            t.importance,
+            !project && data.projects.find((p) => p.id === t.project)?.name,
+            t.project ? '№ ' + t.rank : '',
+            data.tasks.find((x) => x.id === t.parent)?.title,
+            timerLabel(t),
+            t.due,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
+      </button>
+      {running ? (
+        <button
+          className="round shrink-0 text-accent"
+          aria-label={'Остановить ' + t.title}
+          onClick={stop}
+        >
+          <Square />
+        </button>
+      ) : (
+        !blocked(data, t) && (
+          <button
+            className="round shrink-0"
+            aria-label={(paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title}
+            onClick={() => start(activityFor(data, t))}
+          >
+            {current && current.taskId !== t.id ? <ArrowRightLeft /> : <Play />}
+          </button>
+        )
+      )}
+    </div>
   )
 }

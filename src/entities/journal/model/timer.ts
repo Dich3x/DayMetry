@@ -44,6 +44,8 @@ export function timerClock(seconds: number) {
 
 export function begin(d: Journal, a: Activity, now: number) {
   if (d.timer || d.pending) return
+  const task = a.taskId && d.tasks.find((t) => t.id === a.taskId)
+  if (task && task.status === 'В планах') task.status = 'В работе'
   d.timer = {
     id: crypto.randomUUID(),
     activity: structuredClone(a),

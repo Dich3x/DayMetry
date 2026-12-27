@@ -51,6 +51,29 @@ export const task = timeLimits.safeExtend({
 })
 export type Task = z.infer<typeof task>
 export type Project = z.infer<typeof project>
+
+// Keep the stored values compatible with older journals and task sync.
+export const taskStatusLabels: Record<Task['status'], string> = {
+  'В планах': 'Не начата',
+  'В работе': 'В работе',
+  Готово: 'Завершена',
+}
+
+export function workedTaskIds(data: Journal) {
+  const ids = new Set<string>()
+  if (data.timer?.activity.taskId) ids.add(data.timer.activity.taskId)
+  for (const { activity } of data.pausedTimers) if (activity.taskId) ids.add(activity.taskId)
+  for (const { activity, links } of data.entries) {
+    if (activity.taskId) ids.add(activity.taskId)
+    if (links) {
+      for (const [id, status] of Object.entries(links)) {
+        if (status === 'В работе' || status === 'Готово') ids.add(id)
+      }
+    }
+  }
+  return ids
+}
+
 // Keep the sequence usable when a child is renamed, moved or deleted.
 export function updateSubtaskSteps(tasks: Task[], id: string, child?: Task) {
   for (const parent of tasks) {

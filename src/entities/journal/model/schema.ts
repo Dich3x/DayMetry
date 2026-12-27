@@ -2,7 +2,7 @@ import { pageTree } from './pageTree'
 import { documentSchema } from './documents'
 import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
-import { task, project } from './tasks'
+import { task, project, workedTaskIds } from './tasks'
 import { daySchema } from './day'
 import { timeLimits } from './timeLimits'
 import { pomodoro, stepCursor } from './pomodoro'
@@ -52,7 +52,7 @@ export const entry = z.object({
 export type Entry = z.infer<typeof entry>
 export type Activity = z.infer<typeof activity>
 const scheduleTime = z.union([z.literal(''), z.iso.time({ precision: -1 })]).default('')
-export const schema = z.object({
+const journal = z.object({
   available: z.number().default(0),
   weights: z.array(z.number()).length(10).default(Array(10).fill(1)),
   plans: z.array(plan).default([]),
@@ -84,7 +84,18 @@ export const schema = z.object({
     })
     .default({}),
 })
-export type Journal = z.infer<typeof schema>
+export type Journal = z.infer<typeof journal>
+
+// Older versions left the task in the backlog even after starting its timer.
+export const schema = journal.transform((data) => {
+  const planned = data.tasks.filter((t) => t.status === 'В планах')
+  if (planned.length) {
+    const started = workedTaskIds(data)
+    for (const t of planned) if (started.has(t.id)) t.status = 'В работе'
+  }
+  return data
+})
+
 export function validate(raw: unknown) {
   const data = schema.parse(raw)
   const projects = new Set(data.projects.map((p) => p.id))

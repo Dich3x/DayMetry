@@ -4,8 +4,8 @@ import { savePlan } from './plans'
 import { removeGroup, saveGroup, removeActivity } from './activities'
 import { schema, validate } from './schema'
 import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
-import { begin, finish } from './timer'
-import { removeTask, blocked } from './tasks'
+import { begin, finish, switchTimer } from './timer'
+import { activityFor, removeTask, blocked } from './tasks'
 
 const set = {
   id: 'm',
@@ -166,6 +166,43 @@ test('удаление занятия затрагивает его планы �
   expect(d.projects[0].activity).toBe('')
   expect(d.tasks[0].activity).toBe('')
   expect(validate(d).entries[0].activity).toEqual(activity)
+})
+
+test('запуск задачи меняет только её статус, а остановка таймера сохраняет его', () => {
+  const d = diary()
+  const [parent, child] = d.tasks
+  const item = activityFor(d, parent)
+  expect(parent.status).toBe('В планах')
+  begin(d, d.catalog[0], 0)
+  begin(d, item, 0)
+  expect(parent.status).toBe('В планах')
+  switchTimer(d, item, 60000)
+  expect(parent.status).toBe('В работе')
+  expect(child.status).toBe('В планах')
+  expect(blocked(d, child)).toBe(true)
+  finish(d, 120000)
+  expect(parent.status).toBe('В работе')
+  expect(validate(JSON.parse(JSON.stringify(d))).tasks[0].status).toBe('В работе')
+})
+
+test('старые открытые и отложенные таймеры восстанавливают список по идентификаторам задач', () => {
+  const d = diary()
+  const timer = { activity: activityFor(d, d.tasks[0]), intervals: [[100, null]], notified: false }
+  const paused = { activity: activityFor(d, d.tasks[1]), intervals: [[0, 100]], notified: false }
+  const loaded = validate({ ...d, timer, pausedTimers: [paused] })
+  expect(loaded.tasks.map((t) => t.status)).toEqual(['В работе', 'В работе'])
+  expect(d.tasks.map((t) => t.status)).toEqual(['В планах', 'В планах'])
+})
+
+test('архив учитывает работу по прямой записи и связи, сохраняя завершённые задачи', () => {
+  const d = diary()
+  d.entries[0].activity.taskId = 't'
+  d.entries[0].activity.title = 'Прежнее название'
+  d.entries[0].links = { child: 'В работе' }
+  expect(validate(d).tasks.map((t) => t.status)).toEqual(['В работе', 'В работе'])
+  d.tasks[0].status = 'Готово'
+  delete d.entries[0].links
+  expect(validate(d).tasks.map((t) => t.status)).toEqual(['Готово', 'В планах'])
 })
 
 test('удаление задачи не блокирует подзадачи и не прерывает таймер', () => {

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import {
   task,
   taskError,
+  taskStatusLabels,
+  workedTaskIds,
   nextPriority,
   update,
   removeTask,
@@ -48,6 +50,7 @@ export function TaskEditor({
   close: () => void
 }) {
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
+  const hasWork = t && workedTaskIds(data).has(t.id)
   const [error, warn] = useState('')
   return (
     <form
@@ -135,7 +138,16 @@ export function TaskEditor({
         </select>
       </label>
       <div className="fields">
-        <Select name="status" label="Статус" values={task.shape.status.options} selected={t?.status} />
+        <label>
+          Статус
+          <select name="status" defaultValue={t?.status}>
+            {task.shape.status.options.map((status) => (
+              <option key={status} value={status} disabled={hasWork && status === 'В планах'}>
+                {taskStatusLabels[status]}
+              </option>
+            ))}
+          </select>
+        </label>
         <Select
           name="importance"
           label="Важность среди всех занятий"
