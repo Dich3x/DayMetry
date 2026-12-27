@@ -4,6 +4,8 @@ import {
   local,
   sleepMinutes,
   duration,
+  unfinished,
+  today,
   update,
   type Journal,
   type DayReminder,
@@ -49,9 +51,10 @@ export function DayForm({
   const date = woke.slice(0, 10)
   const otherDays = data.days.filter((d) => d !== initial)
   const needsEnd = otherDays.some((d) => d.date > date)
-  const timerBlocksEnd = data.timer && initial && !initial.end && end
+  const closing = !!ending || (!!calendarDate && !!end && (initial ? !initial.end : date === today()))
+  const timerBlocksEnd = closing && unfinished(data).length > 0
   const error = ending
-    ? end < ending.woke
+    ? timerBlocksEnd || end < ending.woke
     : !woke ||
       bed > woke ||
       (!!asleep && (asleep < bed || asleep > woke)) ||
@@ -61,9 +64,10 @@ export function DayForm({
       otherDays.some((d) => d.date === date || (!d.end && d.date < date))
   async function save(o?: Observation) {
     await update((d) => {
+      if (closing && unfinished(d).length) return
       if (ending) {
         const day = d.days.find((item) => item.date === ending.date)
-        if (!day || d.timer) return
+        if (!day) return
         if (!day.end) day.end = end
       } else {
         if (initial) d.days = d.days.filter((day) => day.date !== initial.date)
@@ -167,7 +171,7 @@ export function DayForm({
       {error && (
         <p role="alert">
           {timerBlocksEnd
-            ? 'Перед завершением дня остановите таймер.'
+            ? 'Перед завершением дня завершите все начатые занятия, включая те, что на паузе.'
             : 'Проверьте порядок дат. За одну дату можно начать один день. Незавершённым может быть только последний день.'}
         </p>
       )}
@@ -223,7 +227,7 @@ export function DayStrip({
       </div>
     )
   const action = ending ? 'Завершить день' : 'Начать день'
-  const busy = !!ending && !!data.timer
+  const busy = !!ending && unfinished(data).length > 0
   return (
     <section
       className={`panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 ${
@@ -245,8 +249,12 @@ export function DayStrip({
         </span>
       )}
       <div className="flex items-center gap-3">
-        <button className="link" onClick={() => open(action)} disabled={busy}>
-          {busy ? 'Сначала остановите таймер' : action}
+        <button className="link day-action" onClick={() => open(action)} disabled={busy}>
+          {busy
+            ? data.pausedTimers.length
+              ? 'Сначала завершите начатые занятия'
+              : 'Сначала остановите таймер'
+            : action}
         </button>
         {visible && id && (
           <button

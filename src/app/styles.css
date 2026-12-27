@@ -48,6 +48,10 @@ button:disabled {
   opacity: 1;
   color: inherit;
 }
+.day-action:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
 button:hover,
 a:hover {
   color: var(--accent);

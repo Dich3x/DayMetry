@@ -7,8 +7,10 @@ import {
   type Journal,
   type Template,
   spans,
+  sameActivity,
+  type Timer,
   duration,
-  hhmm,
+  timerClock,
   groupOf,
   measurements,
   distribution,
@@ -36,6 +38,7 @@ export function SymbolIcon({ item }: { item: Activity }) {
 }
 export function Hero({
   cards,
+  pausedTimers,
   start,
   active,
   seconds,
@@ -44,6 +47,7 @@ export function Hero({
   stop,
 }: {
   cards: readonly (Activity & { reason?: string })[]
+  pausedTimers: Timer[]
   start: (a: Activity) => void
   active?: Activity
   seconds: number
@@ -114,9 +118,7 @@ export function Hero({
       <div className="flex items-center gap-3 mt-6">
         {active ? (
           <>
-            <strong className="text-xl tabular-nums">
-              {hhmm(Math.floor(seconds / 60))}:{String(seconds % 60).padStart(2, '0')}
-            </strong>
+            <strong className="text-xl tabular-nums">{timerClock(seconds)}</strong>
             <button className="round" onClick={pause} aria-label={paused ? 'Продолжить' : 'Пауза'}>
               {paused ? <Play /> : <Pause />}
             </button>
@@ -128,7 +130,7 @@ export function Hero({
           <>
             <button className="primary mr-3" onClick={() => start(item)}>
               <Play size={16} fill="currentColor" />
-              Начать
+              {pausedTimers.some((t) => sameActivity(t.activity, item)) ? 'Продолжить' : 'Начать'}
             </button>
             {cards.length > 1 && (
               <>

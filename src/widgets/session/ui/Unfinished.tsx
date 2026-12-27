@@ -1,0 +1,78 @@
+import { Pause, Play, Square } from 'lucide-react'
+import { elapsed, groupOf, timerClock, today, unfinished, type Journal } from '@/entities/journal'
+import { Mark } from '@/shared/ui/AppearancePicker'
+import type { useTimer } from './Sessions'
+
+export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<typeof useTimer> }) {
+  const rows = unfinished(data)
+  if (!rows.length) return null
+  const date = today()
+  const groups = [
+    { title: 'Начатые сегодня', earlier: false },
+    { title: 'Начатые ранее', earlier: true },
+  ]
+  return groups.map(({ title, earlier }) => {
+    const items = rows.filter((t) => (today(new Date(t.intervals[0][0])) !== date) === earlier)
+    if (!items.length) return null
+    return (
+      <section key={title} aria-label={title} className="panel box mt-4">
+        <h2 className="flex items-center gap-2">
+          {title}
+          <span className="rounded-full bg-[var(--tint)] px-2 py-0.5 text-xs text-accent">
+            {items.length}
+          </span>
+        </h2>
+        <ul className="mt-1 divide-y divide-[var(--line)]">
+          {items.map((t) => {
+            const a = t.activity
+            const current = t.id === data.timer?.id
+            const running = current && !timer.paused
+            const start = new Date(t.intervals[0][0])
+            const seconds = current ? timer.seconds : Math.floor(elapsed(t, Date.now()) / 1000)
+            const action = running ? 'Приостановить' : 'Продолжить'
+            return (
+              <li key={t.id} className="flex items-center gap-2 py-3 last:pb-0 sm:gap-4">
+                <span className="symbol" style={{ color: a.color ?? groupOf(a).color }}>
+                  <Mark item={a} />
+                </span>
+                <div className="min-w-0 grow [overflow-wrap:anywhere]">
+                  <b>{a.title}</b>
+                  <small>
+                    <span className={running ? 'text-accent' : ''}>{running ? 'Идёт' : 'На паузе'}</span>
+                    {' · '}
+                    {earlier && start.toLocaleDateString('ru', { day: 'numeric', month: 'short' }) + ' '}
+                    {start.toTimeString().slice(0, 5)}
+                    {a.subject && ' · ' + a.subject}
+                  </small>
+                </div>
+                <span className="text-[13px] font-medium tabular-nums sm:text-sm">
+                  {timerClock(seconds)}
+                </span>
+                <div className="flex shrink-0 items-center gap-1 sm:gap-4">
+                  <button
+                    className="link size-10 sm:w-32"
+                    title={action}
+                    aria-label={action + ' ' + a.title}
+                    onClick={() => (running ? timer.pause() : timer.start(t.id))}
+                  >
+                    {running ? <Pause size={17} /> : <Play size={17} />}
+                    <span className="hidden sm:inline">{action}</span>
+                  </button>
+                  <button
+                    className="link size-10 sm:w-auto"
+                    title="Завершить"
+                    aria-label={'Завершить ' + a.title}
+                    onClick={() => timer.end(t.id)}
+                  >
+                    <Square size={16} />
+                    <span className="hidden sm:inline">Завершить</span>
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    )
+  })
+}

@@ -1,6 +1,8 @@
 import {
   task,
   removeActivity,
+  sameActivity,
+  unfinished,
   memberships,
   matchesGroups,
   duration,
@@ -15,12 +17,11 @@ import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { toggleOption } from '@/shared/ui/MultiSelect'
 import { readAppearance } from '@/shared/lib/appearance'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Pencil, Play } from 'lucide-react'
 import { SymbolIcon } from '@/widgets/dashboard'
 
 export default function Catalog({ data, start }: { data: Journal; start: (a: Activity) => void }) {
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [draft, set] = useState<Activity>()
   const editing = useEditing()
@@ -95,6 +96,8 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             else {
               d.catalog[i] = a
               if (title !== draft.title) {
+                for (const timer of unfinished(d))
+                  if (sameActivity(timer.activity, draft)) timer.activity.title = title
                 for (const item of [...d.projects, ...d.tasks])
                   if (item.activity === draft.title) item.activity = title
                 for (const plan of d.plans)
@@ -297,11 +300,11 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             )}
             <button
               className="round"
-              aria-label={'Начать ' + a.title}
-              onClick={() => {
-                start(a)
-                navigate('/')
-              }}
+              aria-label={
+                (unfinished(data).some((t) => sameActivity(t.activity, a)) ? 'Продолжить ' : 'Начать ') +
+                a.title
+              }
+              onClick={() => start(a)}
             >
               <Play />
             </button>

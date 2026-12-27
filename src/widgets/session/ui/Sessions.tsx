@@ -12,7 +12,9 @@ import {
   type Journal,
   dueDayEnd,
   elapsed,
-  begin,
+  switchTimer,
+  advanceSurvey,
+  unfinished,
   finish,
   pauseTimer,
   ask,
@@ -43,6 +45,7 @@ export function useTimer(data: Journal) {
     void update((d) => {
       if (
         d.timer &&
+        d.timer.id === t?.id &&
         !d.timer.notified &&
         elapsed(d.timer, Date.now()) >= d.timer.activity.minutes * 60000
       ) {
@@ -62,17 +65,17 @@ export function useTimer(data: Journal) {
         })
       }
     })
-  }, [over, t?.notified])
+  }, [over, t?.notified, t?.id])
   useEffect(() => {
     if (!t) select(false)
   }, [t])
-  function start(a: Activity) {
+  function start(target: Activity | string) {
     if (data.pending) return
     if ('Notification' in window && Notification.permission === 'default')
       void Notification.requestPermission()
     void update((d) => {
-      if (t && d.timer) finish(d, Date.now(), a)
-      else if (!t) begin(d, a, Date.now())
+      if (d.timer?.id !== t?.id || dueDayEnd(d, Date.now()) !== undefined) return
+      switchTimer(d, target, Date.now())
     })
     tick(Date.now())
     select(false)
@@ -80,9 +83,10 @@ export function useTimer(data: Journal) {
   }
   const pause = () =>
     update((d) => {
-      if (d.timer) pauseTimer(d.timer, Date.now())
+      if (d.timer && d.timer.id === t?.id) pauseTimer(d.timer, Date.now())
     })
-  const stop = () => update((d) => finish(d, Date.now()))
+  const end = (id: string) => update((d) => finish(d, Date.now(), id))
+  const stop = () => t && end(t.id)
   return {
     seconds,
     start,
@@ -90,6 +94,7 @@ export function useTimer(data: Journal) {
     paused: t?.intervals.at(-1)?.[1] !== null,
     pause,
     stop,
+    end,
     switching,
     select,
     over,
@@ -108,6 +113,10 @@ export function FinishForm({ data }: { data: Journal }) {
     <div className="stack">
       {editing && <TaskLinks data={data} initial={links} change={setLinks} />}
       <p>{entry.activity.title} · Время сохранено</p>
+      {data.timer && data.timer.intervals.at(-1)?.[1] === null && (
+        <small>Таймер «{data.timer.activity.title}» продолжает идти.</small>
+      )}
+      {!!p.queue?.length && <small>Опросов после этого — {p.queue.length}</small>}
       {p.next && (
         <div>
           После опроса — {p.next.title}{' '}
@@ -131,9 +140,7 @@ export function FinishForm({ data }: { data: Journal }) {
             if (d.pending?.id !== p.id) return
             if (editing) applyLinks(d, p.id, links)
             commitSurvey(d, { ...o, session: p.id })
-            const next = d.pending.next
-            delete d.pending
-            if (next) begin(d, next, Date.now())
+            advanceSurvey(d, Date.now())
           })
         }
       />
@@ -246,6 +253,9 @@ export function SessionForm({
           data.entries.some(
             (e) =>
               e.id !== row.id && spans(e).some(([a, b]) => proposed.some(([x, y]) => x < b && y > a)),
+          ) ||
+          unfinished(data).some((t) =>
+            t.intervals.some(([a, b]) => proposed.some(([x, y]) => x < (b ?? Date.now()) && y > a)),
           )
         )
           return warn('В это время уже есть запись. Измените начало или длительность.')

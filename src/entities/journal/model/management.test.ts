@@ -127,7 +127,8 @@ test('удалённый набор не возвращается из преж�
   const d = diary()
   d.signals.focus = measurements(d)[0].key
   begin(d, structuredClone(d.catalog[0]), 1)
-  finish(d, 60001, structuredClone(d.catalog[0]))
+  finish(d, 60001)
+  d.pending!.next = structuredClone(d.catalog[0])
   removeTemplate(d, 'm')
   const restored = validate(JSON.parse(JSON.stringify(d)))
   expect(latest(restored.templates)).toEqual([])

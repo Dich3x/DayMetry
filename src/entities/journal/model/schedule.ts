@@ -1,7 +1,7 @@
 import { local, today } from './day'
 import { shift } from './plans'
 import type { Journal } from './schema'
-import { finish } from './timer'
+import { finish, unfinished } from './timer'
 
 export type DaySchedule = Pick<Journal, 'morning' | 'evening' | 'autoEnd'>
 export type DayReminder = { kind: 'morning' | 'evening'; at: string; title: string }
@@ -38,9 +38,13 @@ export function autoEndDay(data: Journal, now: number, justEnabled = false) {
   if (due === undefined) return
   const day = data.days.at(-1)!
   // Never backdate a new setting or cut off activity recorded after the deadline.
-  const interval = data.timer?.intervals.at(-1)
-  const end = justEnabled || (interval && (interval[1] ?? interval[0]) > due) ? now : due
-  if (data.timer) finish(data, end)
+  const timers = unfinished(data)
+  const changedAfter = timers.some((timer) => {
+    const [start, stop] = timer.intervals.at(-1)!
+    return (stop ?? start) > due
+  })
+  const end = justEnabled || changedAfter ? now : due
+  for (const timer of timers) finish(data, end, timer.id)
   if (data.pending) delete data.pending.next
   day.end = local(new Date(end))
   day.autoEnded = true

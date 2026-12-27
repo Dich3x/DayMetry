@@ -22,6 +22,11 @@ export const activity = z.object({
   groupColor: z.string().optional(),
 })
 const intervals = z.array(z.tuple([z.number(), z.number().nullable()])).min(1)
+const timer = z
+  .object({ id: z.string().min(1).optional(), activity, intervals, notified: z.boolean() })
+  // Timers created before switching was supported have no ID. Reads must agree across tabs.
+  .transform((t) => ({ ...t, id: t.id ?? 'legacy-' + t.intervals[0][0] }))
+const surveyRef = z.object({ id: z.string(), version: z.string() })
 export const entry = z.object({
   links: z.record(z.string(), z.string()).optional(),
   intervals: intervals.optional(),
@@ -43,8 +48,11 @@ export const schema = z.object({
   tasks: z.array(task).default([]),
   projects: z.array(project).default([]),
   projectPages: z.array(documentSchema).default([]),
-  timer: z.object({ activity, intervals, notified: z.boolean() }).optional(),
-  pending: z.object({ id: z.string(), version: z.string(), next: activity.optional() }).optional(),
+  timer: timer.optional(),
+  pausedTimers: z.array(timer.refine((t) => t.intervals.every(([, end]) => end !== null))).default([]),
+  pending: surveyRef
+    .extend({ next: activity.optional(), queue: z.array(surveyRef).optional() })
+    .optional(),
   catalog: z.array(activity).default([]),
   customGroups: z
     .record(z.string(), z.object({ ...appearance, name: z.string(), color: z.string() }))
@@ -74,11 +82,17 @@ export function validate(raw: unknown) {
   const blockIds = data.projectPages.flatMap((p) => p.blocks.map((b) => b.id))
   if (new Set(blockIds).size !== blockIds.length)
     throw Error('Повторяющийся идентификатор страницы или блока.')
-  if (
-    data.pending &&
-    (!data.entries.some((e) => e.id === data.pending?.id) ||
-      !data.templates.some((t) => t.version === data.pending?.version))
-  )
-    throw Error('Неверные связи')
+  const timerIds = data.pausedTimers.map((t) => t.id)
+  if (data.timer) timerIds.push(data.timer.id)
+  if (new Set(timerIds).size !== timerIds.length) throw Error('Повторяющийся таймер.')
+  if (data.pending) {
+    for (const ref of [data.pending, ...(data.pending.queue ?? [])]) {
+      if (
+        !data.entries.some((e) => e.id === ref.id) ||
+        !data.templates.some((t) => t.version === ref.version)
+      )
+        throw Error('Неверные связи')
+    }
+  }
   return data
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-test('независимые приоритеты, два режима и остановка при смене задачи', async ({ page }) => {
+test('независимые приоритеты, два режима и пауза при смене задачи', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   for (const [i, title] of ['Сделать макет', 'Подготовить текст'].entries()) {
     await page.goto('./#/projects')
@@ -25,6 +25,12 @@ test('независимые приоритеты, два режима и ост
   await expect(page.locator('.hero h2')).toHaveText('Подготовить текст')
   await page.goto('./#/tasks')
   await expect(page.getByLabel('Готово Сделать макет')).not.toBeChecked()
+  await expect(page.getByLabel('Продолжить Сделать макет')).toBeVisible()
   await page.getByLabel('Остановить Подготовить текст').click()
   await expect(page.getByLabel('Начать Подготовить текст')).toBeVisible()
+  await page.getByLabel('Продолжить Сделать макет').click()
+  await expect(page.locator('.hero h2')).toHaveText('Сделать макет')
+  await expect(page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem')).toHaveCount(
+    1,
+  )
 })

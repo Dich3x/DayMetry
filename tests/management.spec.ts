@@ -41,7 +41,7 @@ test('чтение сохраняется, защищает прямые ссы�
   await expect(page.getByText('+ Группа')).toHaveCount(0)
   await page.getByLabel('Начать Прогулка').click()
   await page.getByLabel('Пауза').click()
-  await page.getByLabel('Продолжить').click()
+  await page.getByLabel('Продолжить', { exact: true }).click()
   await page.getByLabel('Остановить', { exact: true }).click()
   await page.getByLabel('Бодрость', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()

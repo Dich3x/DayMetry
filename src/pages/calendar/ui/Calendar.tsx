@@ -9,6 +9,8 @@ import {
   today,
   duration,
   groupOf,
+  unfinished,
+  sameActivity,
   hhmm,
   minutesOfDay,
   update,
@@ -451,8 +453,7 @@ export default function Calendar({
       action: () => edit(data.entries.find((e) => e.id === row.id)!),
     })),
   )
-  if (data.timer) {
-    const t = data.timer
+  for (const t of unfinished(data)) {
     for (const [a, b] of t.intervals) {
       const end = Math.min(b ?? Date.now(), to)
       if (a >= to || end <= from) continue
@@ -574,7 +575,9 @@ export default function Calendar({
                 </button>
                 {a && (
                   <button className="link" onClick={() => start({ ...a, minutes: p.minutes })}>
-                    Начать
+                    {unfinished(data).some((timer) => sameActivity(timer.activity, a))
+                      ? 'Продолжить'
+                      : 'Начать'}
                   </button>
                 )}
               </div>

@@ -4,6 +4,7 @@ import type { Activity, Entry, Journal } from './schema'
 export function liveActivities(data: Journal) {
   const rows = [...data.catalog]
   if (data.timer) rows.push(data.timer.activity)
+  for (const timer of data.pausedTimers) rows.push(timer.activity)
   if (data.pending?.next) rows.push(data.pending.next)
   return rows
 }

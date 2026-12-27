@@ -5,7 +5,7 @@ for (const width of [1440, 390]) {
   test('Экран ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 })
     await page.goto('./')
-    await expect(page.getByRole('heading', { name: 'Сегодня' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Сегодня', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Начать день' })).toBeVisible()
     await expect(page.getByText('Нет записей за этот день')).toBeVisible()
     await expect(page.locator('.metric')).toHaveCount(0)
@@ -28,7 +28,7 @@ for (const width of [1440, 390]) {
     await page.getByLabel('Следующая рекомендация').click()
     await page.getByText('Начать', { exact: true }).click()
     await page.getByLabel('Пауза').click()
-    await expect(page.getByLabel('Продолжить')).toBeVisible()
+    await expect(page.getByLabel('Продолжить', { exact: true })).toBeVisible()
     if (width === 390) await page.getByRole('button', { name: 'Ещё', exact: true }).click()
     await expect(page.getByRole('button', { name: /^(Светлая|Системная|Тёмная)$/ })).toHaveCount(0)
     await page.getByRole('link', { name: 'Настройки' }).click()
@@ -39,7 +39,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.goto('./')
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Сегодня' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Сегодня', exact: true })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   })
 }

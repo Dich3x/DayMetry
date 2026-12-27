@@ -1,7 +1,7 @@
-import { blocked, type Journal, type Entry, type Template } from '@/entities/journal'
+import { blocked, sameActivity, type Journal, type Entry, type Template } from '@/entities/journal'
 import { Hero, StateCards, Timeline, Breakdown } from '@/widgets/dashboard'
 import { recommendations, Preferences } from '@/features/recommendations'
-import { type useTimer } from '@/widgets/session'
+import { Unfinished, type useTimer } from '@/widgets/session'
 import { useEditing } from '@/shared/lib/editing'
 export function Today({
   data,
@@ -21,7 +21,7 @@ export function Today({
   const cards = recommendations(data, new Date())
   return (
     <>
-      <Hero cards={cards} {...timer} />
+      <Hero cards={cards} pausedTimers={data.pausedTimers} {...timer} />
       {active && (
         <div className="heading mt-3">
           <span role="status">
@@ -29,7 +29,8 @@ export function Today({
             {Math.floor(Math.abs(active.minutes * 60 - timer.seconds) / 60)}:
             {String(Math.abs(active.minutes * 60 - timer.seconds) % 60).padStart(2, '0')}
           </span>
-          {(data.catalog.length > 0 ||
+          {(data.pausedTimers.length > 0 ||
+            data.catalog.some((a) => !sameActivity(a, active)) ||
             data.tasks.some((t) => t.id !== active.taskId && !blocked(data, t))) && (
             <button className="link" onClick={() => timer.select(true)}>
               Сменить занятие
@@ -37,6 +38,7 @@ export function Today({
           )}
         </div>
       )}
+      <Unfinished data={data} timer={timer} />
       {editing && !active && cards.length > 0 && (
         <div className="mt-4">
           <Preferences data={data} />

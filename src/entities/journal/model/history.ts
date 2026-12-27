@@ -27,7 +27,8 @@ export function reviseObservation(data: Journal, answer: Observation) {
 }
 
 export function removeSession(data: Journal, id: string) {
-  if (data.pending?.id === id) throw Error('Сначала завершите опрос.')
+  if (data.pending?.id === id || data.pending?.queue?.some((ref) => ref.id === id))
+    throw Error('Сначала завершите опрос.')
   data.entries = data.entries.filter((e) => e.id !== id)
   data.observations = data.observations.filter((o) => o.session !== id)
 }

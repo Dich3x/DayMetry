@@ -121,6 +121,11 @@ function JournalApp({ data }: { data: Journal }) {
             {active.title} · {Math.floor(timer.seconds / 60)} мин · К таймеру
           </Link>
         )}
+        {!active && data.pausedTimers.length > 0 && path !== '/' && (
+          <Link className="link mb-4" to="/">
+            На паузе · {data.pausedTimers.length} · К начатым занятиям
+          </Link>
+        )}
         <DayStrip data={data} open={open} reminder={reminder} showDay={path === '/'} />
         {path === '/' && <Today data={data} entries={entries} timer={timer} edit={edit} run={run} />}
         {path === '/calendar' && (
@@ -174,7 +179,7 @@ function JournalApp({ data }: { data: Journal }) {
       )}
       {data.pending && (
         <Modal title="После занятия" close={() => {}} required>
-          <FinishForm data={data} />
+          <FinishForm key={data.pending.id} data={data} />
         </Modal>
       )}
     </EditingContext.Provider>

@@ -3,24 +3,85 @@ import { minutesOfDay } from './activities'
 import { today } from './day'
 import { latest } from './survey'
 export type Timer = NonNullable<Journal['timer']>
+
+export function unfinished(data: Journal) {
+  return data.timer ? [data.timer, ...data.pausedTimers] : data.pausedTimers
+}
+
+export function sameActivity(a: Activity, b: Activity) {
+  return a.taskId || b.taskId ? a.taskId === b.taskId : a.title === b.title
+}
+
 export function elapsed(t: Timer, now: number) {
   return t.intervals.reduce((sum, [start, end]) => sum + Math.max(0, (end ?? now) - start), 0)
 }
+
+export function timerClock(seconds: number) {
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+}
+
 export function begin(d: Journal, a: Activity, now: number) {
   if (d.timer || d.pending) return
-  d.timer = { activity: a, intervals: [[now, null]], notified: false }
+  d.timer = { id: crypto.randomUUID(), activity: a, intervals: [[now, null]], notified: false }
 }
 export function pauseTimer(t: Timer, now: number) {
   const last = t.intervals.at(-1)!
   if (last[1] === null) last[1] = now
   else t.intervals.push([now, null])
 }
-export function ask(d: Journal, id: string, a: Activity, next?: Activity) {
-  const form = a.template && latest(d.templates).find((t) => t.id === a.template)
-  if (form) d.pending = { id, version: form.version, next }
+
+// An explicit timer ID resumes that exact session, even if its catalog item was deleted.
+export function switchTimer(d: Journal, target: Activity | string, now: number) {
+  if (d.pending) return
+  const matches = (t: Timer) =>
+    typeof target === 'string' ? t.id === target : sameActivity(t.activity, target)
+  if (d.timer && matches(d.timer)) {
+    if (d.timer.intervals.at(-1)![1] !== null) pauseTimer(d.timer, now)
+    return
+  }
+  const index = d.pausedTimers.findIndex(matches)
+  if (index < 0 && typeof target === 'string') return
+  const paused = index < 0 ? undefined : d.pausedTimers.splice(index, 1)[0]
+  if (d.timer) {
+    const last = d.timer.intervals.at(-1)!
+    if (last[1] === null) last[1] = now
+    d.pausedTimers.unshift(d.timer)
+    delete d.timer
+  }
+  if (paused) {
+    paused.intervals.push([now, null])
+    d.timer = paused
+  } else if (typeof target !== 'string') begin(d, target, now)
 }
-export function finish(d: Journal, now: number, next?: Activity) {
-  const t = d.timer
+
+export function ask(d: Journal, id: string, a: Activity) {
+  const form = a.template && latest(d.templates).find((t) => t.id === a.template)
+  if (!form) return
+  const ref = { id, version: form.version }
+  if (!d.pending) d.pending = ref
+  else {
+    d.pending.queue ??= []
+    d.pending.queue.push(ref)
+  }
+}
+
+export function advanceSurvey(d: Journal, now: number) {
+  const pending = d.pending
+  if (!pending) return
+  const nextSurvey = pending.queue?.shift()
+  if (nextSurvey) {
+    Object.assign(pending, nextSurvey)
+    return
+  }
+  delete d.pending
+  // Earlier versions saved a delayed start alongside the survey.
+  if (pending.next) switchTimer(d, pending.next, now)
+}
+
+export function finish(d: Journal, now: number, timerId = d.timer?.id) {
+  const t = unfinished(d).find((item) => item.id === timerId)
   if (!t) return
   const last = t.intervals.at(-1)!
   if (last[1] === null) last[1] = now
@@ -35,7 +96,7 @@ export function finish(d: Journal, now: number, next?: Activity) {
     links: t.activity.taskId ? { [t.activity.taskId]: 'В работе' } : undefined,
     intervals: t.intervals,
   })
-  ask(d, id, t.activity, next)
-  delete d.timer
-  if (next && !d.pending) begin(d, next, now)
+  ask(d, id, t.activity)
+  if (t === d.timer) delete d.timer
+  else d.pausedTimers = d.pausedTimers.filter((item) => item !== t)
 }

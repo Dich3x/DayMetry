@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { schema, validate } from './schema'
 import { makeField, measurements } from './survey'
-import { begin, finish } from './timer'
+import { begin, finish, switchTimer } from './timer'
 import { activityFor, type Task } from './tasks'
 
 test('новый дневник и его копия не содержат заготовок', () => {
@@ -30,11 +30,13 @@ test('можно переключиться между задачами без �
   const a = activityFor(data, task)
   const b = activityFor(data, { ...task, id: 'two', title: 'Записать' })
   begin(data, a, 0)
-  finish(data, 60000, b)
+  switchTimer(data, b, 60000)
   expect(data.pending).toBeUndefined()
   expect(data.timer?.activity.taskId).toBe('two')
-  expect(data.entries[0].activity.taskId).toBe('one')
+  expect(data.entries).toHaveLength(0)
+  expect(data.pausedTimers[0].activity.taskId).toBe('one')
   finish(data, 120000)
+  finish(data, 120000, data.pausedTimers[0].id)
   expect(validate(data).entries).toHaveLength(2)
   expect(data.observations).toHaveLength(0)
 })
@@ -51,12 +53,13 @@ test('только назначенный шаблон запускает опр
   const data = schema.parse({ entries: [], templates: [form, { ...form, version: 'v2' }] })
   const a = { title: 'Книга', subject: '', group: '', minutes: 20, icon: 'BookOpen' as const }
   begin(data, a, 0)
-  finish(data, 60000, { ...a, template: 't' })
+  finish(data, 60000)
   expect(data.pending).toBeUndefined()
-  finish(data, 120000, a)
+  begin(data, { ...a, template: 't' }, 60000)
+  finish(data, 120000)
   expect(data.timer).toBeUndefined()
   expect(data.pending?.version).toBe('v2')
-  expect(data.pending?.next).toEqual(a)
+  expect(data.pending?.next).toBeUndefined()
   expect(() => validate({ ...data, templates: [] })).toThrow()
 })
 

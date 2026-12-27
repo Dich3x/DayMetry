@@ -130,6 +130,7 @@ export function TaskList({
       <div>
         {rows.map((t) => {
           const running = current?.taskId === t.id
+          const paused = data.pausedTimers.some((item) => item.activity.taskId === t.id)
           return (
             <div key={t.id} className="entry">
               <input
@@ -155,6 +156,7 @@ export function TaskList({
                     t.project ? '№ ' + t.rank : '',
                     data.tasks.find((x) => x.id === t.parent)?.title,
                     t.status,
+                    paused ? 'На паузе' : '',
                     t.minutes + ' мин',
                     t.due,
                   ]
@@ -178,7 +180,9 @@ export function TaskList({
                 !blocked(data, t) && (
                   <button
                     className="round"
-                    aria-label={(current ? 'Переключиться на ' : 'Начать ') + t.title}
+                    aria-label={
+                      (paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title
+                    }
                     onClick={() => start(activityFor(data, t))}
                   >
                     {current ? <ArrowRightLeft /> : <Play />}
