@@ -10,6 +10,7 @@ import {
   type Activity,
   type Entry,
   type Journal,
+  dueDayEnd,
   elapsed,
   begin,
   finish,
@@ -37,7 +38,7 @@ export function useTimer(data: Journal) {
     return () => clearInterval(id)
   }, [t])
   useEffect(() => {
-    if (!over || t?.notified) return
+    if (!over || t?.notified || dueDayEnd(data, Date.now()) !== undefined) return
     let send = false
     void update((d) => {
       if (
@@ -62,6 +63,9 @@ export function useTimer(data: Journal) {
       }
     })
   }, [over, t?.notified])
+  useEffect(() => {
+    if (!t) select(false)
+  }, [t])
   function start(a: Activity) {
     if (data.pending) return
     if ('Notification' in window && Notification.permission === 'default')

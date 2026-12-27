@@ -34,6 +34,7 @@ export const entry = z.object({
 })
 export type Entry = z.infer<typeof entry>
 export type Activity = z.infer<typeof activity>
+const scheduleTime = z.union([z.literal(''), z.iso.time({ precision: -1 })]).default('')
 export const schema = z.object({
   available: z.number().default(0),
   weights: z.array(z.number()).length(10).default(Array(10).fill(1)),
@@ -49,8 +50,9 @@ export const schema = z.object({
     .record(z.string(), z.object({ ...appearance, name: z.string(), color: z.string() }))
     .default({}),
   days: z.array(daySchema).default([]),
-  morning: z.string().default(''),
-  evening: z.string().default(''),
+  morning: scheduleTime,
+  evening: scheduleTime,
+  autoEnd: scheduleTime,
   templates: z.array(template).default([]),
   observations: z.array(observation).default([]),
   entries: z.array(entry),

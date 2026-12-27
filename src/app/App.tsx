@@ -9,7 +9,7 @@ import { SyncPanel, useSync } from '@/features/sync'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { Preferences } from '@/features/recommendations'
 import { Tasks } from '@/pages/tasks'
-import { DayForm, Schedule } from '@/widgets/day'
+import { DayForm, DayStrip, Schedule, useDaySchedule } from '@/widgets/day'
 import { today, type Template, update, useJournal, type Journal, type Entry } from '@/entities/journal'
 import { Metrics } from '@/pages/metrics'
 import { Templates } from '@/pages/templates'
@@ -45,12 +45,8 @@ function JournalApp({ data }: { data: Journal }) {
   const [calendar, setCalendar] = useState(today())
 
   const entries = data.entries.filter((e) => !e.date || e.date === today())
+  const { reminder, permission, refresh } = useDaySchedule(data)
   const timer = useTimer(data)
-  const [, refresh] = useState(0)
-  useEffect(() => {
-    const id = setInterval(() => refresh((x) => x + 1), 30000)
-    return () => clearInterval(id)
-  }, [])
   const { active, start } = timer
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -94,8 +90,8 @@ function JournalApp({ data }: { data: Journal }) {
       </section>
       {editing ? (
         <>
+          <Schedule data={data} permission={permission} refresh={refresh} />
           <Preferences data={data} />
-          <Schedule data={data} />
         </>
       ) : (
         <p>Включите редактирование, чтобы изменить настройки дневника или восстановить копию.</p>
@@ -125,9 +121,8 @@ function JournalApp({ data }: { data: Journal }) {
             {active.title} · {Math.floor(timer.seconds / 60)} мин · К таймеру
           </Link>
         )}
-        {path === '/' && (
-          <Today data={data} entries={entries} timer={timer} edit={edit} open={open} run={run} />
-        )}
+        <DayStrip data={data} open={open} reminder={reminder} showDay={path === '/'} />
+        {path === '/' && <Today data={data} entries={entries} timer={timer} edit={edit} run={run} />}
         {path === '/calendar' && (
           <Calendar date={calendar} set={setCalendar} data={data} start={start} edit={edit} />
         )}

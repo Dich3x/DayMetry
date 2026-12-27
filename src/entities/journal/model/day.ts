@@ -5,6 +5,7 @@ export const daySchema = z.object({
   bed: z.string(),
   asleep: z.string(),
   end: z.string(),
+  autoEnded: z.boolean().optional(),
   sleep: z.number().nonnegative().optional(),
   zone: z.string(),
 })

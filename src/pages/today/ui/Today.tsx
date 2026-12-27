@@ -2,21 +2,18 @@ import { blocked, type Journal, type Entry, type Template } from '@/entities/jou
 import { Hero, StateCards, Timeline, Breakdown } from '@/widgets/dashboard'
 import { recommendations, Preferences } from '@/features/recommendations'
 import { type useTimer } from '@/widgets/session'
-import { DayStrip } from '@/widgets/day'
 import { useEditing } from '@/shared/lib/editing'
 export function Today({
   data,
   entries,
   timer,
   edit,
-  open,
   run,
 }: {
   data: Journal
   entries: Entry[]
   timer: ReturnType<typeof useTimer>
   edit: (e: Entry) => void
-  open: (title: string) => void
   run: (t: Template) => void
 }) {
   const { active } = timer
@@ -24,11 +21,6 @@ export function Today({
   const cards = recommendations(data, new Date())
   return (
     <>
-      <DayStrip
-        data={data}
-        busy={!!active}
-        open={() => open(data.days.at(-1)?.end === '' ? 'Завершить день' : 'Начать день')}
-      />
       <Hero cards={cards} {...timer} />
       {active && (
         <div className="heading mt-3">

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Sunrise, Moon } from 'lucide-react'
+import { BellRing, Sunrise, Moon, X } from 'lucide-react'
 import {
   local,
   sleepMinutes,
   duration,
   update,
   type Journal,
+  type DayReminder,
   type Observation,
   type Template,
   latest,
@@ -23,7 +24,7 @@ export function DayForm({
 }) {
   const last = data.days.at(-1)
   const initial = data.days.find((d) => d.date === calendarDate)
-  const ending = !calendarDate && last && !last.end
+  const [ending] = useState(() => (!calendarDate && last && !last.end ? last : undefined))
   const [bed, setBed] = useState(initial?.bed ?? (calendarDate ? '' : (last?.end ?? '')))
   const [asleep, setAsleep] = useState(initial?.asleep ?? '')
   const [woke, setWoke] = useState(initial?.woke ?? (calendarDate ? calendarDate + 'T07:00' : local()))
@@ -50,7 +51,7 @@ export function DayForm({
   const needsEnd = otherDays.some((d) => d.date > date)
   const timerBlocksEnd = data.timer && initial && !initial.end && end
   const error = ending
-    ? end < last.woke
+    ? end < ending.woke
     : !woke ||
       bed > woke ||
       (!!asleep && (asleep < bed || asleep > woke)) ||
@@ -60,8 +61,11 @@ export function DayForm({
       otherDays.some((d) => d.date === date || (!d.end && d.date < date))
   async function save(o?: Observation) {
     await update((d) => {
-      if (ending) d.days.find((day) => day.date === last.date)!.end = end
-      else {
+      if (ending) {
+        const day = d.days.find((item) => item.date === ending.date)
+        if (!day || d.timer) return
+        if (!day.end) day.end = end
+      } else {
         if (initial) d.days = d.days.filter((day) => day.date !== initial.date)
         if (d.days.some((day) => day.date === date)) throw Error('День уже существует.')
         d.days.push({
@@ -71,6 +75,7 @@ export function DayForm({
           asleep,
           sleep: minutes,
           end: calendarDate ? end : '',
+          autoEnded: initial?.end === end ? initial.autoEnded : undefined,
           zone: initial?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
         })
         d.days.sort((a, b) => a.date.localeCompare(b.date))
@@ -80,6 +85,7 @@ export function DayForm({
     close(date)
   }
   if (next) return <Survey form={next} event={ending ? 'Вечер' : 'Утро'} done={save} />
+  if (ending && last?.end) return <p role="status">День уже завершён · Отбой в {last.end.slice(-5)}</p>
   return (
     <form
       className="stack"
@@ -193,47 +199,68 @@ export function DayForm({
     </form>
   )
 }
-export function DayStrip({ data, open, busy }: { data: Journal; open: () => void; busy: boolean }) {
+export function DayStrip({
+  data,
+  open,
+  reminder,
+  showDay,
+}: {
+  data: Journal
+  open: (title: string) => void
+  reminder?: DayReminder
+  showDay: boolean
+}) {
+  const [dismissed, dismiss] = useState(() => localStorage.getItem('daymetry-dismissed'))
+  const id = reminder && reminder.kind + reminder.at
+  const visible = reminder && dismissed !== id
+  if (!showDay && !visible) return null
   const last = data.days.at(-1)
   const ending = last && !last.end
   if (last?.end && last.date === local().slice(0, 10))
-    return <div className="panel box mb-4">День завершён · Отбой в {last.end.slice(-5)}</div>
-  const now = local().slice(-5)
-  const due = ending ? data.evening : data.morning
+    return (
+      <div className="panel box mb-4" role="status">
+        {last.autoEnded ? 'День завершён автоматически' : 'День завершён'} · Отбой в {last.end.slice(-5)}
+      </div>
+    )
+  const action = ending ? 'Завершить день' : 'Начать день'
+  const busy = !!ending && !!data.timer
   return (
-    <section className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4">
-      <span className="flex items-center gap-2">
-        {ending ? <Moon size={18} /> : <Sunrise size={18} />}
-        {ending
-          ? 'Подъём в ' +
-            last.woke.slice(-5) +
-            (last.sleep !== undefined ? ' · Сон ' + duration(last.sleep) : '')
-          : 'Как спалось?'}
-        {due && now >= due && <b> · По расписанию {due}</b>}
-      </span>
-      <button className="link" onClick={open} disabled={!!ending && busy}>
-        {ending ? (busy ? 'Сначала остановите таймер' : 'Завершить день') : 'Начать день'}
-      </button>
-    </section>
-  )
-}
-export function Schedule({ data }: { data: Journal }) {
-  return (
-    <section className="panel box stack">
-      <h2>Подсказки по расписанию</h2>
-      {(['morning', 'evening'] as const).map((key, i) => (
-        <label key={key}>
-          {i ? 'Вечер' : 'Утро'}
-          <input
-            type="time"
-            defaultValue={data[key]}
-            onChange={(e) => {
-              const time = e.target.value
-              void update((d) => (d[key] = time))
+    <section
+      className={`panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 ${
+        visible ? 'sticky top-2 z-3' : ''
+      }`}
+    >
+      {visible ? (
+        <b className="flex items-center gap-2 text-accent" role="status">
+          <BellRing size={18} /> {reminder.title} · {reminder.at.slice(-5)}
+        </b>
+      ) : (
+        <span className="flex items-center gap-2">
+          {ending ? <Moon size={18} /> : <Sunrise size={18} />}
+          {ending
+            ? 'Подъём в ' +
+              last.woke.slice(-5) +
+              (last.sleep !== undefined ? ' · Сон ' + duration(last.sleep) : '')
+            : 'Как спалось?'}
+        </span>
+      )}
+      <div className="flex items-center gap-3">
+        <button className="link" onClick={() => open(action)} disabled={busy}>
+          {busy ? 'Сначала остановите таймер' : action}
+        </button>
+        {visible && id && (
+          <button
+            className="round"
+            aria-label="Скрыть напоминание"
+            onClick={() => {
+              localStorage.setItem('daymetry-dismissed', id)
+              dismiss(id)
             }}
-          />
-        </label>
-      ))}
+          >
+            <X />
+          </button>
+        )}
+      </div>
     </section>
   )
 }
