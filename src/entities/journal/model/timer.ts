@@ -12,8 +12,20 @@ export function sameActivity(a: Activity, b: Activity) {
   return a.taskId || b.taskId ? a.taskId === b.taskId : a.title === b.title
 }
 
+export function matchesTimer(t: Timer, target: Activity | string) {
+  return typeof target === 'string' ? t.id === target : sameActivity(t.activity, target)
+}
+
 export function elapsed(t: Timer, now: number) {
   return t.intervals.reduce((sum, [start, end]) => sum + Math.max(0, (end ?? now) - start), 0)
+}
+
+export function belowMinimum(t: Timer, now: number) {
+  return elapsed(t, now) < (t.activity.minMinutes ?? 0) * 60000
+}
+
+export function reachedMaximum(t: Timer, now: number) {
+  return t.activity.minutes !== null && elapsed(t, now) >= t.activity.minutes * 60000
 }
 
 export function timerClock(seconds: number) {
@@ -35,13 +47,11 @@ export function pauseTimer(t: Timer, now: number) {
 // An explicit timer ID resumes that exact session, even if its catalog item was deleted.
 export function switchTimer(d: Journal, target: Activity | string, now: number) {
   if (d.pending) return
-  const matches = (t: Timer) =>
-    typeof target === 'string' ? t.id === target : sameActivity(t.activity, target)
-  if (d.timer && matches(d.timer)) {
+  if (d.timer && matchesTimer(d.timer, target)) {
     if (d.timer.intervals.at(-1)![1] !== null) pauseTimer(d.timer, now)
     return
   }
-  const index = d.pausedTimers.findIndex(matches)
+  const index = d.pausedTimers.findIndex((t) => matchesTimer(t, target))
   if (index < 0 && typeof target === 'string') return
   const paused = index < 0 ? undefined : d.pausedTimers.splice(index, 1)[0]
   if (d.timer) {

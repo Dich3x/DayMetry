@@ -68,14 +68,16 @@ export function recommendations(data: Journal, now: Date) {
       )
     )
       add(3, 14, 'По плану сейчас')
-    if (isFinite(remaining)) add(3, a.minutes <= remaining ? 5 : -9, 'Помещается в свободное время')
+    const needed = a.minMinutes ?? a.minutes
+    if (needed !== null && isFinite(remaining))
+      add(3, needed <= remaining ? 5 : -9, 'Помещается в свободное время')
     const need = t?.energy ?? (rest ? 1 : 5)
     if (energy !== null) add(4, energy >= need ? 2 : -5, 'Хватает энергии')
     if (focus !== null && !rest) add(5, focus >= (t?.focus ?? 5) ? 3 : -4, 'Подходит по концентрации')
     if (motivation !== null)
       add(
         6,
-        motivation >= 6 && !rest ? 2 : motivation < 5 && a.minutes <= 25 ? 3 : 0,
+        motivation >= 6 && !rest ? 2 : motivation < 5 && a.minutes !== null && a.minutes <= 25 ? 3 : 0,
         'Подходит по мотивации',
       )
     if (work >= 90 && rest && !last?.activity.rest) add(7, Math.min(14, work / 15), 'Время для перерыва')

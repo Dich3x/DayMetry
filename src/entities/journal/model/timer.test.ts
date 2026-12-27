@@ -116,8 +116,8 @@ test('автоотбой закрывает все занятия, сохран�
     templates: [form],
   })
   switchTimer(data, { ...a, template: 'm' }, now)
-  switchTimer(data, { ...b, template: 'm' }, now + 5 * minute)
-  switchTimer(data, { ...a, title: 'Отдых', template: 'm' }, now + 20 * minute)
+  switchTimer(data, { ...b, minMinutes: 30, minutes: null, template: 'm' }, now + 5 * minute)
+  switchTimer(data, { ...a, title: 'Отдых', minMinutes: 45, template: 'm' }, now + 20 * minute)
   finish(data, now + 25 * minute, data.pausedTimers[1].id)
   const first = data.pending!.id
   autoEndDay(data, now + 90 * minute)

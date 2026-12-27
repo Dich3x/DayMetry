@@ -13,18 +13,17 @@ import {
   blocked,
   activityFor,
   update,
-  finish,
+  timeLabel,
 } from '@/entities/journal'
 
-export function TaskList({
-  data,
-  start,
-  project,
-}: {
+export type TaskListProps = {
   data: Journal
   start: (a: Activity) => void
+  stop: () => void
   project?: string
-}) {
+}
+
+export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [editing, edit] = useState<Task | 'new'>()
   const canEdit = useEditing()
   const [selected, select] = useState('')
@@ -157,7 +156,7 @@ export function TaskList({
                     data.tasks.find((x) => x.id === t.parent)?.title,
                     t.status,
                     paused ? 'На паузе' : '',
-                    t.minutes + ' мин',
+                    timeLabel(t),
                     t.due,
                   ]
                     .filter(Boolean)
@@ -165,15 +164,7 @@ export function TaskList({
                 </small>
               </button>
               {running ? (
-                <button
-                  className="round"
-                  aria-label={'Остановить ' + t.title}
-                  onClick={() =>
-                    update((d) => {
-                      if (d.timer?.activity.taskId === t.id) finish(d, Date.now())
-                    })
-                  }
-                >
+                <button className="round" aria-label={'Остановить ' + t.title} onClick={stop}>
                   <Square />
                 </button>
               ) : (
@@ -197,13 +188,7 @@ export function TaskList({
         <Modal title={details.title} close={() => select('')}>
           <div className="stack">
             <p>
-              {[
-                details.code,
-                details.status,
-                details.importance,
-                details.mode,
-                details.minutes + ' мин',
-              ]
+              {[details.code, details.status, details.importance, details.mode, timeLabel(details)]
                 .filter(Boolean)
                 .join(' · ')}
             </p>

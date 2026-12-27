@@ -12,6 +12,10 @@ import {
   type Journal,
   dueDayEnd,
   elapsed,
+  belowMinimum,
+  reachedMaximum,
+  matchesTimer,
+  timerClock,
   switchTimer,
   advanceSurvey,
   unfinished,
@@ -26,13 +30,15 @@ import { TaskLinks, applyLinks } from '@/features/link-tasks'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Survey, commitSurvey } from '@/features/check-in'
+import { Modal } from '@/shared/ui/Modal'
 
 export function useTimer(data: Journal) {
   const [now, tick] = useState(Date.now())
   const [switching, select] = useState(false)
+  const [warningId, setWarningId] = useState<string>()
   const t = data.timer
   const seconds = t ? Math.floor(elapsed(t, now) / 1000) : 0
-  const over = t && seconds >= t.activity.minutes * 60
+  const over = t && reachedMaximum(t, now)
   const navigate = useNavigate()
   useEffect(() => {
     if (!t) return
@@ -43,12 +49,7 @@ export function useTimer(data: Journal) {
     if (!over || t?.notified || dueDayEnd(data, Date.now()) !== undefined) return
     let send = false
     void update((d) => {
-      if (
-        d.timer &&
-        d.timer.id === t?.id &&
-        !d.timer.notified &&
-        elapsed(d.timer, Date.now()) >= d.timer.activity.minutes * 60000
-      ) {
+      if (d.timer && d.timer.id === t?.id && !d.timer.notified && reachedMaximum(d.timer, Date.now())) {
         d.timer.notified = true
         send = true
       }
@@ -71,7 +72,10 @@ export function useTimer(data: Journal) {
   }, [t])
   function start(target: Activity | string) {
     if (data.pending) return
-    if ('Notification' in window && Notification.permission === 'default')
+    const item =
+      unfinished(data).find((s) => matchesTimer(s, target))?.activity ??
+      (typeof target === 'string' ? undefined : target)
+    if (item?.minutes && 'Notification' in window && Notification.permission === 'default')
       void Notification.requestPermission()
     void update((d) => {
       if (d.timer?.id !== t?.id || dueDayEnd(d, Date.now()) !== undefined) return
@@ -85,7 +89,17 @@ export function useTimer(data: Journal) {
     update((d) => {
       if (d.timer && d.timer.id === t?.id) pauseTimer(d.timer, Date.now())
     })
-  const end = (id: string) => update((d) => finish(d, Date.now(), id))
+  const warning = warningId ? unfinished(data).find((s) => s.id === warningId) : undefined
+  function complete(id: string) {
+    setWarningId(undefined)
+    void update((d) => finish(d, Date.now(), id))
+  }
+  function end(id: string) {
+    const session = unfinished(data).find((s) => s.id === id)
+    if (!session) return
+    if (belowMinimum(session, Date.now())) setWarningId(id)
+    else complete(id)
+  }
   const stop = () => t && end(t.id)
   return {
     seconds,
@@ -97,8 +111,35 @@ export function useTimer(data: Journal) {
     end,
     switching,
     select,
-    over,
+    warning,
+    cancelWarning: () => setWarningId(undefined),
+    confirmWarning: () => warning && complete(warning.id),
   }
+}
+
+export function EarlyFinish({ timer }: { timer: ReturnType<typeof useTimer> }) {
+  const { warning, cancelWarning, confirmWarning } = timer
+  if (!warning) return null
+  const now = Date.now()
+  const early = belowMinimum(warning, now)
+  return (
+    <Modal title={early ? 'Минимум не достигнут' : 'Минимум достигнут'} close={cancelWarning}>
+      <div className="stack">
+        <p className="[overflow-wrap:anywhere]">
+          «{warning.activity.title}» · минимум {warning.activity.minMinutes} мин
+        </p>
+        <p>Время без пауз — {timerClock(Math.floor(elapsed(warning, now) / 1000))}</p>
+        <div className="flex flex-wrap gap-3">
+          <button className="secondary" onClick={cancelWarning}>
+            Отмена
+          </button>
+          <button className="primary" onClick={confirmWarning}>
+            {early ? 'Всё равно завершить' : 'Завершить'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
 }
 
 export function FinishForm({ data }: { data: Journal }) {

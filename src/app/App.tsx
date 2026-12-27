@@ -1,4 +1,11 @@
-import { Switcher, FinishForm, SessionForm, SessionDetails, useTimer } from '@/widgets/session'
+import {
+  Switcher,
+  EarlyFinish,
+  FinishForm,
+  SessionForm,
+  SessionDetails,
+  useTimer,
+} from '@/widgets/session'
 import { Today } from '@/pages/today'
 import { Navigation, pages } from './Navigation'
 import { Theme } from './Theme'
@@ -140,8 +147,8 @@ function JournalApp({ data }: { data: Journal }) {
         )}
         {path === '/metrics' && <Metrics data={data} run={run} />}
         {path === '/templates' && <Templates data={data} />}
-        {path === '/projects' && <Projects data={data} start={start} />}
-        {path === '/tasks' && <Tasks data={data} start={start} />}
+        {path === '/projects' && <Projects data={data} start={start} stop={timer.stop} />}
+        {path === '/tasks' && <Tasks data={data} start={start} stop={timer.stop} />}
         {path === '/settings' && settings}
       </main>
       {modal && (
@@ -177,6 +184,7 @@ function JournalApp({ data }: { data: Journal }) {
           <Switcher data={data} start={start} />
         </Modal>
       )}
+      <EarlyFinish timer={timer} />
       {data.pending && (
         <Modal title="После занятия" close={() => {}} required>
           <FinishForm key={data.pending.id} data={data} />

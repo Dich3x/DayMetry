@@ -135,6 +135,18 @@ test('ограничение времени и усталость меняют �
   data.signals.energy = measurements(data)[0].key
   expect(recommendations(data, new Date())[0].title).toBe('Прогулка')
 })
+test('подбор по свободному времени учитывает минимум и пропускает занятия без времени', () => {
+  const data = schema.parse({
+    entries: [],
+    available: 20,
+    catalog: [
+      { ...activities[0], minutes: 45 },
+      { ...activities[2], minutes: null },
+      { ...activities[4], minMinutes: 15, minutes: 45 },
+    ],
+  })
+  expect(recommendations(data, new Date()).map((a) => a.title)).toEqual(['Чтение', 'Код', 'Алгебра'])
+})
 test('диапазон обрезает начало и конец занятий', () => {
   const [a, b] = periodBounds('2024-02-29', 'День')
   const rows = initialEntries.map((e) => ({ ...e, date: '2024-02-29' }))

@@ -574,7 +574,7 @@ export default function Calendar({
                   <small>{p.repeat}</small>
                 </button>
                 {a && (
-                  <button className="link" onClick={() => start({ ...a, minutes: p.minutes })}>
+                  <button className="link" onClick={() => start(a)}>
                     {unfinished(data).some((timer) => sameActivity(timer.activity, a))
                       ? 'Продолжить'
                       : 'Начать'}

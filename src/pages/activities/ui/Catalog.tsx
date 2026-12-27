@@ -5,7 +5,9 @@ import {
   unfinished,
   memberships,
   matchesGroups,
-  duration,
+  timeLabel,
+  TimeFields,
+  readTimeLimits,
   latest,
   update,
   type Journal,
@@ -87,7 +89,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             groupName: all[group]?.name,
             groupColor: all[group]?.color,
             rest: fd.has('rest'),
-            minutes: Number(fd.get('minutes')),
+            ...readTimeLimits(fd),
             template: template || undefined,
           }
           await update((d) => {
@@ -166,17 +168,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           Направление
           <input name="subject" defaultValue={draft?.subject} />
         </label>
-        <label>
-          План, мин
-          <input
-            name="minutes"
-            type="number"
-            defaultValue={draft?.minutes ?? 30}
-            min="1"
-            max="1440"
-            required
-          />
-        </label>
+        <TimeFields initial={draft} max={1440} />
         <label>
           Опрос после занятия
           <select value={template} onChange={(e) => pick(e.target.value)}>
@@ -283,7 +275,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
                 {memberships(a)
                   .map((g) => g.name)
                   .join(' · ')}{' '}
-                · {duration(a.minutes)}
+                · {timeLabel(a)}
                 {forms.filter((t) => t.id === a.template).map((t) => ' · ' + t.name)}
               </small>
             </div>

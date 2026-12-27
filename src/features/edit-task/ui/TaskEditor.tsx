@@ -5,6 +5,8 @@ import {
   nextPriority,
   update,
   removeTask,
+  TimeFields,
+  readTimeLimits,
   type Journal,
   type Task,
 } from '@/entities/journal'
@@ -60,7 +62,7 @@ export function TaskEditor({
           id: t?.id ?? crypto.randomUUID(),
           title: String(fields.title).trim(),
           rank: Number(fields.rank ?? 1),
-          minutes: Number(fields.minutes),
+          ...readTimeLimits(fd),
           energy: Number(fields.energy ?? t?.energy ?? 5),
           focus: Number(fields.focus ?? t?.focus ?? 5),
           dependencies: fd.getAll('dependencies'),
@@ -152,10 +154,6 @@ export function TaskEditor({
           <input type="date" name="due" defaultValue={t?.due} />
         </label>
         <label>
-          Длительность, мин
-          <input required type="number" name="minutes" min={1} defaultValue={t?.minutes ?? 30} />
-        </label>
-        <label>
           Горизонт
           <input name="horizon" list="task-horizons" defaultValue={t?.horizon} />
           <datalist id="task-horizons">
@@ -184,6 +182,7 @@ export function TaskEditor({
           </label>
         )}
       </div>
+      <TimeFields initial={t} />
       <details>
         <summary>Зависимости и поля Notion</summary>
         <div className="stack my-3">

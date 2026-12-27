@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Plus, Pencil } from 'lucide-react'
-import { type Journal, type Activity, project } from '@/entities/journal'
+import { project } from '@/entities/journal'
 import { ProjectPages } from '@/features/project-page'
-import { TaskList } from '@/widgets/task-list'
+import { TaskList, type TaskListProps } from '@/widgets/task-list'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
 import { ProjectEditor } from './ProjectEditor'
 import { useEditing } from '@/shared/lib/editing'
 import './projects.css'
 
-export default function Projects({ data, start }: { data: Journal; start: (a: Activity) => void }) {
+export default function Projects({ data, start, stop }: TaskListProps) {
   const [query, setQuery] = useSearchParams()
   const current = data.projects.find((p) => p.id === query.get('project'))
   const [status, setStatus] = useState<string[]>([])
@@ -109,7 +109,7 @@ export default function Projects({ data, start }: { data: Journal; start: (a: Ac
         pages={data.projectPages.filter((page) => page.projectId === current.id)}
         projectId={current.id}
       />
-      <TaskList data={data} project={current.id} start={start} />
+      <TaskList data={data} project={current.id} start={start} stop={stop} />
     </div>
   )
 }

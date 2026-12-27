@@ -1,1 +1,1 @@
-export { TaskList } from './ui/TaskList'
+export { TaskList, type TaskListProps } from './ui/TaskList'

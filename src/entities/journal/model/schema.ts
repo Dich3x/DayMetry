@@ -4,9 +4,10 @@ import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
 import { task, project } from './tasks'
 import { daySchema } from './day'
+import { timeLimits } from './timeLimits'
 import { observation, template } from './survey'
 import { z } from 'zod'
-export const activity = z.object({
+export const activity = timeLimits.safeExtend({
   taskId: z.string().optional(),
   importance: task.shape.importance.optional(),
   title: z.string().min(1),
@@ -16,7 +17,6 @@ export const activity = z.object({
   groupName: z.string().optional(),
   color: z.string().optional(),
   template: z.string().optional(),
-  minutes: z.number().positive(),
   icon: iconName,
   extraGroups: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   groupColor: z.string().optional(),

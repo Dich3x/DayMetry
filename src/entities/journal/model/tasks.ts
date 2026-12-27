@@ -2,6 +2,7 @@ import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import { type Journal, type Activity } from './schema'
 import { liveActivities } from './activities'
+import { timeLimits } from './timeLimits'
 export const project = z.object({
   ...appearance,
   id: z.string(),
@@ -12,7 +13,7 @@ export const project = z.object({
   from: z.string(),
   until: z.string(),
 })
-export const task = z.object({
+export const task = timeLimits.safeExtend({
   ...appearance,
   id: z.string(),
   code: z.string(),
@@ -42,7 +43,6 @@ export const task = z.object({
   area: z.string(),
   kind: z.string(),
   assignee: z.string(),
-  minutes: z.number().positive(),
   energy: z.number(),
   focus: z.number(),
   dependencies: z.array(z.string()),
@@ -80,6 +80,7 @@ export function activityFor(d: Journal, t: Task): Activity {
     title: t.title,
     subject: project?.name || a?.title || '',
     minutes: t.minutes,
+    minMinutes: t.minMinutes,
     taskId: t.id,
   }
 }

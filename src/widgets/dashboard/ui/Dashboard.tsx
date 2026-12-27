@@ -11,6 +11,7 @@ import {
   type Timer,
   duration,
   timerClock,
+  timeLabel,
   groupOf,
   measurements,
   distribution,
@@ -112,7 +113,7 @@ export function Hero({
         {item.subject && <> · {item.subject}</>}
         <i />
         <Clock3 size={15} />
-        {item.minutes} мин
+        {timeLabel(item)}
       </div>
       {!active && cards[current].reason && <div className="text-xs mt-2">{cards[current].reason}</div>}
       <div className="flex items-center gap-3 mt-6">

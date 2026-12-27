@@ -2,11 +2,25 @@ import {
   activityFor,
   blocked,
   sameActivity,
+  timeLabel,
   unfinished,
   type Activity,
   type Journal,
 } from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
+
+function Choice({ item }: { item: Activity }) {
+  return (
+    <>
+      <Mark item={item} />
+      <span className="min-w-0 text-left [overflow-wrap:anywhere]">
+        <b>{item.title}</b>
+        <small>{[item.subject, timeLabel(item)].filter(Boolean).join(' · ')}</small>
+      </span>
+    </>
+  )
+}
+
 export function Switcher({ data, start }: { data: Journal; start: (a: Activity | string) => void }) {
   const open = unfinished(data)
   const tasks = data.tasks.filter(
@@ -23,9 +37,7 @@ export function Switcher({ data, start }: { data: Journal; start: (a: Activity |
           <h3>На паузе</h3>
           {data.pausedTimers.map((t) => (
             <button key={t.id} className="entry" onClick={() => start(t.id)}>
-              <Mark item={t.activity} />
-              {t.activity.title}
-              <small>{t.activity.subject}</small>
+              <Choice item={t.activity} />
             </button>
           ))}
         </section>
@@ -33,13 +45,14 @@ export function Switcher({ data, start }: { data: Journal; start: (a: Activity |
       {!!tasks.length && (
         <section>
           <h3>Задачи</h3>
-          {tasks.map((t) => (
-            <button className="entry" key={t.id} onClick={() => start(activityFor(data, t))}>
-              <Mark item={t} />
-              {t.title}
-              <small>{data.projects.find((p) => p.id === t.project)?.name}</small>
-            </button>
-          ))}
+          {tasks.map((t) => {
+            const item = activityFor(data, t)
+            return (
+              <button className="entry" key={t.id} onClick={() => start(item)}>
+                <Choice item={item} />
+              </button>
+            )
+          })}
         </section>
       )}
       {catalog.length > 0 && (
@@ -47,8 +60,7 @@ export function Switcher({ data, start }: { data: Journal; start: (a: Activity |
           <h3>Занятия</h3>
           {catalog.map((a) => (
             <button className="entry" key={a.title} onClick={() => start(a)}>
-              <Mark item={a} />
-              {a.title}
+              <Choice item={a} />
             </button>
           ))}
         </section>

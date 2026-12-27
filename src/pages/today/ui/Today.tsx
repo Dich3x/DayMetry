@@ -1,4 +1,11 @@
-import { blocked, sameActivity, type Journal, type Entry, type Template } from '@/entities/journal'
+import {
+  blocked,
+  sameActivity,
+  timeProgress,
+  type Journal,
+  type Entry,
+  type Template,
+} from '@/entities/journal'
 import { Hero, StateCards, Timeline, Breakdown } from '@/widgets/dashboard'
 import { recommendations, Preferences } from '@/features/recommendations'
 import { Unfinished, type useTimer } from '@/widgets/session'
@@ -17,22 +24,22 @@ export function Today({
   run: (t: Template) => void
 }) {
   const { active } = timer
+  const progress = active && timeProgress(active, timer.seconds)
+  const canSwitch =
+    active &&
+    (data.pausedTimers.length > 0 ||
+      data.catalog.some((a) => !sameActivity(a, active)) ||
+      data.tasks.some((t) => t.id !== active.taskId && !blocked(data, t)))
   const editing = useEditing()
   const cards = recommendations(data, new Date())
   return (
     <>
       <Hero cards={cards} pausedTimers={data.pausedTimers} {...timer} />
-      {active && (
-        <div className="heading mt-3">
-          <span role="status">
-            {timer.over ? 'Время вышло · сверх плана ' : 'До цели '}
-            {Math.floor(Math.abs(active.minutes * 60 - timer.seconds) / 60)}:
-            {String(Math.abs(active.minutes * 60 - timer.seconds) % 60).padStart(2, '0')}
-          </span>
-          {(data.pausedTimers.length > 0 ||
-            data.catalog.some((a) => !sameActivity(a, active)) ||
-            data.tasks.some((t) => t.id !== active.taskId && !blocked(data, t))) && (
-            <button className="link" onClick={() => timer.select(true)}>
+      {(progress || canSwitch) && (
+        <div className="heading mt-3 flex-wrap">
+          {progress && <span role="status">{progress}</span>}
+          {canSwitch && (
+            <button className="link ml-auto" onClick={() => timer.select(true)}>
               Сменить занятие
             </button>
           )}
