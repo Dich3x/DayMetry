@@ -13,6 +13,95 @@ async function startDay(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
+test.describe('Часовой пояс расписания', () => {
+  test.use({ timezoneId: 'UTC' })
+
+  test('число и время выбираются по Москве, пропущенный отбой сохраняет точную длительность', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.clock.setFixedTime(new Date('2026-05-08T21:15Z'))
+    await createActivity(page, 'Книга')
+    await page.goto('./#/settings')
+    const zone = page.getByLabel('Часовой пояс', { exact: true })
+    await expect(zone).toHaveValue('')
+    await expect(page.getByText('Сейчас 21:15')).toBeVisible()
+    await zone.selectOption('Europe/Moscow')
+    await expect(page.getByText('Сейчас 00:15')).toBeVisible()
+    await expect(page.getByText('09.05.2026 · UTC+03:00')).toBeVisible()
+    await page.getByLabel('Напомнить о начале дня', { exact: true }).fill('00:10')
+    await page.getByLabel('Напомнить о конце дня', { exact: true }).fill('00:20')
+    await page.getByLabel('Автоматическое завершение дня', { exact: true }).fill('00:25')
+    await page
+      .locator('form')
+      .filter({ hasText: 'Расписание дня' })
+      .screenshot({ path: 'test-results/time-zone.png' })
+    await saveSchedule(page)
+    await page.reload()
+    await expect(zone).toHaveValue('Europe/Moscow')
+    await expect(page.getByText('Пора начать день · 00:10')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await page.getByRole('button', { name: 'Начать день' }).click()
+    await expect(page.getByLabel('Подъём', { exact: true })).toHaveValue('2026-05-09T00:15')
+    await page.getByRole('dialog').getByRole('button', { name: 'Сохранить' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.goto('./')
+    await expect(page.getByText('Подъём в 00:15')).toBeVisible()
+    await page.getByRole('button', { name: 'Начать', exact: true }).click()
+    await expect(page.getByLabel('Пауза', { exact: true })).toBeVisible()
+    await page.clock.setFixedTime(new Date('2026-05-08T21:24:59Z'))
+    await page.reload()
+    await expect(page.getByText('Пора завершить день · 00:20')).toBeVisible()
+    await page.goto('about:blank')
+    await page.clock.setFixedTime(new Date('2026-05-08T22:00Z'))
+    await page.goto('./')
+    await expect(page.getByText('День завершён автоматически · Отбой в 00:25')).toBeVisible()
+    await page.goto('./#/settings')
+    const download = page.waitForEvent('download')
+    await page.getByText('Скачать копию JSON').click()
+    const { data } = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    expect(data.timeZone).toBe('Europe/Moscow')
+    expect(data.days[0]).toMatchObject({
+      zone: 'Europe/Moscow',
+      woke: '2026-05-09T00:15',
+      end: '2026-05-09T00:25',
+    })
+    expect(data.entries[0].duration).toBe(10)
+    expect(data.entries[0].intervals[0][1]).toBe(Date.parse('2026-05-08T21:25Z'))
+  })
+
+  test('смена только пояса открытого дня показывает предупреждение и требует сохранения', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-10-12T08:00Z'))
+    await page.goto('./#/settings')
+    await page.getByLabel('Автоматическое завершение дня', { exact: true }).fill('23:00')
+    await saveSchedule(page)
+    await page.goto('./')
+    await startDay(page)
+    await page.clock.setFixedTime(new Date('2026-10-12T20:10Z'))
+    await page.goto('./#/settings')
+    const zone = page.getByLabel('Часовой пояс', { exact: true })
+    await zone.selectOption('Europe/Moscow')
+    await expect(page.getByRole('alert')).toContainText('день завершится сейчас')
+    await page.reload()
+    await expect(zone).toHaveValue('')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await zone.selectOption('Europe/Moscow')
+    await page.getByRole('button', { name: 'Сохранить и завершить день' }).click()
+    await expect(page.getByText('Расписание сохранено')).toBeVisible()
+    await page.goto('./')
+    await expect(page.getByText('День завершён автоматически · Отбой в 23:10')).toBeVisible()
+    await page.goto('./#/settings')
+    await zone.selectOption('')
+    await saveSchedule(page)
+    await page.clock.setFixedTime(new Date('2026-10-13T07:00Z'))
+    await page.goto('./')
+    await page.getByRole('button', { name: 'Начать день' }).click()
+    await expect(page.getByLabel('Отбой', { exact: true })).toHaveValue('2026-10-12T20:10')
+  })
+})
+
 test('расписание напоминает в любой вкладке и завершает день в режиме чтения', async ({ page }) => {
   await page.addInitScript(() => {
     // Headless Shell can report "denied" via Notification.permission even after grantPermissions.

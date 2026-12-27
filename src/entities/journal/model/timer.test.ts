@@ -65,9 +65,10 @@ test('перенос задачи сохраняет точное время, м
 })
 
 test('автоотбой закрывает занятие и оставляет обе задачи на паузе без лишних опросов', () => {
-  const now = Date.parse('2026-03-05T22:00')
+  const now = Date.parse('2026-03-05T22:00Z')
   const data = schema.parse({
     entries: [],
+    timeZone: 'UTC',
     autoEnd: '23:00',
     templates: [form],
     days: [{ date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' }],
@@ -210,9 +211,10 @@ test('запланированный в прежней версии запуск
 })
 
 test('автоотбой закрывает все занятия, сохраняет открытый опрос и ставит остальные в очередь', () => {
-  const now = Date.parse('2026-03-05T22:00')
+  const now = Date.parse('2026-03-05T22:00Z')
   const data = schema.parse({
     entries: [],
+    timeZone: 'UTC',
     autoEnd: '23:00',
     days: [{ date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' }],
     templates: [form],

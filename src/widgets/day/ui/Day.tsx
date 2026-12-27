@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { BellRing, Sunrise, Moon, X } from 'lucide-react'
 import {
   local,
+  localInstant,
+  deviceTimeZone,
   sleepMinutes,
   duration,
   closeDayTimers,
@@ -28,38 +30,52 @@ export function DayForm({
   const last = data.days.at(-1)
   const initial = data.days.find((d) => d.date === calendarDate)
   const [ending] = useState(() => (!calendarDate && last && !last.end ? last : undefined))
-  const [bed, setBed] = useState(initial?.bed ?? (calendarDate ? '' : (last?.end ?? '')))
+  const [zone] = useState(() => initial?.zone || data.timeZone || deviceTimeZone())
+  const endZone = initial?.endZone ?? zone
+  const [bed, setBed] = useState(() => {
+    if (initial || calendarDate || !last?.end) return initial?.bed ?? ''
+    const previousZone = last.endZone ?? last.zone
+    if (previousZone === zone) return last.end
+    const instant = localInstant(last.end, previousZone)
+    return Number.isFinite(instant) ? local(new Date(instant), zone) : ''
+  })
   const [asleep, setAsleep] = useState(initial?.asleep ?? '')
-  const [woke, setWoke] = useState(initial?.woke ?? (calendarDate ? calendarDate + 'T07:00' : local()))
+  const [woke, setWoke] = useState(
+    () => initial?.woke ?? (calendarDate ? calendarDate + 'T07:00' : local(new Date(), zone)),
+  )
   const [manual, setManual] = useState(() => {
     if (
       initial?.sleep === undefined ||
-      (initial.asleep && sleepMinutes(initial.asleep, initial.woke) === initial.sleep)
+      (initial.asleep && sleepMinutes(initial.asleep, initial.woke, zone) === initial.sleep)
     )
       return ''
     return String(Math.round((initial.sleep * 100) / 60) / 100)
   })
-  const [end, setEnd] = useState(calendarDate ? (initial?.end ?? '') : local())
+  const [end, setEnd] = useState(() =>
+    calendarDate ? (initial?.end ?? '') : local(new Date(), endZone),
+  )
   const forms = latest(data.templates)
   const [selected, select] = useState('')
   const form = forms.find((t) => t.id === selected)
   const [next, setNext] = useState<Template>()
   const minutes = manual
     ? Math.round(Number(manual) * 60)
-    : asleep
-      ? sleepMinutes(asleep, woke)
+    : asleep && woke
+      ? sleepMinutes(asleep, woke, zone)
       : undefined
   const date = woke.slice(0, 10)
   const otherDays = data.days.filter((d) => d !== initial)
   const needsEnd = otherDays.some((d) => d.date > date)
-  const closing = !!ending || (!!calendarDate && !!end && (initial ? !initial.end : date === today()))
+  const closing =
+    !!ending || (!!calendarDate && !!end && (initial ? !initial.end : date === today(new Date(), zone)))
   const timerBlocksEnd = closing && hasUnfinishedActivities(data)
+  const endTime = end ? localInstant(end, endZone) : NaN
   const error = ending
-    ? timerBlocksEnd || end < ending.woke
+    ? timerBlocksEnd || !Number.isFinite(endTime) || endTime < localInstant(ending.woke, ending.zone)
     : !woke ||
       bed > woke ||
       (!!asleep && (asleep < bed || asleep > woke)) ||
-      (!!calendarDate && !!end && end < woke) ||
+      (!!calendarDate && !!end && (!Number.isFinite(endTime) || endTime < localInstant(woke, zone))) ||
       !!timerBlocksEnd ||
       (needsEnd && (!calendarDate || !end)) ||
       otherDays.some((d) => d.date === date || (!d.end && d.date < date))
@@ -70,12 +86,13 @@ export function DayForm({
         const open = ending ?? initial
         if (open && !d.days.some((item) => item.date === open.date && !item.end)) return
         const now = new Date()
-        closeDayTimers(d, end < local(now) ? Date.parse(end) : now.getTime())
+        closeDayTimers(d, end < local(now, endZone) ? endTime : now.getTime())
       }
       if (ending) {
         const day = d.days.find((item) => item.date === ending.date)
         if (!day) return
-        if (!day.end) day.end = end
+        day.end = end
+        day.endZone = endZone !== day.zone ? endZone : undefined
       } else {
         if (initial) d.days = d.days.filter((day) => day.date !== initial.date)
         if (d.days.some((day) => day.date === date)) throw Error('День уже существует.')
@@ -87,7 +104,8 @@ export function DayForm({
           sleep: minutes,
           end: calendarDate ? end : '',
           autoEnded: initial?.end === end ? initial.autoEnded : undefined,
-          zone: initial?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+          zone,
+          endZone: end && endZone !== zone ? endZone : undefined,
         })
         d.days.sort((a, b) => a.date.localeCompare(b.date))
       }
@@ -107,6 +125,12 @@ export function DayForm({
         else void save()
       }}
     >
+      {(data.timeZone || zone !== deviceTimeZone() || endZone !== zone) && (
+        <small>
+          Часовой пояс · {zone}
+          {endZone !== zone && ' · Отбой ' + endZone}
+        </small>
+      )}
       {ending ? (
         <label>
           Время отбоя
@@ -215,6 +239,12 @@ export function DayForm({
     </form>
   )
 }
+function clockLabel(value: string, zone: string) {
+  const time = value.slice(-5)
+  if (!zone || zone === deviceTimeZone()) return time
+  return time + ' · ' + value.slice(5, 10).split('-').reverse().join('.') + ' · ' + zone
+}
+
 export function DayStrip({
   data,
   open,
@@ -232,10 +262,11 @@ export function DayStrip({
   if (!showDay && !visible) return null
   const last = data.days.at(-1)
   const ending = last && !last.end
-  if (last?.end && last.date === local().slice(0, 10))
+  if (last?.end && last.date >= today(new Date(), data.timeZone))
     return (
       <div className="panel box mb-4" role="status">
-        {last.autoEnded ? 'День завершён автоматически' : 'День завершён'} · Отбой в {last.end.slice(-5)}
+        {last.autoEnded ? 'День завершён автоматически' : 'День завершён'} · Отбой в{' '}
+        {clockLabel(last.end, last.endZone ?? last.zone)}
       </div>
     )
   const action = ending ? 'Завершить день' : 'Начать день'
@@ -248,14 +279,14 @@ export function DayStrip({
     >
       {visible ? (
         <b className="flex items-center gap-2 text-accent" role="status">
-          <BellRing size={18} /> {reminder.title} · {reminder.at.slice(-5)}
+          <BellRing size={18} /> {reminder.title} · {clockLabel(reminder.at, data.timeZone)}
         </b>
       ) : (
         <span className="flex items-center gap-2">
           {ending ? <Moon size={18} /> : <Sunrise size={18} />}
           {ending
             ? 'Подъём в ' +
-              last.woke.slice(-5) +
+              clockLabel(last.woke, last.zone) +
               (last.sleep !== undefined ? ' · Сон ' + duration(last.sleep) : '')
             : 'Как спалось?'}
         </span>

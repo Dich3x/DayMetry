@@ -3,7 +3,16 @@ import { filterEntries, emptyFilters } from '../model/filters'
 import { download } from '../../../shared/lib/download'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import { type Journal, measurements, duration, today, local, clip, progress } from '@/entities/journal'
+import {
+  type Journal,
+  measurements,
+  duration,
+  today,
+  local,
+  localInstant,
+  clip,
+  progress,
+} from '@/entities/journal'
 import {
   average,
   detailsFor,
@@ -123,7 +132,10 @@ export default function Analytics({ data }: { data: Journal }) {
   )
   const outcome = outcomes.find((m) => m.key === outcomeKey)
   const { hours, answers, completion } = detailsFor(metric, outcome)
-  const days = data.days.filter((d) => Date.parse(d.woke) >= a && Date.parse(d.woke) < b)
+  const days = data.days.filter((d) => {
+    const wake = localInstant(d.woke, d.zone)
+    return wake >= a && wake < b
+  })
   const buckets = bars(rows, a, b)
   const max = Math.max(1, ...buckets.map((x) => x.minutes))
   const sessions = exportRows(data, rows)
@@ -200,7 +212,7 @@ export default function Analytics({ data }: { data: Journal }) {
             <p key={d.date}>
               {d.date} · Сон {d.sleep === undefined ? '—' : duration(d.sleep)}
               {metric?.samples
-                .filter((s) => s.event === 'Утро' && today(new Date(s.at)) === d.date)
+                .filter((s) => s.event === 'Утро' && today(new Date(s.at), d.zone) === d.date)
                 .map((s) => (
                   <span key={s.id}>
                     {' '}

@@ -3,7 +3,7 @@ import { documentSchema } from './documents'
 import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
 import { task, project, workedTaskIds } from './tasks'
-import { daySchema } from './day'
+import { daySchema, timeZoneName } from './day'
 import { timeLimits } from './timeLimits'
 import { pomodoro, stepCursor } from './pomodoro'
 import { observation, template } from './survey'
@@ -79,6 +79,7 @@ const journal = z.object({
     .record(z.string(), z.object({ ...appearance, name: z.string(), color: z.string() }))
     .default({}),
   days: z.array(daySchema).default([]),
+  timeZone: z.union([z.literal(''), timeZoneName]).default(''),
   morning: scheduleTime,
   evening: scheduleTime,
   autoEnd: scheduleTime,

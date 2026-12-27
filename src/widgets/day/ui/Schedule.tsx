@@ -1,6 +1,7 @@
 import { AlarmClockCheck, Bell, Check, Moon, Sunrise, X } from 'lucide-react'
 import { useState } from 'react'
 import { dueDayEnd, saveDaySchedule, update, type DaySchedule, type Journal } from '@/entities/journal'
+import { TimeZoneField } from './TimeZoneField'
 
 const fields = [
   ['morning', 'Напомнить о начале дня', Sunrise],
@@ -20,12 +21,13 @@ export function Schedule({
   const [draft, setDraft] = useState<DaySchedule>()
   const [saved, setSaved] = useState(false)
   const [failed, setFailed] = useState(false)
-  const { morning, evening, autoEnd } = draft ?? data
-  const dirty = morning !== data.morning || evening !== data.evening || autoEnd !== data.autoEnd
-  const immediate = autoEnd !== data.autoEnd && dueDayEnd({ ...data, autoEnd }, Date.now()) !== undefined
+  const { morning, evening, autoEnd, timeZone } = draft ?? data
+  const endChanged = autoEnd !== data.autoEnd || timeZone !== data.timeZone
+  const dirty = morning !== data.morning || evening !== data.evening || endChanged
+  const immediate = endChanged && dueDayEnd({ ...data, autoEnd, timeZone }, Date.now()) !== undefined
 
   function change(key: keyof DaySchedule, value: string) {
-    setDraft({ morning, evening, autoEnd, [key]: value })
+    setDraft({ morning, evening, autoEnd, timeZone, [key]: value })
     setSaved(false)
   }
 
@@ -45,7 +47,7 @@ export function Schedule({
       onSubmit={async (event) => {
         event.preventDefault()
         if (!dirty) return
-        await update((d) => saveDaySchedule(d, { morning, evening, autoEnd }, Date.now()))
+        await update((d) => saveDaySchedule(d, { morning, evening, autoEnd, timeZone }, Date.now()))
         setDraft(undefined)
         setSaved(true)
       }}
@@ -53,9 +55,15 @@ export function Schedule({
       <div>
         <h2>Расписание дня</h2>
         <small className="mt-1">
-          Укажите местное время. Оставьте поле пустым, чтобы отключить действие.
+          Напоминания и отбой работают по выбранному часовому поясу. Чтобы отключить действие, оставьте
+          время пустым.
         </small>
       </div>
+      <TimeZoneField
+        value={timeZone}
+        saved={data.timeZone}
+        change={(zone) => change('timeZone', zone)}
+      />
       <div className="grid gap-4 md:grid-cols-3">
         {fields.map(([key, title, Icon]) => {
           const value = (draft ?? data)[key]

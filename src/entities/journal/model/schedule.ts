@@ -1,36 +1,47 @@
-import { local, today } from './day'
-import { shift } from './plans'
+import { Temporal } from 'temporal-polyfill'
+import { deviceTimeZone, local, localInstant, today, zonedTime } from './day'
 import type { Journal } from './schema'
 import { closeDayTimers, unfinished } from './timer'
 
-export type DaySchedule = Pick<Journal, 'morning' | 'evening' | 'autoEnd'>
+export type DaySchedule = Pick<Journal, 'morning' | 'evening' | 'autoEnd' | 'timeZone'>
 export type DayReminder = { kind: 'morning' | 'evening'; at: string; title: string }
 
-// Use the first local occurrence after wake-up, including the following night.
-function afterWake(woke: string, time: string) {
-  const date = woke.slice(0, 10)
-  return (time <= woke.slice(11, 16) ? shift(date, 1) : date) + 'T' + time
+// Anchor the schedule to the actual wake-up, even if the user has since changed zones.
+function afterWake(day: Journal['days'][number], time: string, zone: string) {
+  const wake = localInstant(day.woke, day.zone)
+  if (!Number.isFinite(wake)) return NaN
+  const date = zonedTime(wake, zone).toPlainDate()
+  const target = date.toPlainDateTime(Temporal.PlainTime.from(time))
+  const first = target.toZonedDateTime(zone)
+  if (first.epochMilliseconds > wake) return first.epochMilliseconds
+  // During a fall-back the clock may show the requested minute twice.
+  const second = target.toZonedDateTime(zone, { disambiguation: 'later' })
+  if (second.epochMilliseconds > wake) return second.epochMilliseconds
+  return target.add({ days: 1 }).toZonedDateTime(zone).epochMilliseconds
 }
 
 export function dueDayEnd(data: Journal, now: number) {
   const day = data.days.at(-1)
   if (!day || day.end || !data.autoEnd) return
-  const end = Date.parse(afterWake(day.woke, data.autoEnd))
+  const end = afterWake(day, data.autoEnd, data.timeZone || deviceTimeZone())
   if (end <= now) return end
 }
 
 export function dayReminder(data: Journal, now: number): DayReminder | undefined {
   const day = data.days.at(-1)
+  const zone = data.timeZone || deviceTimeZone()
   if (day && !day.end) {
     if (!data.evening || dueDayEnd(data, now) !== undefined) return
-    const at = afterWake(day.woke, data.evening)
-    if (Date.parse(at) <= now) return { kind: 'evening', at, title: 'Пора завершить день' }
+    const time = afterWake(day, data.evening, zone)
+    if (time <= now)
+      return { kind: 'evening', at: local(new Date(time), zone), title: 'Пора завершить день' }
     return
   }
-  const date = today(new Date(now))
-  if (!data.morning || (day && day.date >= date)) return
-  const at = date + 'T' + data.morning
-  if (Date.parse(at) <= now) return { kind: 'morning', at, title: 'Пора начать день' }
+  if (!data.morning) return
+  const date = today(new Date(now), zone)
+  if (day && day.date >= date) return
+  const time = localInstant(date + 'T' + data.morning, zone)
+  if (time <= now) return { kind: 'morning', at: local(new Date(time), zone), title: 'Пора начать день' }
 }
 
 export function autoEndDay(data: Journal, now: number, justEnabled = false) {
@@ -45,12 +56,14 @@ export function autoEndDay(data: Journal, now: number, justEnabled = false) {
   })
   const end = justEnabled || changedAfter ? now : due
   closeDayTimers(data, end)
-  day.end = local(new Date(end))
+  const zone = data.timeZone || deviceTimeZone()
+  day.end = local(new Date(end), zone)
+  day.endZone = zone !== day.zone ? zone : undefined
   day.autoEnded = true
 }
 
 export function saveDaySchedule(data: Journal, schedule: DaySchedule, now: number) {
-  const changed = data.autoEnd !== schedule.autoEnd
+  const changed = data.autoEnd !== schedule.autoEnd || data.timeZone !== schedule.timeZone
   Object.assign(data, schedule)
   autoEndDay(data, now, changed)
 }

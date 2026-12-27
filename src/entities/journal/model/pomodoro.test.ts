@@ -98,13 +98,14 @@ test('поздний запуск после паузы закрывает се�
 })
 
 test('остановка на ночь учитывает более раннюю границу помодоро или отбоя', () => {
-  const now = Date.parse('2026-03-05T22:00')
+  const now = Date.parse('2026-03-05T22:00Z')
   for (const [repeats, duration] of [
     [1, 50],
     [3, 60],
   ]) {
     const data = schema.parse({
       entries: [],
+      timeZone: 'UTC',
       autoEnd: '23:00',
       days: [
         { date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' },
