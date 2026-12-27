@@ -13,12 +13,10 @@ async function startDay(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
-test('расписание напоминает в любой вкладке и завершает день в режиме чтения', async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(['notifications'])
+test('расписание напоминает в любой вкладке и завершает день в режиме чтения', async ({ page }) => {
   await page.addInitScript(() => {
+    // Headless Shell can report "denied" via Notification.permission even after grantPermissions.
+    Object.defineProperty(Notification, 'permission', { value: 'granted' })
     ServiceWorkerRegistration.prototype.showNotification = async (title) => {
       localStorage.setItem('test-notices', (localStorage.getItem('test-notices') || '') + title + '|')
     }
