@@ -40,6 +40,7 @@ export function SymbolIcon({ item }: { item: Activity }) {
   return <Mark item={item} />
 }
 export function Hero({
+  locked,
   cards,
   pausedTimers,
   start,
@@ -51,6 +52,7 @@ export function Hero({
   pause,
   stop,
 }: {
+  locked: boolean
   cards: readonly (Activity & { reason?: string })[]
   pausedTimers: Timer[]
   start: (a: Activity) => void
@@ -155,7 +157,12 @@ export function Hero({
             <strong className="text-xl tabular-nums">
               {timerClock(step ? Math.floor(step.elapsedMs / 1000) : seconds)}
             </strong>
-            <button className="round" onClick={pause} aria-label={paused ? 'Продолжить' : 'Пауза'}>
+            <button
+              className="round"
+              disabled={locked && paused}
+              onClick={pause}
+              aria-label={paused ? 'Продолжить' : 'Пауза'}
+            >
               {paused ? <Play /> : <Pause />}
             </button>
             <button
@@ -167,7 +174,7 @@ export function Hero({
               <Square />
             </button>
             {step && (
-              <button className="primary" onClick={next}>
+              <button className="primary" disabled={locked && !!step.next} onClick={next}>
                 {step.next ? 'Далее' : 'Завершить'}
                 {step.next && <ArrowRight size={16} />}
               </button>
@@ -175,7 +182,7 @@ export function Hero({
           </>
         ) : (
           <>
-            <button className="primary mr-3" onClick={() => start(item)}>
+            <button className="primary mr-3" disabled={locked} onClick={() => start(item)}>
               <Play size={16} fill="currentColor" />
               {pausedTimers.some((t) => sameActivity(t.activity, item)) ? 'Продолжить' : 'Начать'}
             </button>

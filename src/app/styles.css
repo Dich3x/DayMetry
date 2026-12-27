@@ -44,7 +44,7 @@ button:disabled {
   cursor: default;
 }
 .block-time:disabled,
-.entry button:disabled {
+.entry button:disabled:not(.round, .link) {
   opacity: 1;
   color: inherit;
 }

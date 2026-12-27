@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { BellRing, Sunrise, Moon, X } from 'lucide-react'
+import { BellRing, Sunrise, Moon, X, LockKeyhole } from 'lucide-react'
+import { Modal } from '@/shared/ui/Modal'
 import {
   local,
   localInstant,
@@ -7,6 +8,8 @@ import {
   sleepMinutes,
   duration,
   closeDayTimers,
+  pauseOutsideDay,
+  canStartDay,
   hasUnfinishedActivities,
   today,
   update,
@@ -17,6 +20,28 @@ import {
   latest,
 } from '@/entities/journal'
 import { Survey, commitSurvey } from '@/features/check-in'
+
+export function DayPrompt({ start, skip }: { start: () => void; skip: () => void }) {
+  return (
+    <Modal title="Начать день?" close={skip}>
+      <div className="stack max-w-sm">
+        <p>
+          До начала дня нельзя запустить таймер или продолжить задачу. Планировать и вести дневник можно
+          в любое время.
+        </p>
+        <div className="flex flex-wrap justify-end gap-3">
+          <button className="secondary" onClick={skip}>
+            Пропустить
+          </button>
+          <button className="primary" onClick={start}>
+            <Sunrise size={18} />
+            Начать день
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
 
 export function DayForm({
   data,
@@ -81,6 +106,7 @@ export function DayForm({
       otherDays.some((d) => d.date === date || (!d.end && d.date < date))
   async function save(o?: Observation) {
     await update((d) => {
+      if (!ending && !calendarDate && !canStartDay(d)) return
       if (closing) {
         if (hasUnfinishedActivities(d)) return
         const open = ending ?? initial
@@ -223,12 +249,14 @@ export function DayForm({
               !confirm(
                 'Удалить запись дня за ' +
                   initial.date +
-                  ' вместе с данными сна? Замеры, занятия и планы сохранятся.',
+                  ' вместе с данными сна? Замеры, занятия и планы сохранятся.' +
+                  (!initial.end && data.timer ? ' Таймер встанет на паузу.' : ''),
               )
             )
               return
             await update((d) => {
               d.days = d.days.filter((day) => day.date !== initial.date)
+              pauseOutsideDay(d, Date.now())
             })
             close()
           }}
@@ -262,11 +290,12 @@ export function DayStrip({
   if (!showDay && !visible) return null
   const last = data.days.at(-1)
   const ending = last && !last.end
-  if (last?.end && last.date >= today(new Date(), data.timeZone))
+  if (last?.end && !canStartDay(data))
     return (
       <div className="panel box mb-4" role="status">
         {last.autoEnded ? 'День завершён автоматически' : 'День завершён'} · Отбой в{' '}
         {clockLabel(last.end, last.endZone ?? last.zone)}
+        <small className="mt-1">Таймер будет доступен после начала нового дня.</small>
       </div>
     )
   const action = ending ? 'Завершить день' : 'Начать день'
@@ -283,12 +312,12 @@ export function DayStrip({
         </b>
       ) : (
         <span className="flex items-center gap-2">
-          {ending ? <Moon size={18} /> : <Sunrise size={18} />}
+          {ending ? <Moon size={18} /> : <LockKeyhole size={17} className="text-accent" />}
           {ending
             ? 'Подъём в ' +
               clockLabel(last.woke, last.zone) +
               (last.sleep !== undefined ? ' · Сон ' + duration(last.sleep) : '')
-            : 'Как спалось?'}
+            : 'Таймер заблокирован до начала дня'}
         </span>
       )}
       <div className="flex items-center gap-3">

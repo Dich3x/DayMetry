@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './day-setup'
 
 test('просмотр шаблонов и отмена создания набора оставляют дневник пустым на телефоне', async ({
   page,

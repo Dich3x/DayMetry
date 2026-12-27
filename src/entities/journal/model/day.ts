@@ -1,5 +1,6 @@
 import { Temporal } from 'temporal-polyfill'
 import { z } from 'zod'
+import type { Journal } from './schema'
 
 export function deviceTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -40,6 +41,16 @@ export function local(when = new Date(), zone = '') {
 }
 export function today(when = new Date(), zone = '') {
   return local(when, zone).slice(0, 10)
+}
+
+export function hasOpenDay(data: Journal) {
+  const day = data.days.at(-1)
+  return !!day && !day.end
+}
+
+export function canStartDay(data: Journal, now = Date.now()) {
+  const last = data.days.at(-1)
+  return !last || (!!last.end && last.date < today(new Date(now), data.timeZone))
 }
 
 export function localInstant(value: string, zone: string) {

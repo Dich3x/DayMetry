@@ -1,6 +1,6 @@
 import { type Activity, type Journal } from './schema'
 import { minutesOfDay } from './activities'
-import { today } from './day'
+import { hasOpenDay, today } from './day'
 import { latest } from './survey'
 import { positionAt } from './pomodoro'
 export type Timer = NonNullable<Journal['timer']>
@@ -51,7 +51,7 @@ export function timerClock(seconds: number) {
 }
 
 export function begin(d: Journal, a: Activity, now: number) {
-  if (d.timer || d.pending) return
+  if (!hasOpenDay(d) || d.timer || d.pending) return
   const task = a.taskId && d.tasks.find((t) => t.id === a.taskId)
   if (task && task.status === 'В планах') task.status = 'В работе'
   d.timer = {
@@ -85,18 +85,21 @@ export function advanceStep(d: Journal, id: string, index: number, now: number) 
   t.step = { index: index + 1, startMs: elapsed(t, now) }
 }
 
-export function pauseTimer(t: Timer, now: number) {
+export function togglePause(d: Journal, now: number) {
+  const t = d.timer
+  if (!t) return
   const last = t.intervals.at(-1)!
-  if (last[1] === null) last[1] = now
-  else t.intervals.push([now, null])
+  if (last[1] === null) last[1] = Math.max(last[0], now)
+  else if (hasOpenDay(d) && !d.pending) t.intervals.push([now, null])
 }
 
 // An explicit timer ID resumes that exact session, even if its catalog item was deleted.
 export function switchTimer(d: Journal, target: Activity | string, now: number) {
+  if (!hasOpenDay(d)) return
   syncPomodoro(d, now)
   if (d.pending) return
   if (d.timer && matchesTimer(d.timer, target)) {
-    if (d.timer.intervals.at(-1)![1] !== null) pauseTimer(d.timer, now)
+    if (d.timer.intervals.at(-1)![1] !== null) togglePause(d, now)
     return
   }
   const index = d.pausedTimers.findIndex((t) => matchesTimer(t, target))

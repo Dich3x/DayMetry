@@ -1,8 +1,9 @@
+import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { pomodoro, positionAt } from './pomodoro'
 import { schema, validate, type Activity } from './schema'
 import { autoEndDay } from './schedule'
-import { advanceStep, belowMinimum, currentStep, pauseTimer, switchTimer, syncPomodoro } from './timer'
+import { advanceStep, belowMinimum, currentStep, togglePause, switchTimer, syncPomodoro } from './timer'
 import { makeField } from './survey'
 
 const minute = 60000
@@ -24,7 +25,7 @@ test('нельзя сохранить пустую последовательн�
     expect(pomodoro.safeParse({ ...plan, repeats }).success).toBe(false)
   for (const steps of [[], [{ ...work, title: '  ' }], [{ ...work, minutes: 5 }]])
     expect(pomodoro.safeParse({ ...plan, steps }).success).toBe(false)
-  const data = schema.parse({ entries: [] })
+  const data = schema.parse({ days: [testDay], entries: [] })
   switchTimer(data, item, 0)
   data.timer!.step = { index: 6, startMs: 0 }
   expect(() => validate(data)).toThrow()
@@ -44,7 +45,7 @@ test('пропущенные круги не сдвигают границы, в
 })
 
 test('переходы по времени останавливаются на ручном шаге, пауза не засчитывается в минимум', () => {
-  const data = schema.parse({ entries: [] })
+  const data = schema.parse({ days: [testDay], entries: [] })
   const steps = [
     rest,
     { title: 'Разминка', minutes: null, minMinutes: 5 },
@@ -54,9 +55,9 @@ test('переходы по времени останавливаются на �
   const timer = data.timer!
   expect(syncPomodoro(data, 7 * minute)).toContain('Разминка')
   expect(syncPomodoro(data, 7 * minute)).toBeUndefined()
-  pauseTimer(timer, 7 * minute)
+  togglePause(data, 7 * minute)
   expect(belowMinimum(timer, 100 * minute)).toBe(true)
-  pauseTimer(timer, 100 * minute)
+  togglePause(data, 100 * minute)
   expect(belowMinimum(timer, 103 * minute - 1)).toBe(true)
   expect(belowMinimum(timer, 103 * minute)).toBe(false)
   advanceStep(data, timer.id, 1, 103 * minute)
@@ -75,12 +76,12 @@ test('поздний запуск после паузы закрывает се�
     comment: '',
     fields: [makeField('Фокус')],
   }
-  const data = schema.parse({ entries: [], templates: [form] })
+  const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
   switchTimer(data, { ...item, template: form.id }, 0)
   const id = data.timer!.id
   advanceStep(data, id, 0, 20 * minute)
-  pauseTimer(data.timer!, 22 * minute)
-  pauseTimer(data.timer!, 32 * minute)
+  togglePause(data, 22 * minute)
+  togglePause(data, 32 * minute)
   const restored = validate(JSON.parse(JSON.stringify(data)))
   expect(syncPomodoro(restored, 220 * minute)).toContain('Завершено')
   expect(syncPomodoro(restored, 220 * minute)).toBeUndefined()
@@ -120,6 +121,9 @@ test('остановка на ночь учитывает более ранню�
     } else {
       const restored = validate(data)
       const next = now + 12 * 60 * minute
+      switchTimer(restored, item, next)
+      expect(restored.timer).toBeUndefined()
+      restored.days.push({ ...testDay, date: '2026-03-06', woke: '2026-03-06T09:30' })
       switchTimer(restored, item, next)
       expect(currentStep(restored.timer!, next)).toMatchObject({
         round: 2,

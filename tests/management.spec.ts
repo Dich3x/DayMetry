@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, openDay } from './day-setup'
 import { createActivity, createMetricSet, recordSession } from './sessions'
 
 test('в чтении можно начать и завершить день, но нельзя править его в календаре', async ({ page }) => {
@@ -26,6 +26,7 @@ test('в чтении можно начать и завершить день, н
 })
 
 test('чтение сохраняется, защищает прямые ссылки и оставляет таймер и замеры', async ({ page }) => {
+  await openDay(page)
   await createMetricSet(page)
   await createActivity(page, 'Прогулка', 'Самооценка')
   await page.getByRole('button', { name: 'Чтение', exact: true }).click()

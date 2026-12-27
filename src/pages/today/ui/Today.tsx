@@ -28,6 +28,7 @@ export function Today({
     ? timeProgress(step.current, Math.floor(step.elapsedMs / 1000))
     : active && timeProgress(active, timer.seconds)
   const canSwitch =
+    !timer.locked &&
     active &&
     (data.pausedTimers.length > 0 ||
       data.catalog.some((a) => !sameActivity(a, active)) ||

@@ -2,6 +2,7 @@ import {
   task,
   removeActivity,
   sameActivity,
+  hasOpenDay,
   unfinished,
   memberships,
   matchesGroups,
@@ -297,6 +298,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
                 a.title
               }
               onClick={() => start(a)}
+              disabled={!hasOpenDay(data)}
             >
               <Play />
             </button>

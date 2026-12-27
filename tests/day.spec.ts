@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './day-setup'
 import { createActivity, createMetricSet } from './sessions'
 import { readFile } from 'node:fs/promises'
 

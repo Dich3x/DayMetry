@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './day-setup'
 import { readFile } from 'node:fs/promises'
 import { createActivity, createMetricSet } from './sessions'
 
@@ -118,6 +118,8 @@ test('пропущенный автоотбой завершает заняти�
   await expect(previous).toContainText('Отдых · Круг 1/3')
   await expect(previous).toContainText('00:47:00')
   await page.reload()
+  await expect(previous.getByLabel('Продолжить Тренировка')).toBeDisabled()
+  await startDay(page)
   await previous.getByLabel('Продолжить Тренировка').click()
   await expect(hero.locator('strong')).toHaveText('00:02:00')
   await setTime(page, 8, 3, 5)
@@ -186,6 +188,7 @@ test('возврат через каталог и меню смены продо
   page,
 }) => {
   await setTime(page, 23, 40)
+  await startDay(page)
   await createActivity(page, 'Книга')
   await createActivity(page, 'Отдых')
   await page.getByLabel('Начать Книга').click()

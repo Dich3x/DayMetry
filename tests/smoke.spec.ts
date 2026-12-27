@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './day-setup'
 import { recordSession, createActivity } from './sessions'
 
 for (const width of [1440, 390]) {

@@ -1,8 +1,12 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import {
   autoEndDay,
+  canStartDay,
+  today,
   dayReminder,
   dueDayEnd,
+  hasOpenDay,
+  pauseOutsideDay,
   update,
   type DayReminder,
   type Journal,
@@ -35,29 +39,43 @@ async function notify(reminder: DayReminder) {
 
 export function useDaySchedule(data: Journal) {
   const [tick, refresh] = useReducer((n: number) => n + 1, 0)
+  const [visit, setVisit] = useState(Date.now)
+  const [dismissed, dismiss] = useState<number>()
   useEffect(() => {
+    function onReturn() {
+      if (document.visibilityState === 'visible') setVisit(Date.now())
+      refresh()
+    }
     const id = window.setTimeout(refresh, 60000 - (Date.now() % 60000))
     window.addEventListener('focus', refresh)
-    window.addEventListener('pageshow', refresh)
-    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('pageshow', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
     return () => {
       clearTimeout(id)
       window.removeEventListener('focus', refresh)
-      window.removeEventListener('pageshow', refresh)
-      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('pageshow', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
     }
   }, [tick])
 
   const now = Date.now()
   const due = dueDayEnd(data, now)
+  const outsideDay = !hasOpenDay(data) && data.timer?.intervals.at(-1)?.[1] === null
   const reminder = dayReminder(data, now)
   const permission = 'Notification' in window ? Notification.permission : undefined
   useEffect(() => {
     if (due !== undefined) void update((d) => autoEndDay(d, Date.now()))
-  }, [due, tick])
+    else if (outsideDay) void update((d) => pauseOutsideDay(d, Date.now()))
+  }, [due, outsideDay, tick])
   useEffect(() => {
     if (reminder && permission === 'granted') void notify(reminder)
   }, [reminder?.kind, reminder?.at, permission])
 
-  return { reminder, permission, refresh }
+  // Recheck after a missed automatic bedtime. Navigation inside the app is not a new visit.
+  const offerStart =
+    canStartDay(data, visit) &&
+    !data.pending &&
+    (dismissed === undefined ||
+      today(new Date(dismissed), data.timeZone) !== today(new Date(visit), data.timeZone))
+  return { reminder, permission, refresh, offerStart, dismissStart: () => dismiss(visit) }
 }

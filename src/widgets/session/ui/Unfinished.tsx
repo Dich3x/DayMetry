@@ -71,6 +71,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                     className="link size-10 sm:w-32"
                     title={action}
                     aria-label={action + ' ' + a.title}
+                    disabled={timer.locked && !running}
                     onClick={() => (running ? timer.pause() : timer.start(t.id))}
                   >
                     {running ? <Pause size={17} /> : <Play size={17} />}

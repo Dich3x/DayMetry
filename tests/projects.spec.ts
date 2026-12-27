@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './day-setup'
 import { readFile } from 'node:fs/promises'
 
 const content = Buffer.from('Пример файла\n\x00')

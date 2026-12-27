@@ -1,3 +1,4 @@
+import { openDay } from './day-setup'
 import { expect, test, type Page } from '@playwright/test'
 import { createActivity, createMetricSet } from './sessions'
 
@@ -14,6 +15,7 @@ test('минимум учитывает паузу, предупреждение
   page,
 }) => {
   await at(page, 0)
+  await openDay(page)
   await createMetricSet(page)
   await createActivity(page, 'Разминка', 'Самооценка')
   await editTime(page, 'Разминка', 'Минимальное')
@@ -51,6 +53,7 @@ test('точное время задачи и подтверждение из с
   page,
 }) => {
   await at(page, 0)
+  await openDay(page)
   await createActivity(page, 'Спорт')
   await editTime(page, 'Спорт', 'Минимальное')
   await page.getByLabel('Минимум, мин').fill('20')
@@ -94,6 +97,7 @@ test('диапазон проверяет границы и отсчитывае
   page,
 }) => {
   await at(page, 0)
+  await openDay(page)
   await createActivity(page, 'Рабочий блок')
   await editTime(page, 'Рабочий блок', 'Диапазон')
   await page.getByLabel('Минимум, мин').fill('15')

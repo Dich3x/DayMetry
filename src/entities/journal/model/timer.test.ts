@@ -1,19 +1,22 @@
+import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { validate, schema, type Activity } from './schema'
 import {
   advanceSurvey,
+  begin,
   belowMinimum,
   closeDayTimers,
   elapsed,
   finish,
   hasUnfinishedActivities,
-  pauseTimer,
+  togglePause,
   reachedMaximum,
   switchTimer,
   timerStart,
   unfinished,
 } from './timer'
-import { autoEndDay } from './schedule'
+import { autoEndDay, pauseOutsideDay } from './schedule'
+import { canStartDay, hasOpenDay } from './day'
 import { recordedTaskTimes, removeTask } from './tasks'
 import { removeSession } from './history'
 import { makeField, removeTemplate } from './survey'
@@ -31,13 +34,66 @@ const form = {
   fields: [makeField('Фокус')],
 }
 
+test('без открытого дня заблокированы запуск, смена, возобновление и отложенный старт', () => {
+  const task = { ...a, taskId: 'one' }
+  const data = schema.parse({ entries: [] })
+  expect(hasOpenDay(data)).toBe(false)
+  expect(canStartDay(data)).toBe(true)
+  begin(data, task, 0)
+  switchTimer(data, a, 0)
+  expect(unfinished(data)).toHaveLength(0)
+  data.days.push({ ...testDay })
+  begin(data, task, 0)
+  switchTimer(data, b, minute)
+  togglePause(data, 2 * minute)
+  const id = data.pausedTimers[0].id
+  data.days[0].end = '1970-01-01T00:02'
+  const before = structuredClone(data)
+  togglePause(data, 3 * minute)
+  switchTimer(data, b, 3 * minute)
+  switchTimer(data, task, 3 * minute)
+  switchTimer(data, id, 3 * minute)
+  data.pending = { id: 'legacy', version: 'v', next: a }
+  advanceSurvey(data, 3 * minute)
+  expect(data).toEqual(before)
+  data.days.push({ ...testDay, date: '1970-01-02', woke: '1970-01-02T00:00' })
+  switchTimer(data, id, 86400000)
+  expect(data.timer!.id).toBe(id)
+  expect(elapsed(data.timer!, 86400000)).toBe(minute)
+})
+
+test('таймер старого дневника без дня останавливается по расписанию один раз, с сохранением пауз', () => {
+  const start = Date.parse('2026-03-05T19:40Z')
+  const now = Date.parse('2026-03-06T08:00Z')
+  const data = validate({
+    entries: [],
+    autoEnd: '23:00',
+    timeZone: 'Europe/Moscow',
+    timer: {
+      activity: { ...a, taskId: 'one' },
+      notified: false,
+      intervals: [
+        [start, start + 5 * minute],
+        [start + 10 * minute, null],
+      ],
+    },
+  })
+  pauseOutsideDay(data, now)
+  pauseOutsideDay(data, now + 2 * minute)
+  expect(elapsed(data.timer!, now)).toBe(15 * minute)
+  expect(data.timer!.intervals.at(-1)?.[1]).toBe(Date.parse('2026-03-05T20:00Z'))
+  expect(data.days).toHaveLength(0)
+  expect(data.entries).toHaveLength(0)
+  expect(data.pending).toBeUndefined()
+})
+
 test('перенос задачи сохраняет точное время, минимум и максимум без повторного учёта дней', () => {
   const task = { ...a, taskId: 'one', minMinutes: 10, minutes: 20, template: 'm' }
-  const data = schema.parse({ entries: [], templates: [form] })
+  const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
   switchTimer(data, task, 0)
   const id = data.timer!.id
-  pauseTimer(data.timer!, 4 * minute)
-  pauseTimer(data.timer!, 9 * minute)
+  togglePause(data, 4 * minute)
+  togglePause(data, 9 * minute)
   closeDayTimers(data, 14 * minute + 200)
   const next = 24 * 60 * minute
   const restored = validate(JSON.parse(JSON.stringify(data)))
@@ -92,7 +148,7 @@ test('автоотбой закрывает занятие и оставляет
 })
 
 test('отбой сразу после запуска не добавляет минуту, пустые интервалы разрешены только на паузе с переносом', () => {
-  const data = schema.parse({ entries: [] })
+  const data = schema.parse({ days: [testDay], entries: [] })
   switchTimer(data, { ...a, taskId: 'one' }, minute)
   closeDayTimers(data, minute)
   const [parked] = validate(data).pausedTimers
@@ -105,6 +161,7 @@ test('отбой сразу после запуска не добавляет м
 
 test('итог задачи учитывает ручные записи, каждую связь один раз и все запуски', () => {
   const data = schema.parse({
+    days: [testDay],
     entries: [
       { id: 'm', activity: b, start: 5, duration: 7, links: { one: 'В работе', two: 'Готово' } },
     ],
@@ -123,7 +180,7 @@ test('итог задачи учитывает ручные записи, каж
 })
 
 test('при переключениях идёт только выбранный таймер, рабочие интервалы суммируются', () => {
-  const data = schema.parse({ entries: [], templates: [form] })
+  const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
   switchTimer(data, { ...a, template: 'm' }, 0)
   data.timer!.notified = true
   const key = data.timer!.id
@@ -152,9 +209,9 @@ test('при переключениях идёт только выбранный
 })
 
 test('уже поставленный на паузу таймер не получает второго интервала при смене', () => {
-  const data = schema.parse({ entries: [] })
+  const data = schema.parse({ days: [testDay], entries: [] })
   switchTimer(data, a, 0)
-  pauseTimer(data.timer!, minute)
+  togglePause(data, minute)
   switchTimer(data, b, 10 * minute)
   expect(data.pausedTimers[0].intervals).toEqual([[0, minute]])
   switchTimer(data, 'stale-id', 11 * minute)
@@ -165,6 +222,7 @@ test('уже поставленный на паузу таймер не полу
 
 test('одноимённые задачи и занятие различаются, удаление связей сохраняет интервалы', () => {
   const data = schema.parse({
+    days: [testDay],
     entries: [],
     templates: [form],
     customGroups: { home: { name: 'Дом', color: '#123456' } },
@@ -188,7 +246,11 @@ test('одноимённые задачи и занятие различаютс
 })
 
 test('старый таймер сохраняет идентификатор, копия с открытым интервалом на паузе отклоняется', () => {
-  const old = { entries: [], timer: { activity: a, intervals: [[7, null]], notified: false } }
+  const old = {
+    days: [testDay],
+    entries: [],
+    timer: { activity: a, intervals: [[7, null]], notified: false },
+  }
   const data = validate(old)
   expect(data.timer?.id).toBe(validate(old).timer?.id)
   expect(data.pausedTimers).toEqual([])
@@ -200,7 +262,7 @@ test('старый таймер сохраняет идентификатор, �
 })
 
 test('запланированный в прежней версии запуск после опроса сохраняется', () => {
-  const data = schema.parse({ entries: [], templates: [form] })
+  const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
   switchTimer(data, { ...a, template: 'm' }, 0)
   finish(data, minute)
   const legacy = validate({ ...data, pending: { ...data.pending, next: b } })

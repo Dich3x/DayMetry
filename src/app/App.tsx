@@ -16,7 +16,7 @@ import { SyncPanel, useSync } from '@/features/sync'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { Preferences } from '@/features/recommendations'
 import { Tasks } from '@/pages/tasks'
-import { DayForm, DayStrip, Schedule, useDaySchedule } from '@/widgets/day'
+import { DayForm, DayPrompt, DayStrip, Schedule, useDaySchedule } from '@/widgets/day'
 import { today, type Template, update, useJournal, type Journal, type Entry } from '@/entities/journal'
 import { Metrics } from '@/pages/metrics'
 import { Templates } from '@/pages/templates'
@@ -52,9 +52,12 @@ function JournalApp({ data }: { data: Journal }) {
   const [calendar, setCalendar] = useState(today())
 
   const entries = data.entries.filter((e) => !e.date || e.date === today())
-  const { reminder, permission, refresh } = useDaySchedule(data)
+  const { reminder, permission, refresh, offerStart, dismissStart } = useDaySchedule(data)
+  const prompt = offerStart && !modal
   const timer = useTimer(data)
   const { active, start } = timer
+  const showDay =
+    path === '/' || (timer.locked && ['/activities', '/projects', '/tasks', '/calendar'].includes(path))
   useEffect(() => {
     window.scrollTo(0, 0)
     document.title = (page?.[1] || 'Сегодня') + ' · DayMetry'
@@ -145,7 +148,7 @@ function JournalApp({ data }: { data: Journal }) {
             На паузе · {data.pausedTimers.length} · К таймерам
           </Link>
         )}
-        <DayStrip data={data} open={open} reminder={reminder} showDay={path === '/'} />
+        {!prompt && <DayStrip data={data} open={open} reminder={reminder} showDay={showDay} />}
         {path === '/' && <Today data={data} entries={entries} timer={timer} edit={edit} run={run} />}
         {path === '/calendar' && (
           <Calendar date={calendar} set={setCalendar} data={data} start={start} edit={edit} />
@@ -163,6 +166,15 @@ function JournalApp({ data }: { data: Journal }) {
         {path === '/tasks' && <Tasks data={data} start={start} stop={timer.stop} />}
         {path === '/settings' && settings}
       </main>
+      {prompt && (
+        <DayPrompt
+          skip={dismissStart}
+          start={() => {
+            dismissStart()
+            open('Начать день')
+          }}
+        />
+      )}
       {modal && (
         <Modal title={modal} close={close}>
           {!form && ['Начать день', 'Завершить день'].includes(modal) && (

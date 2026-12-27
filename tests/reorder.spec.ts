@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test'
+import { test, expect, type Page, type Locator } from './day-setup'
 
 async function openNotes(page: Page) {
   await page.goto('./#/projects')

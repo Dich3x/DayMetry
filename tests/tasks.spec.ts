@@ -1,4 +1,7 @@
+import { openDay } from './day-setup'
 import { test, expect } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => openDay(page))
 test('независимые приоритеты, два режима и пауза при смене задачи', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   for (const [i, title] of ['Сделать макет', 'Подготовить текст'].entries()) {

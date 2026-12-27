@@ -27,6 +27,7 @@ import {
   timerClock,
   intervalTime,
   recordedTaskTimes,
+  hasOpenDay,
   taskStatusLabels,
   unfinished,
 } from '@/entities/journal'
@@ -334,6 +335,7 @@ function TaskRow({
           <button
             className="round shrink-0"
             aria-label={(paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title}
+            disabled={!hasOpenDay(data)}
             onClick={() => start(activityFor(data, t))}
           >
             {current && current.taskId !== t.id ? <ArrowRightLeft /> : <Play />}

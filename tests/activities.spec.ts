@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './day-setup'
 import { recordSession, createActivity } from './sessions'
 
 test('несколько групп, значок, фильтрация и удаление с подтверждением', async ({ page }) => {

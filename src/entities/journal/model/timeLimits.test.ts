@@ -1,6 +1,7 @@
+import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { activity, schema, validate, type Activity } from './schema'
-import { belowMinimum, pauseTimer, reachedMaximum, switchTimer } from './timer'
+import { belowMinimum, togglePause, reachedMaximum, switchTimer } from './timer'
 import { timeLabel, timeMode, timeProgress } from './timeLimits'
 
 const walk: Activity = { title: 'Прогулка', subject: '', group: '', minutes: 30, icon: 'Sun' }
@@ -29,12 +30,13 @@ test('проверка границ при загрузке дневника', (
 })
 
 test('точное время сравнивается до округления, после восстановления и без паузы', () => {
-  const data = schema.parse({ entries: [] })
+  const data = schema.parse({ days: [testDay], entries: [] })
   switchTimer(data, { ...walk, minMinutes: 1, minutes: 1 }, 0)
-  pauseTimer(data.timer!, 20000)
-  const timer = validate(JSON.parse(JSON.stringify(data))).timer!
+  togglePause(data, 20000)
+  const restored = validate(JSON.parse(JSON.stringify(data)))
+  const timer = restored.timer!
   expect(belowMinimum(timer, 100000)).toBe(true)
-  pauseTimer(timer, 100000)
+  togglePause(restored, 100000)
   expect(belowMinimum(timer, 139999)).toBe(true)
   expect(reachedMaximum(timer, 139999)).toBe(false)
   expect(belowMinimum(timer, 140000)).toBe(false)
@@ -43,7 +45,7 @@ test('точное время сравнивается до округления
 })
 
 test('без верхней границы нет просрочки и сигнала об окончании', () => {
-  const data = schema.parse({ entries: [] })
+  const data = schema.parse({ days: [testDay], entries: [] })
   switchTimer(data, { ...walk, minutes: null, minMinutes: 1 }, 0)
   const timer = data.timer!
   expect(timeProgress(timer.activity, 59)).toBe('До минимума 0:01')

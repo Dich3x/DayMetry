@@ -1,3 +1,4 @@
+import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { recordObservation, reviseObservation } from './history'
 import { savePlan } from './plans'
@@ -71,6 +72,7 @@ const task = {
 
 function diary() {
   return schema.parse({
+    days: [testDay],
     entries: [{ id: 'entry', activity, start: 1, duration: 1 }],
     catalog: [activity],
     projects: [project],

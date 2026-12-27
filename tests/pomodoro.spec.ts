@@ -1,3 +1,4 @@
+import { openDay } from './day-setup'
 import { expect, test, type Page } from '@playwright/test'
 import { createActivity } from './sessions'
 
@@ -24,6 +25,7 @@ test('рабочий блок, минимум, смена занятия и тр
   page,
 }) => {
   await at(page, 0)
+  await openDay(page)
   await createActivity(page, 'Книга')
   await newTask(page, 'Разработка')
   await page.getByLabel('Помодоро').check()
@@ -76,6 +78,7 @@ test('рабочий блок, минимум, смена занятия и тр
 test('разминка, упражнения без времени и два отдыха разной длины на телефоне', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await at(page, 0)
+  await openDay(page)
   await newTask(page, 'Тренировка')
   await page.getByLabel('Помодоро').check()
   await page.getByLabel('Количество повторений').fill('2')
@@ -137,6 +140,7 @@ test('разминка, упражнения без времени и два о�
 
 test('существующая подзадача в двух шагах, переименование и последний шаг вручную', async ({ page }) => {
   await at(page, 0)
+  await openDay(page)
   await newTask(page, 'Учёба')
   await save(page)
   await newTask(page, 'Задача')
@@ -172,6 +176,7 @@ test('смена шага закрывает старое предупрежде
   page,
 }) => {
   await at(page, 0)
+  await openDay(page)
   await newTask(page, 'Ритм')
   await page.getByLabel('Помодоро').check()
   await page.getByLabel('Количество повторений').fill('1')

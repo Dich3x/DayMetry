@@ -1,4 +1,7 @@
+import { openDay } from './day-setup'
 import { expect, test, type Page } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => openDay(page))
 
 async function addTask(page: Page, title: string) {
   await page.getByText('+ Задача').click()

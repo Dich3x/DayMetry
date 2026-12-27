@@ -12,8 +12,8 @@ import {
   score,
   sleepMinutes,
   elapsed,
-  pauseTimer,
-  type Timer,
+  togglePause,
+  begin,
   bounds,
   clip,
   lanes,
@@ -74,15 +74,15 @@ test('сон с засыпанием после полуночи', () => {
   expect(sleepMinutes('2026-02-02T00:10', '2026-02-02T07:40')).toBe(450)
 })
 test('паузы исключаются, отсчёт после цели продолжается', () => {
-  const t: Timer = {
-    id: 'one',
-    activity: initialEntries[0].activity,
-    notified: false,
-    intervals: [[0, null]],
-  }
-  pauseTimer(t, 1000)
+  const data = schema.parse({
+    entries: [],
+    days: [{ date: '1970-01-01', woke: '1970-01-01T00:00', zone: 'UTC', bed: '', asleep: '', end: '' }],
+  })
+  begin(data, initialEntries[0].activity, 0)
+  const t = data.timer!
+  togglePause(data, 1000)
   expect(elapsed(t, 6000)).toBe(1000)
-  pauseTimer(t, 6000)
+  togglePause(data, 6000)
   expect(elapsed(t, 3600000)).toBe(3595000)
 })
 test('неделя начинается в понедельник, февраль учитывает високосный год', () => {

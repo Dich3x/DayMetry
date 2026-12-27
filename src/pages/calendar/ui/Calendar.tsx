@@ -10,6 +10,7 @@ import {
   duration,
   groupOf,
   unfinished,
+  hasOpenDay,
   sameActivity,
   hhmm,
   minutesOfDay,
@@ -574,7 +575,7 @@ export default function Calendar({
                   <small>{p.repeat}</small>
                 </button>
                 {a && (
-                  <button className="link" onClick={() => start(a)}>
+                  <button className="link" disabled={!hasOpenDay(data)} onClick={() => start(a)}>
                     {unfinished(data).some((timer) => sameActivity(timer.activity, a))
                       ? 'Продолжить'
                       : 'Начать'}

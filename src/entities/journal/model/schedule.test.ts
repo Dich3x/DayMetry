@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { schema, validate } from './schema'
 import { autoEndDay, dayReminder, dueDayEnd, saveDaySchedule } from './schedule'
-import { begin, pauseTimer } from './timer'
+import { begin, togglePause } from './timer'
 import { makeField } from './survey'
-import { sleepMinutes } from './day'
+import { canStartDay, hasOpenDay, sleepMinutes } from './day'
 
 const day = {
   date: '2026-12-31',
@@ -16,6 +16,21 @@ const day = {
 const activity = { title: 'Книга', subject: '', group: '', minutes: 45, icon: 'BookOpen' as const }
 const at = (time: string) => Date.parse(day.date + 'T' + time)
 const schedule = { morning: '07:30', evening: '22:30', autoEnd: '23:00', timeZone: '' }
+
+test('после отбоя новый день доступен со следующей даты расписания, открытый день продолжается за полночь', () => {
+  const data = schema.parse({
+    entries: [],
+    timeZone: 'Asia/Vladivostok',
+    days: [{ ...day, zone: 'Asia/Vladivostok' }],
+  })
+  const midnight = Date.parse('2026-12-31T14:00Z')
+  expect(hasOpenDay(data)).toBe(true)
+  expect(canStartDay(data, midnight)).toBe(false)
+  data.days[0].end = '2026-12-31T23:00'
+  expect(hasOpenDay(data)).toBe(false)
+  expect(canStartDay(data, midnight - 1)).toBe(false)
+  expect(canStartDay(data, midnight)).toBe(true)
+})
 
 test('старое расписание сохраняет подсказки, автозавершение выключено', () => {
   const data = validate({ entries: [], morning: '07:30', evening: '23:00', days: [day] })
@@ -73,8 +88,8 @@ test('таймер завершается один раз, с паузой и н
   }
   const data = schema.parse({ entries: [], days: [day], templates: [form], ...schedule })
   begin(data, { ...activity, template: 't' }, at('22:15'))
-  pauseTimer(data.timer!, at('22:20'))
-  pauseTimer(data.timer!, at('22:30'))
+  togglePause(data, at('22:20'))
+  togglePause(data, at('22:30'))
   autoEndDay(data, at('22:59'))
   expect(data.timer).toBeDefined()
   autoEndDay(data, at('23:25'))
@@ -89,7 +104,7 @@ test('таймер завершается один раз, с паузой и н
 test('пауза до отбоя не попадает в историю, отложенный запуск отменяется', () => {
   const data = schema.parse({ entries: [], days: [day], ...schedule })
   begin(data, activity, at('21:00'))
-  pauseTimer(data.timer!, at('21:15'))
+  togglePause(data, at('21:15'))
   autoEndDay(data, at('23:00'))
   expect(data.entries[0].duration).toBe(15)
   expect(data.entries[0].intervals).toEqual([[at('21:00'), at('21:15')]])

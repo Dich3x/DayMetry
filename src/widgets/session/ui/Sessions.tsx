@@ -23,7 +23,8 @@ import {
   advanceSurvey,
   unfinished,
   finish,
-  pauseTimer,
+  hasOpenDay,
+  togglePause,
   ask,
   hhmm,
   minutesOfDay,
@@ -43,6 +44,7 @@ export function useTimer(data: Journal) {
   const [pendingAction, setAction] = useState<TimerAction>()
   const [completed, setCompleted] = useState<string>()
   const t = data.timer
+  const locked = !hasOpenDay(data)
   const seconds = t ? Math.floor(elapsed(t, now) / 1000) : 0
   const step = t && currentStep(t, now)
   const due = step ? step.index !== (t?.step?.index ?? 0) : t && !t.notified && reachedMaximum(t, now)
@@ -53,11 +55,11 @@ export function useTimer(data: Journal) {
     return () => clearInterval(id)
   }, [t])
   useEffect(() => {
-    if (!due || dueDayEnd(data, Date.now()) !== undefined) return
+    if (locked || !due || dueDayEnd(data, Date.now()) !== undefined) return
     let message: string | undefined
     void update((d) => {
       const when = Date.now()
-      if (!d.timer || d.timer.id !== t?.id || dueDayEnd(d, when) !== undefined) return
+      if (!hasOpenDay(d) || !d.timer || d.timer.id !== t?.id || dueDayEnd(d, when) !== undefined) return
       if (d.timer.activity.pomodoro) {
         message = syncPomodoro(d, when)
       } else if (!d.timer.notified && reachedMaximum(d.timer, when)) {
@@ -80,13 +82,13 @@ export function useTimer(data: Journal) {
         }
       }
     })
-  }, [due, step?.index, t?.id])
+  }, [locked, due, step?.index, t?.id])
   useEffect(() => {
-    if (!t) select(false)
+    if (!t || locked) select(false)
     else setCompleted(undefined)
-  }, [t])
+  }, [t, locked])
   function start(target: Activity | string) {
-    if (data.pending) return
+    if (locked || data.pending) return
     const item =
       unfinished(data).find((s) => matchesTimer(s, target))?.activity ??
       (typeof target === 'string' ? undefined : target)
@@ -106,7 +108,7 @@ export function useTimer(data: Journal) {
       const when = Date.now()
       if (d.timer?.id !== t?.id || dueDayEnd(d, when) !== undefined) return
       syncPomodoro(d, when)
-      if (d.timer) pauseTimer(d.timer, when)
+      togglePause(d, when)
     })
   const warning =
     pendingAction &&
@@ -123,6 +125,7 @@ export function useTimer(data: Journal) {
       if (dueDayEnd(d, when) !== undefined) return
       const session = unfinished(d).find((s) => s.id === id)
       if (!session || currentStep(session, when)?.index !== index) return
+      if (next && !hasOpenDay(d)) return
       if (next && index !== undefined) advanceStep(d, id, index, when)
       else finish(d, when, id)
     })
@@ -139,6 +142,7 @@ export function useTimer(data: Journal) {
   }
   const stop = () => t && end(t.id)
   return {
+    locked,
     seconds,
     step,
     completed,

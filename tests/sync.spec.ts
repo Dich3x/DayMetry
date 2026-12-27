@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, skipDayPrompts, type Page } from './day-setup'
 test('два устройства, разрыв связи, повтор запроса, конфликт и выбор версии', async ({
   browser,
   baseURL,
@@ -9,6 +9,7 @@ test('два устройства, разрыв связи, повтор зап�
   let fail = true
   const seen = new Set<string>()
   async function connect(page: Page) {
+    await skipDayPrompts(page)
     page.on('dialog', (d) => d.accept())
     await page.route('https://daymetry.test/**', async (route) => {
       const request = route.request()
