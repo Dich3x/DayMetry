@@ -12,6 +12,8 @@ import {
   duration,
   timerClock,
   timeLabel,
+  timerLabel,
+  type PomodoroPosition,
   groupOf,
   measurements,
   distribution,
@@ -43,6 +45,8 @@ export function Hero({
   start,
   active,
   seconds,
+  step,
+  next,
   paused,
   pause,
   stop,
@@ -52,6 +56,8 @@ export function Hero({
   start: (a: Activity) => void
   active?: Activity
   seconds: number
+  step?: PomodoroPosition
+  next: () => void
   paused: boolean
   pause: () => void
   stop: () => void
@@ -86,6 +92,7 @@ export function Hero({
     )
   const current = cards.length ? index % cards.length : 0
   const item = active ?? cards[current]
+  const fraction = step?.current.minutes ? step.elapsedMs / (step.current.minutes * 60000) : 0
   const move = (delta: number) =>
     cards.length > 1 && setIndex((current + delta + cards.length) % cards.length)
   return (
@@ -95,7 +102,7 @@ export function Hero({
         if (!active && ['ArrowLeft', 'ArrowRight'].includes(e.key)) move(e.key === 'ArrowLeft' ? -1 : 1)
       }}
       className="hero"
-      aria-label="Рекомендации"
+      aria-label={step ? 'Помодоро' : 'Рекомендации'}
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         const dx = touch.current - e.changedTouches[0].clientX
@@ -103,29 +110,68 @@ export function Hero({
       }}
     >
       <div className="flex items-center gap-2 font-semibold text-sm text-accent">
-        <Sparkles size={18} />
-        {active ? (paused ? 'На паузе' : 'Сейчас в работе') : 'Рекомендуем сейчас'}
+        {step ? <Clock3 size={18} /> : <Sparkles size={18} />}
+        {step ? (
+          <span>
+            {paused ? 'На паузе' : 'Помодоро'} · Круг {step.round} из {step.repeats} · Шаг {step.number}{' '}
+            из {step.size}
+          </span>
+        ) : active ? (
+          paused ? (
+            'На паузе'
+          ) : (
+            'Сейчас в работе'
+          )
+        ) : (
+          'Рекомендуем сейчас'
+        )}
       </div>
-      <h2 aria-live="polite">{item.title}</h2>
+      <h2 aria-live="polite">{step?.current.title ?? item.title}</h2>
       <div className="meta flex flex-wrap items-center gap-2">
         <SymbolIcon item={item} />
-        {groupOf(item).name}
-        {item.subject && <> · {item.subject}</>}
+        {step ? item.title : groupOf(item).name}
+        {!step && item.subject && <> · {item.subject}</>}
         <i />
         <Clock3 size={15} />
-        {timeLabel(item)}
+        {step ? timeLabel(step.current) : timerLabel(item)}
       </div>
+      {step && (
+        <div className="mt-4 max-w-md">
+          <div className="h-1 overflow-hidden rounded-full bg-[var(--line)]">
+            <div
+              className="h-full rounded-full bg-accent"
+              style={{ width: Math.min(1, (step.index + fraction) / step.total) * 100 + '%' }}
+            />
+          </div>
+          <div className="meta mt-2">
+            {step.next ? 'Затем — ' + step.next.title + ' · ' + timeLabel(step.next) : 'Последний шаг'}
+          </div>
+        </div>
+      )}
       {!active && cards[current].reason && <div className="text-xs mt-2">{cards[current].reason}</div>}
-      <div className="flex items-center gap-3 mt-6">
+      <div className={'flex items-center gap-3 mt-6' + (step ? ' flex-wrap' : '')}>
         {active ? (
           <>
-            <strong className="text-xl tabular-nums">{timerClock(seconds)}</strong>
+            <strong className="text-xl tabular-nums">
+              {timerClock(step ? Math.floor(step.elapsedMs / 1000) : seconds)}
+            </strong>
             <button className="round" onClick={pause} aria-label={paused ? 'Продолжить' : 'Пауза'}>
               {paused ? <Play /> : <Pause />}
             </button>
-            <button className="round" onClick={stop} aria-label="Остановить">
+            <button
+              className="round"
+              onClick={stop}
+              aria-label="Остановить"
+              title={step ? 'Завершить всё помодоро' : 'Остановить'}
+            >
               <Square />
             </button>
+            {step && (
+              <button className="primary" onClick={next}>
+                {step.next ? 'Далее' : 'Завершить'}
+                {step.next && <ArrowRight size={16} />}
+              </button>
+            )}
           </>
         ) : (
           <>

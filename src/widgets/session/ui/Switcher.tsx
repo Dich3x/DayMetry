@@ -2,7 +2,7 @@ import {
   activityFor,
   blocked,
   sameActivity,
-  timeLabel,
+  timerLabel,
   unfinished,
   type Activity,
   type Journal,
@@ -15,7 +15,7 @@ function Choice({ item }: { item: Activity }) {
       <Mark item={item} />
       <span className="min-w-0 text-left [overflow-wrap:anywhere]">
         <b>{item.title}</b>
-        <small>{[item.subject, timeLabel(item)].filter(Boolean).join(' · ')}</small>
+        <small>{[item.subject, timerLabel(item)].filter(Boolean).join(' · ')}</small>
       </span>
     </>
   )

@@ -23,8 +23,10 @@ export function Today({
   edit: (e: Entry) => void
   run: (t: Template) => void
 }) {
-  const { active } = timer
-  const progress = active && timeProgress(active, timer.seconds)
+  const { active, step } = timer
+  const progress = step
+    ? timeProgress(step.current, Math.floor(step.elapsedMs / 1000))
+    : active && timeProgress(active, timer.seconds)
   const canSwitch =
     active &&
     (data.pausedTimers.length > 0 ||

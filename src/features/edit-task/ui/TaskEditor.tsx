@@ -5,13 +5,14 @@ import {
   nextPriority,
   update,
   removeTask,
-  TimeFields,
+  updateSubtaskSteps,
   readTimeLimits,
   type Journal,
   type Task,
 } from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
+import { PomodoroFields, readPomodoro } from './PomodoroFields'
 function Select({
   name,
   label,
@@ -56,13 +57,17 @@ export function TaskEditor({
         e.preventDefault()
         const fd = new FormData(e.currentTarget)
         const fields = Object.fromEntries(fd)
+        const pomodoro = readPomodoro(fd)
         const result = task.safeParse({
           ...fields,
           ...readAppearance(fd),
           id: t?.id ?? crypto.randomUUID(),
           title: String(fields.title).trim(),
           rank: Number(fields.rank ?? 1),
-          ...readTimeLimits(fd),
+          ...(pomodoro
+            ? { minutes: t ? t.minutes : null, minMinutes: t?.minMinutes }
+            : readTimeLimits(fd)),
+          pomodoro,
           energy: Number(fields.energy ?? t?.energy ?? 5),
           focus: Number(fields.focus ?? t?.focus ?? 5),
           dependencies: fd.getAll('dependencies'),
@@ -74,6 +79,7 @@ export function TaskEditor({
           reason = taskError(d.tasks, item)
           if (reason) return
           d.tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
+          updateSubtaskSteps(d.tasks, item.id, item)
           for (const plan of d.plans) if (plan.task === item.id) plan.name = item.title
         })
         if (reason) return warn(reason)
@@ -182,7 +188,7 @@ export function TaskEditor({
           </label>
         )}
       </div>
-      <TimeFields initial={t} />
+      <PomodoroFields task={t} tasks={data.tasks} />
       <details>
         <summary>Зависимости и поля Notion</summary>
         <div className="stack my-3">

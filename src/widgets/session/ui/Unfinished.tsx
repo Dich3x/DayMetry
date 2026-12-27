@@ -1,5 +1,13 @@
 import { Pause, Play, Square } from 'lucide-react'
-import { elapsed, groupOf, timerClock, today, unfinished, type Journal } from '@/entities/journal'
+import {
+  currentStep,
+  elapsed,
+  groupOf,
+  timerClock,
+  today,
+  unfinished,
+  type Journal,
+} from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import type { useTimer } from './Sessions'
 
@@ -26,6 +34,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
           {items.map((t) => {
             const a = t.activity
             const current = t.id === data.timer?.id
+            const step = current ? timer.step : currentStep(t, Date.now())
             const running = current && !timer.paused
             const start = new Date(t.intervals[0][0])
             const seconds = current ? timer.seconds : Math.floor(elapsed(t, Date.now()) / 1000)
@@ -37,6 +46,11 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                 </span>
                 <div className="min-w-0 grow [overflow-wrap:anywhere]">
                   <b>{a.title}</b>
+                  {step && (
+                    <small>
+                      {step.current.title} · Круг {step.round}/{step.repeats}
+                    </small>
+                  )}
                   <small>
                     <span className={running ? 'text-accent' : ''}>{running ? 'Идёт' : 'На паузе'}</span>
                     {' · '}
@@ -46,6 +60,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                   </small>
                 </div>
                 <span className="text-[13px] font-medium tabular-nums sm:text-sm">
+                  {step && <small>Всего</small>}
                   {timerClock(seconds)}
                 </span>
                 <div className="flex shrink-0 items-center gap-1 sm:gap-4">

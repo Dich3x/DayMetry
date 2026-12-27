@@ -13,6 +13,9 @@ import {
   dueDayEnd,
   elapsed,
   belowMinimum,
+  currentStep,
+  syncPomodoro,
+  advanceStep,
   reachedMaximum,
   matchesTimer,
   timerClock,
@@ -32,13 +35,17 @@ import { useNavigate } from 'react-router-dom'
 import { Survey, commitSurvey } from '@/features/check-in'
 import { Modal } from '@/shared/ui/Modal'
 
+type TimerAction = { id: string; index?: number; next: boolean }
+
 export function useTimer(data: Journal) {
   const [now, tick] = useState(Date.now())
   const [switching, select] = useState(false)
-  const [warningId, setWarningId] = useState<string>()
+  const [pendingAction, setAction] = useState<TimerAction>()
+  const [completed, setCompleted] = useState<string>()
   const t = data.timer
   const seconds = t ? Math.floor(elapsed(t, now) / 1000) : 0
-  const over = t && reachedMaximum(t, now)
+  const step = t && currentStep(t, now)
+  const due = step ? step.index !== (t?.step?.index ?? 0) : t && !t.notified && reachedMaximum(t, now)
   const navigate = useNavigate()
   useEffect(() => {
     if (!t) return
@@ -46,36 +53,45 @@ export function useTimer(data: Journal) {
     return () => clearInterval(id)
   }, [t])
   useEffect(() => {
-    if (!over || t?.notified || dueDayEnd(data, Date.now()) !== undefined) return
-    let send = false
+    if (!due || dueDayEnd(data, Date.now()) !== undefined) return
+    let message: string | undefined
     void update((d) => {
-      if (d.timer && d.timer.id === t?.id && !d.timer.notified && reachedMaximum(d.timer, Date.now())) {
+      const when = Date.now()
+      if (!d.timer || d.timer.id !== t?.id || dueDayEnd(d, when) !== undefined) return
+      if (d.timer.activity.pomodoro) {
+        message = syncPomodoro(d, when)
+      } else if (!d.timer.notified && reachedMaximum(d.timer, when)) {
         d.timer.notified = true
-        send = true
+        message = 'Пора остановиться. Таймер продолжает идти.'
       }
     }).then(async () => {
+      if (message && step?.complete) setCompleted(t?.activity.title)
       if (
-        send &&
+        message &&
         'Notification' in window &&
         Notification.permission === 'granted' &&
         'serviceWorker' in navigator
       ) {
-        const registration = await navigator.serviceWorker.getRegistration()
-        await registration?.showNotification('Время вышло', {
-          body: 'Пора остановиться. Таймер продолжает идти.',
-        })
+        try {
+          const registration = await navigator.serviceWorker.getRegistration()
+          await registration?.showNotification(step ? 'Помодоро' : 'Время вышло', { body: message })
+        } catch {
+          // The in-app timer still shows the new step if system notifications are unavailable.
+        }
       }
     })
-  }, [over, t?.notified, t?.id])
+  }, [due, step?.index, t?.id])
   useEffect(() => {
     if (!t) select(false)
+    else setCompleted(undefined)
   }, [t])
   function start(target: Activity | string) {
     if (data.pending) return
     const item =
       unfinished(data).find((s) => matchesTimer(s, target))?.activity ??
       (typeof target === 'string' ? undefined : target)
-    if (item?.minutes && 'Notification' in window && Notification.permission === 'default')
+    const timed = item?.minutes || item?.pomodoro?.steps.some((s) => s.minutes !== null)
+    if (timed && 'Notification' in window && Notification.permission === 'default')
       void Notification.requestPermission()
     void update((d) => {
       if (d.timer?.id !== t?.id || dueDayEnd(d, Date.now()) !== undefined) return
@@ -87,22 +103,47 @@ export function useTimer(data: Journal) {
   }
   const pause = () =>
     update((d) => {
-      if (d.timer && d.timer.id === t?.id) pauseTimer(d.timer, Date.now())
+      const when = Date.now()
+      if (d.timer?.id !== t?.id || dueDayEnd(d, when) !== undefined) return
+      syncPomodoro(d, when)
+      if (d.timer) pauseTimer(d.timer, when)
     })
-  const warning = warningId ? unfinished(data).find((s) => s.id === warningId) : undefined
-  function complete(id: string) {
-    setWarningId(undefined)
-    void update((d) => finish(d, Date.now(), id))
+  const warning =
+    pendingAction &&
+    unfinished(data).find(
+      (s) =>
+        s.id === pendingAction.id &&
+        currentStep(s, now)?.index === pendingAction.index &&
+        (!pendingAction.next || s.id === t?.id),
+    )
+  function complete({ id, index, next }: TimerAction) {
+    setAction(undefined)
+    void update((d) => {
+      const when = Date.now()
+      if (dueDayEnd(d, when) !== undefined) return
+      const session = unfinished(d).find((s) => s.id === id)
+      if (!session || currentStep(session, when)?.index !== index) return
+      if (next && index !== undefined) advanceStep(d, id, index, when)
+      else finish(d, when, id)
+    })
   }
-  function end(id: string) {
+  function end(id: string, next = false) {
     const session = unfinished(data).find((s) => s.id === id)
     if (!session) return
-    if (belowMinimum(session, Date.now())) setWarningId(id)
-    else complete(id)
+    const when = Date.now()
+    const position = currentStep(session, when)
+    if (position?.complete || (id === t?.id && position?.index !== step?.index)) return
+    const action = { id, index: position?.index, next: next && !!position?.next }
+    if (belowMinimum(session, when) || (position?.next && !next)) setAction(action)
+    else complete(action)
   }
   const stop = () => t && end(t.id)
   return {
     seconds,
+    step,
+    completed,
+    dismissCompletion: () => setCompleted(undefined),
+    next: () => t && end(t.id, true),
     start,
     active: t?.activity,
     paused: t?.intervals.at(-1)?.[1] !== null,
@@ -112,29 +153,43 @@ export function useTimer(data: Journal) {
     switching,
     select,
     warning,
-    cancelWarning: () => setWarningId(undefined),
-    confirmWarning: () => warning && complete(warning.id),
+    advancing: pendingAction?.next,
+    cancelWarning: () => setAction(undefined),
+    confirmWarning: () => warning && pendingAction && complete(pendingAction),
   }
 }
 
 export function EarlyFinish({ timer }: { timer: ReturnType<typeof useTimer> }) {
-  const { warning, cancelWarning, confirmWarning } = timer
+  const { warning, advancing, cancelWarning, confirmWarning } = timer
   if (!warning) return null
   const now = Date.now()
   const early = belowMinimum(warning, now)
+  const step = currentStep(warning, now)
+  const item = step?.current ?? warning.activity
+  const stopSequence = step?.next && !advancing
+  const title = early
+    ? 'Минимум не достигнут'
+    : stopSequence
+      ? 'Завершить помодоро?'
+      : 'Минимум достигнут'
   return (
-    <Modal title={early ? 'Минимум не достигнут' : 'Минимум достигнут'} close={cancelWarning}>
+    <Modal title={title} close={cancelWarning}>
       <div className="stack">
         <p className="[overflow-wrap:anywhere]">
-          «{warning.activity.title}» · минимум {warning.activity.minMinutes} мин
+          «{item.title}»{item.minMinutes && ' · минимум ' + item.minMinutes + ' мин'}
         </p>
-        <p>Время без пауз — {timerClock(Math.floor(elapsed(warning, now) / 1000))}</p>
+        <p>
+          Время без пауз — {timerClock(Math.floor((step?.elapsedMs ?? elapsed(warning, now)) / 1000))}
+        </p>
+        {stopSequence && (
+          <p>Таймер «{warning.activity.title}» сохранит общее время. Оставшиеся шаги будут пропущены.</p>
+        )}
         <div className="flex flex-wrap gap-3">
           <button className="secondary" onClick={cancelWarning}>
             Отмена
           </button>
           <button className="primary" onClick={confirmWarning}>
-            {early ? 'Всё равно завершить' : 'Завершить'}
+            {advancing ? 'Перейти дальше' : early ? 'Всё равно завершить' : 'Завершить'}
           </button>
         </div>
       </div>

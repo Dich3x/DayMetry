@@ -17,16 +17,27 @@ const hints = {
   none: 'Таймер считает только затраченное время.',
 }
 
-export function readTimeLimits(fd: FormData): TimeLimits {
-  const mode = fd.get('timeMode')
-  const amount = Number(fd.get('minutes'))
+export function readTimeLimits(fd: FormData, prefix = ''): TimeLimits {
+  const mode = fd.get(prefix + 'timeMode')
+  const amount = Number(fd.get(prefix + 'minutes'))
   if (mode === 'none') return { minutes: null, minMinutes: undefined }
   if (mode === 'minimum') return { minutes: null, minMinutes: amount }
   if (mode === 'exact') return { minutes: amount, minMinutes: amount }
-  return { minutes: amount, minMinutes: mode === 'range' ? Number(fd.get('minMinutes')) : undefined }
+  return {
+    minutes: amount,
+    minMinutes: mode === 'range' ? Number(fd.get(prefix + 'minMinutes')) : undefined,
+  }
 }
 
-export function TimeFields({ initial, max }: { initial?: TimeLimits; max?: number }) {
+export function TimeFields({
+  initial,
+  max,
+  prefix = '',
+}: {
+  initial?: TimeLimits
+  max?: number
+  prefix?: string
+}) {
   const [mode, setMode] = useState<keyof typeof modes>(initial ? timeMode(initial) : 'maximum')
   const [amount, setAmount] = useState(String(initial?.minutes ?? initial?.minMinutes ?? 30))
   const [minimum, setMinimum] = useState(String(initial?.minMinutes ?? 15))
@@ -38,7 +49,7 @@ export function TimeFields({ initial, max }: { initial?: TimeLimits; max?: numbe
         <label>
           Режим времени
           <select
-            name="timeMode"
+            name={prefix + 'timeMode'}
             value={mode}
             onChange={(e) => {
               const next = e.target.value as keyof typeof modes
@@ -64,7 +75,7 @@ export function TimeFields({ initial, max }: { initial?: TimeLimits; max?: numbe
             Минимум, мин
             <input
               required
-              name="minMinutes"
+              name={prefix + 'minMinutes'}
               type="number"
               min={1}
               max={max}
@@ -78,7 +89,7 @@ export function TimeFields({ initial, max }: { initial?: TimeLimits; max?: numbe
             {mode === 'minimum' ? 'Минимум' : mode === 'exact' ? 'Длительность' : 'Максимум'}, мин
             <input
               required
-              name="minutes"
+              name={prefix + 'minutes'}
               type="number"
               min={range ? Number(minimum) || 1 : 1}
               max={max}
@@ -93,7 +104,7 @@ export function TimeFields({ initial, max }: { initial?: TimeLimits; max?: numbe
           Максимум не может быть меньше минимума.
         </small>
       ) : (
-        <small className="mt-2">{hints[mode]}</small>
+        !prefix && <small className="mt-2">{hints[mode]}</small>
       )}
     </div>
   )

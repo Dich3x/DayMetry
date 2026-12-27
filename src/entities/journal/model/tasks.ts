@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { type Journal, type Activity } from './schema'
 import { liveActivities } from './activities'
 import { timeLimits } from './timeLimits'
+import { pomodoro } from './pomodoro'
 export const project = z.object({
   ...appearance,
   id: z.string(),
@@ -14,6 +15,7 @@ export const project = z.object({
   until: z.string(),
 })
 export const task = timeLimits.safeExtend({
+  pomodoro: pomodoro.optional(),
   ...appearance,
   id: z.string(),
   code: z.string(),
@@ -49,7 +51,19 @@ export const task = timeLimits.safeExtend({
 })
 export type Task = z.infer<typeof task>
 export type Project = z.infer<typeof project>
+// Keep the sequence usable when a child is renamed, moved or deleted.
+export function updateSubtaskSteps(tasks: Task[], id: string, child?: Task) {
+  for (const parent of tasks) {
+    for (const step of parent.pomodoro?.steps ?? []) {
+      if (step.subtaskId !== id) continue
+      if (child?.parent === parent.id) step.title = child.title
+      else delete step.subtaskId
+    }
+  }
+}
+
 export function removeTask(data: Journal, id: string) {
+  updateSubtaskSteps(data.tasks, id)
   data.tasks = data.tasks.filter((t) => t.id !== id)
   for (const task of data.tasks) {
     if (task.parent === id) task.parent = ''
@@ -79,8 +93,9 @@ export function activityFor(d: Journal, t: Task): Activity {
     color: t.color ?? a?.color,
     title: t.title,
     subject: project?.name || a?.title || '',
-    minutes: t.minutes,
-    minMinutes: t.minMinutes,
+    minutes: t.pomodoro ? null : t.minutes,
+    minMinutes: t.pomodoro ? undefined : t.minMinutes,
+    pomodoro: t.pomodoro,
     taskId: t.id,
   }
 }

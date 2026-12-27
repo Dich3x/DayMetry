@@ -14,6 +14,7 @@ import {
   activityFor,
   update,
   timeLabel,
+  timerLabel,
 } from '@/entities/journal'
 
 export type TaskListProps = {
@@ -156,7 +157,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                     data.tasks.find((x) => x.id === t.parent)?.title,
                     t.status,
                     paused ? 'На паузе' : '',
-                    timeLabel(t),
+                    timerLabel(t),
                     t.due,
                   ]
                     .filter(Boolean)
@@ -188,7 +189,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         <Modal title={details.title} close={() => select('')}>
           <div className="stack">
             <p>
-              {[details.code, details.status, details.importance, details.mode, timeLabel(details)]
+              {[details.code, details.status, details.importance, details.mode, timerLabel(details)]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -204,6 +205,15 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {details.pomodoro && (
+              <ol className="list-decimal pl-5">
+                {details.pomodoro.steps.map((s, i) => (
+                  <li key={i}>
+                    {s.title} · {timeLabel(s)}
+                  </li>
+                ))}
+              </ol>
+            )}
             {details.dependencies.length > 0 && (
               <p>
                 Сначала завершить —{' '}

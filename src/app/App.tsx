@@ -123,9 +123,21 @@ function JournalApp({ data }: { data: Journal }) {
             </button>
           )}
         </header>
+        {!active && timer.completed && (
+          <div className="heading mb-4 rounded-xl bg-[var(--tint)] px-4 py-3" role="status">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              Помодоро завершено · {timer.completed}
+            </span>
+            <button className="link" onClick={timer.dismissCompletion}>
+              Скрыть
+            </button>
+          </div>
+        )}
         {active && path !== '/' && (
           <Link className="link mb-4" to="/">
-            {active.title} · {Math.floor(timer.seconds / 60)} мин · К таймеру
+            {active.title}
+            {timer.step && ' · ' + timer.step.current.title} · {Math.floor(timer.seconds / 60)} мин · К
+            таймеру
           </Link>
         )}
         {!active && data.pausedTimers.length > 0 && path !== '/' && (

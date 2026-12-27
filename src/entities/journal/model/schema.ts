@@ -5,9 +5,11 @@ import { plan, goal } from './plans'
 import { task, project } from './tasks'
 import { daySchema } from './day'
 import { timeLimits } from './timeLimits'
+import { pomodoro, stepCursor } from './pomodoro'
 import { observation, template } from './survey'
 import { z } from 'zod'
 export const activity = timeLimits.safeExtend({
+  pomodoro: pomodoro.optional(),
   taskId: z.string().optional(),
   importance: task.shape.importance.optional(),
   title: z.string().min(1),
@@ -23,7 +25,17 @@ export const activity = timeLimits.safeExtend({
 })
 const intervals = z.array(z.tuple([z.number(), z.number().nullable()])).min(1)
 const timer = z
-  .object({ id: z.string().min(1).optional(), activity, intervals, notified: z.boolean() })
+  .object({
+    id: z.string().min(1).optional(),
+    activity,
+    intervals,
+    notified: z.boolean(),
+    step: stepCursor.optional(),
+  })
+  .refine(
+    ({ step, activity: a }) =>
+      !step || (a.pomodoro && step.index < a.pomodoro.steps.length * a.pomodoro.repeats),
+  )
   // Timers created before switching was supported have no ID. Reads must agree across tabs.
   .transform((t) => ({ ...t, id: t.id ?? 'legacy-' + t.intervals[0][0] }))
 const surveyRef = z.object({ id: z.string(), version: z.string() })

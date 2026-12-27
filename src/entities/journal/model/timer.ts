@@ -2,6 +2,7 @@ import { type Activity, type Journal } from './schema'
 import { minutesOfDay } from './activities'
 import { today } from './day'
 import { latest } from './survey'
+import { positionAt } from './pomodoro'
 export type Timer = NonNullable<Journal['timer']>
 
 export function unfinished(data: Journal) {
@@ -20,7 +21,14 @@ export function elapsed(t: Timer, now: number) {
   return t.intervals.reduce((sum, [start, end]) => sum + Math.max(0, (end ?? now) - start), 0)
 }
 
+export function currentStep(t: Timer, now: number) {
+  const plan = t.activity.pomodoro
+  if (plan) return positionAt(plan, elapsed(t, now), t.step)
+}
+
 export function belowMinimum(t: Timer, now: number) {
+  const step = currentStep(t, now)
+  if (step) return !step.complete && step.elapsedMs < (step.current.minMinutes ?? 0) * 60000
   return elapsed(t, now) < (t.activity.minMinutes ?? 0) * 60000
 }
 
@@ -36,8 +44,37 @@ export function timerClock(seconds: number) {
 
 export function begin(d: Journal, a: Activity, now: number) {
   if (d.timer || d.pending) return
-  d.timer = { id: crypto.randomUUID(), activity: a, intervals: [[now, null]], notified: false }
+  d.timer = {
+    id: crypto.randomUUID(),
+    activity: structuredClone(a),
+    intervals: [[now, null]],
+    notified: false,
+  }
 }
+
+// Recheck the live cursor in the write transaction so only one tab announces a change.
+export function syncPomodoro(d: Journal, now: number) {
+  const t = d.timer
+  if (!t) return
+  const step = currentStep(t, now)
+  if (!step || step.index === (t.step?.index ?? 0)) return
+  if (step.complete) {
+    finish(d, now, t.id)
+    return 'Завершено · ' + t.activity.title
+  }
+  t.step = { index: step.index, startMs: step.startMs }
+  return 'Круг ' + step.round + ' из ' + step.repeats + ' · ' + step.current.title
+}
+
+export function advanceStep(d: Journal, id: string, index: number, now: number) {
+  const t = d.timer
+  if (!t || t.id !== id) return
+  const step = currentStep(t, now)
+  if (!step || step.complete || step.index !== index) return
+  if (!step.next) return finish(d, now, id)
+  t.step = { index: index + 1, startMs: elapsed(t, now) }
+}
+
 export function pauseTimer(t: Timer, now: number) {
   const last = t.intervals.at(-1)!
   if (last[1] === null) last[1] = now
@@ -46,6 +83,7 @@ export function pauseTimer(t: Timer, now: number) {
 
 // An explicit timer ID resumes that exact session, even if its catalog item was deleted.
 export function switchTimer(d: Journal, target: Activity | string, now: number) {
+  syncPomodoro(d, now)
   if (d.pending) return
   if (d.timer && matchesTimer(d.timer, target)) {
     if (d.timer.intervals.at(-1)![1] !== null) pauseTimer(d.timer, now)
@@ -94,7 +132,10 @@ export function finish(d: Journal, now: number, timerId = d.timer?.id) {
   const t = unfinished(d).find((item) => item.id === timerId)
   if (!t) return
   const last = t.intervals.at(-1)!
-  if (last[1] === null) last[1] = now
+  // On late wake-up the last timed step may have ended before now or the scheduled day end.
+  const step = currentStep(t, now)
+  const excess = step?.complete ? elapsed(t, now) - step.startMs : 0
+  if (last[1] === null) last[1] = Math.max(last[0], now - excess)
   const start = new Date(t.intervals[0][0])
   const id = crypto.randomUUID()
   d.entries.push({
