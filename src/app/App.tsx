@@ -1,6 +1,7 @@
 import { Switcher, FinishForm, SessionForm, SessionDetails, useTimer } from '@/widgets/session'
 import { Today } from '@/pages/today'
-import { Navigation, Theme, pages } from './Navigation'
+import { Navigation, pages } from './Navigation'
+import { Theme } from './Theme'
 import { Modal } from '../shared/ui/Modal'
 import { EditingContext } from '@/shared/lib/editing'
 import { Plus } from 'lucide-react'
@@ -145,7 +146,7 @@ function JournalApp({ data }: { data: Journal }) {
       </main>
       {modal && (
         <Modal title={modal} close={close}>
-          {editing && !form && ['Начать день', 'Завершить день'].includes(modal) && (
+          {!form && ['Начать день', 'Завершить день'].includes(modal) && (
             <DayForm data={data} close={close} />
           )}
           {form && (

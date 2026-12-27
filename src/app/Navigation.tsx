@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Modal } from '../shared/ui/Modal'
 import { useEditing } from '@/shared/lib/editing'
@@ -12,9 +12,6 @@ import {
   Settings,
   ListChecks,
   PanelsTopLeft,
-  Moon,
-  Sun,
-  Monitor,
   Ellipsis,
   Eye,
   Pencil,
@@ -30,40 +27,7 @@ export const pages = [
   ['/projects', 'Проекты', Folders],
   ['/settings', 'Настройки', Settings],
 ] as const
-const themes = [
-  ['light', 'Светлая', Sun],
-  ['system', 'Системная', Monitor],
-  ['dark', 'Тёмная', Moon],
-] as const
 
-export function Theme() {
-  const [theme, set] = useState(localStorage.getItem('theme') || 'system')
-  useEffect(() => {
-    const sync = () => set(localStorage.getItem('theme') || 'system')
-    window.addEventListener('theme-change', sync)
-    return () => window.removeEventListener('theme-change', sync)
-  }, [])
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('theme', theme)
-    window.dispatchEvent(new Event('theme-change'))
-  }, [theme])
-  return (
-    <div className="themes">
-      {themes.map(([key, name, Icon]) => (
-        <button
-          key={key}
-          title={name}
-          aria-label={name}
-          aria-pressed={key === theme}
-          onClick={() => set(key)}
-        >
-          <Icon size={17} />
-        </button>
-      ))}
-    </div>
-  )
-}
 export function Navigation({ changeMode }: { changeMode: (editing: boolean) => void }) {
   const editing = useEditing()
   const modes = (
@@ -93,10 +57,7 @@ export function Navigation({ changeMode }: { changeMode: (editing: boolean) => v
         </Link>
         {modes}
         <nav>{nav.slice(0, -1)}</nav>
-        <div className="mt-auto">
-          <nav>{nav.at(-1)}</nav>
-          <Theme />
-        </div>
+        <nav className="mt-auto">{nav.at(-1)}</nav>
       </aside>
       <nav className="mobile">
         {nav.filter((_, i) => mobile.has(pages[i][0]))}
@@ -117,7 +78,6 @@ export function Navigation({ changeMode }: { changeMode: (editing: boolean) => v
         <Modal close={() => set(false)} title="Ещё">
           {modes}
           <nav>{nav.filter((_, i) => !mobile.has(pages[i][0]))}</nav>
-          <Theme />
         </Modal>
       )}
     </>

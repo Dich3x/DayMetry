@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useEditing } from '@/shared/lib/editing'
 import { Sunrise, Moon } from 'lucide-react'
 import {
   local,
@@ -195,10 +194,8 @@ export function DayForm({
   )
 }
 export function DayStrip({ data, open, busy }: { data: Journal; open: () => void; busy: boolean }) {
-  const editing = useEditing()
   const last = data.days.at(-1)
   const ending = last && !last.end
-  if (!editing && !ending && last?.date !== local().slice(0, 10)) return null
   if (last?.end && last.date === local().slice(0, 10))
     return <div className="panel box mb-4">День завершён · Отбой в {last.end.slice(-5)}</div>
   const now = local().slice(-5)
@@ -214,11 +211,9 @@ export function DayStrip({ data, open, busy }: { data: Journal; open: () => void
           : 'Как спалось?'}
         {due && now >= due && <b> · По расписанию {due}</b>}
       </span>
-      {editing && (
-        <button className="link" onClick={open} disabled={!!ending && busy}>
-          {ending ? (busy ? 'Сначала остановите таймер' : 'Завершить день') : 'Начать день'}
-        </button>
-      )}
+      <button className="link" onClick={open} disabled={!!ending && busy}>
+        {ending ? (busy ? 'Сначала остановите таймер' : 'Завершить день') : 'Начать день'}
+      </button>
     </section>
   )
 }

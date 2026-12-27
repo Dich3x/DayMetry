@@ -5,6 +5,8 @@ import '@fontsource-variable/inter'
 import './styles.css'
 import App from './App'
 
+document.documentElement.dataset.theme = localStorage.getItem('theme') || 'system'
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>

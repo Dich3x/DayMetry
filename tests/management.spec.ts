@@ -1,6 +1,30 @@
 import { test, expect } from '@playwright/test'
 import { createActivity, createMetricSet, recordSession } from './sessions'
 
+test('в чтении можно начать и завершить день, но нельзя править его в календаре', async ({ page }) => {
+  await createActivity(page, 'Прогулка')
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Чтение', exact: true }).click()
+  await page.getByRole('button', { name: 'Начать день' }).click()
+  await page.getByLabel('Сон вручную, ч').fill('7.5')
+  const save = page.getByRole('dialog').getByRole('button', { name: 'Сохранить' })
+  await save.click()
+  await expect(page.getByText(/Сон 7 ч 30 мин/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  await page.getByLabel('Пауза').click()
+  await expect(page.getByRole('button', { name: 'Сначала остановите таймер' })).toBeDisabled()
+  await page.getByLabel('Остановить', { exact: true }).click()
+  await page.getByRole('button', { name: 'Завершить день' }).click()
+  await save.click()
+  await expect(page.getByText(/День завершён/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/День завершён/)).toBeVisible()
+  await page.goto('./#/calendar')
+  await expect(page.getByText(/Сон 7 ч 30 мин/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Изменить запись дня' })).toHaveCount(0)
+})
+
 test('чтение сохраняется, защищает прямые ссылки и оставляет таймер и замеры', async ({ page }) => {
   await createMetricSet(page)
   await createActivity(page, 'Прогулка', 'Самооценка')
