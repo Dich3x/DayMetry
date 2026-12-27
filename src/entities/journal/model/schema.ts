@@ -23,12 +23,20 @@ export const activity = timeLimits.safeExtend({
   extraGroups: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   groupColor: z.string().optional(),
 })
-const intervals = z.array(z.tuple([z.number(), z.number().nullable()])).min(1)
+const intervals = z.array(z.tuple([z.number(), z.number().nullable()]))
 const timer = z
   .object({
     id: z.string().min(1).optional(),
     activity,
     intervals,
+    // At bedtime only the clock and the reference for a later survey carry over.
+    carry: z
+      .object({
+        startedAt: z.number(),
+        elapsedMs: z.number().nonnegative(),
+        entryId: z.string().optional(),
+      })
+      .optional(),
     notified: z.boolean(),
     step: stepCursor.optional(),
   })
@@ -36,12 +44,13 @@ const timer = z
     ({ step, activity: a }) =>
       !step || (a.pomodoro && step.index < a.pomodoro.steps.length * a.pomodoro.repeats),
   )
+  .refine((t) => t.intervals.length > 0 || !!(t.id && t.carry))
   // Timers created before switching was supported have no ID. Reads must agree across tabs.
   .transform((t) => ({ ...t, id: t.id ?? 'legacy-' + t.intervals[0][0] }))
 const surveyRef = z.object({ id: z.string(), version: z.string() })
 export const entry = z.object({
   links: z.record(z.string(), z.string()).optional(),
-  intervals: intervals.optional(),
+  intervals: intervals.min(1).optional(),
   note: z.string().optional(),
   id: z.string(),
   activity,
@@ -60,7 +69,7 @@ const journal = z.object({
   tasks: z.array(task).default([]),
   projects: z.array(project).default([]),
   projectPages: z.array(documentSchema).default([]),
-  timer: timer.optional(),
+  timer: timer.refine((t) => t.intervals.length > 0).optional(),
   pausedTimers: z.array(timer.refine((t) => t.intervals.every(([, end]) => end !== null))).default([]),
   pending: surveyRef
     .extend({ next: activity.optional(), queue: z.array(surveyRef).optional() })

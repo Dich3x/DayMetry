@@ -142,7 +142,7 @@ function JournalApp({ data }: { data: Journal }) {
         )}
         {!active && data.pausedTimers.length > 0 && path !== '/' && (
           <Link className="link mb-4" to="/">
-            На паузе · {data.pausedTimers.length} · К начатым занятиям
+            На паузе · {data.pausedTimers.length} · К таймерам
           </Link>
         )}
         <DayStrip data={data} open={open} reminder={reminder} showDay={path === '/'} />

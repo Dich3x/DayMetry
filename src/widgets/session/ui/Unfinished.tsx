@@ -4,6 +4,7 @@ import {
   elapsed,
   groupOf,
   timerClock,
+  timerStart,
   today,
   unfinished,
   type Journal,
@@ -20,7 +21,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
     { title: 'Начатые ранее', earlier: true },
   ]
   return groups.map(({ title, earlier }) => {
-    const items = rows.filter((t) => (today(new Date(t.intervals[0][0])) !== date) === earlier)
+    const items = rows.filter((t) => (today(new Date(timerStart(t))) !== date) === earlier)
     if (!items.length) return null
     return (
       <section key={title} aria-label={title} className="panel box mt-4">
@@ -36,9 +37,10 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
             const current = t.id === data.timer?.id
             const step = current ? timer.step : currentStep(t, Date.now())
             const running = current && !timer.paused
-            const start = new Date(t.intervals[0][0])
+            const start = new Date(timerStart(t))
             const seconds = current ? timer.seconds : Math.floor(elapsed(t, Date.now()) / 1000)
             const action = running ? 'Приостановить' : 'Продолжить'
+            const stop = a.taskId ? 'Остановить таймер' : 'Завершить'
             return (
               <li key={t.id} className="flex items-center gap-2 py-3 last:pb-0 sm:gap-4">
                 <span className="symbol" style={{ color: a.color ?? groupOf(a).color }}>
@@ -52,6 +54,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                     </small>
                   )}
                   <small>
+                    {a.taskId && 'Задача · '}
                     <span className={running ? 'text-accent' : ''}>{running ? 'Идёт' : 'На паузе'}</span>
                     {' · '}
                     {earlier && start.toLocaleDateString('ru', { day: 'numeric', month: 'short' }) + ' '}
@@ -75,12 +78,12 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                   </button>
                   <button
                     className="link size-10 sm:w-auto"
-                    title="Завершить"
-                    aria-label={'Завершить ' + a.title}
+                    title={stop}
+                    aria-label={stop + ' ' + a.title}
                     onClick={() => timer.end(t.id)}
                   >
                     <Square size={16} />
-                    <span className="hidden sm:inline">Завершить</span>
+                    <span className="hidden sm:inline">{stop}</span>
                   </button>
                 </div>
               </li>

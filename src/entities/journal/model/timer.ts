@@ -17,8 +17,16 @@ export function matchesTimer(t: Timer, target: Activity | string) {
   return typeof target === 'string' ? t.id === target : sameActivity(t.activity, target)
 }
 
+export function timerStart(t: Timer) {
+  return t.carry?.startedAt ?? t.intervals[0][0]
+}
+
+export function intervalTime(intervals: Timer['intervals'], now: number) {
+  return intervals.reduce((sum, [start, end]) => sum + Math.max(0, (end ?? now) - start), 0)
+}
+
 export function elapsed(t: Timer, now: number) {
-  return t.intervals.reduce((sum, [start, end]) => sum + Math.max(0, (end ?? now) - start), 0)
+  return (t.carry?.elapsedMs ?? 0) + intervalTime(t.intervals, now)
 }
 
 export function currentStep(t: Timer, now: number) {
@@ -130,26 +138,61 @@ export function advanceSurvey(d: Journal, now: number) {
   if (pending.next) switchTimer(d, pending.next, now)
 }
 
-export function finish(d: Journal, now: number, timerId = d.timer?.id) {
-  const t = unfinished(d).find((item) => item.id === timerId)
-  if (!t) return
-  const last = t.intervals.at(-1)!
+// Save just the intervals since the previous day end. A parked timer may have none.
+function recordIntervals(d: Journal, t: Timer, now: number, atDayEnd = false) {
+  const last = t.intervals.at(-1)
   // On late wake-up the last timed step may have ended before now or the scheduled day end.
   const step = currentStep(t, now)
   const excess = step?.complete ? elapsed(t, now) - step.startMs : 0
-  if (last[1] === null) last[1] = Math.max(last[0], now - excess)
+  if (last?.[1] === null) last[1] = Math.max(last[0], now - excess)
+  const ms = intervalTime(t.intervals, now)
+  if (!ms && (atDayEnd || t.carry)) {
+    // The last day's entry may have been deleted while the timer was parked.
+    return d.entries.find((e) => e.id === t.carry?.entryId)?.id
+  }
   const start = new Date(t.intervals[0][0])
   const id = crypto.randomUUID()
   d.entries.push({
     id,
     date: today(start),
     start: minutesOfDay(start),
-    duration: Math.max(1, Math.round(elapsed(t, now) / 60000)),
-    activity: t.activity,
+    duration: Math.max(1, Math.round(ms / 60000)),
+    activity: structuredClone(t.activity),
     links: t.activity.taskId ? { [t.activity.taskId]: 'В работе' } : undefined,
     intervals: t.intervals,
   })
-  ask(d, id, t.activity)
+  return id
+}
+
+export function finish(d: Journal, now: number, timerId = d.timer?.id) {
+  const t = unfinished(d).find((item) => item.id === timerId)
+  if (!t) return
+  const id = recordIntervals(d, t, now)
+  if (id) ask(d, id, t.activity)
   if (t === d.timer) delete d.timer
   else d.pausedTimers = d.pausedTimers.filter((item) => item !== t)
+}
+
+export function hasUnfinishedActivities(d: Journal) {
+  return unfinished(d).some((t) => !t.activity.taskId)
+}
+
+export function closeDayTimers(d: Journal, end: number) {
+  // A Pomodoro that ran out before bedtime finishes at its own deadline.
+  syncPomodoro(d, end)
+  for (const t of unfinished(d)) {
+    if (!t.activity.taskId) {
+      finish(d, end, t.id)
+      continue
+    }
+    if (!t.intervals.length) continue
+    const entryId = recordIntervals(d, t, end, true)
+    t.carry = { startedAt: timerStart(t), elapsedMs: elapsed(t, end), entryId }
+    t.intervals = []
+    if (t === d.timer) {
+      d.pausedTimers.unshift(t)
+      delete d.timer
+    }
+  }
+  if (d.pending) delete d.pending.next
 }

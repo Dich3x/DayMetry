@@ -4,7 +4,8 @@ import {
   local,
   sleepMinutes,
   duration,
-  unfinished,
+  closeDayTimers,
+  hasUnfinishedActivities,
   today,
   update,
   type Journal,
@@ -52,7 +53,7 @@ export function DayForm({
   const otherDays = data.days.filter((d) => d !== initial)
   const needsEnd = otherDays.some((d) => d.date > date)
   const closing = !!ending || (!!calendarDate && !!end && (initial ? !initial.end : date === today()))
-  const timerBlocksEnd = closing && unfinished(data).length > 0
+  const timerBlocksEnd = closing && hasUnfinishedActivities(data)
   const error = ending
     ? timerBlocksEnd || end < ending.woke
     : !woke ||
@@ -64,7 +65,13 @@ export function DayForm({
       otherDays.some((d) => d.date === date || (!d.end && d.date < date))
   async function save(o?: Observation) {
     await update((d) => {
-      if (closing && unfinished(d).length) return
+      if (closing) {
+        if (hasUnfinishedActivities(d)) return
+        const open = ending ?? initial
+        if (open && !d.days.some((item) => item.date === open.date && !item.end)) return
+        const now = new Date()
+        closeDayTimers(d, end < local(now) ? Date.parse(end) : now.getTime())
+      }
       if (ending) {
         const day = d.days.find((item) => item.date === ending.date)
         if (!day) return
@@ -168,6 +175,11 @@ export function DayForm({
           </select>
         </label>
       )}
+      {closing && !timerBlocksEnd && (data.timer || data.pausedTimers.length > 0) && (
+        <small>
+          Время работы сохранится. Таймеры задач встанут на паузу. Продолжить работу можно в «Задачах».
+        </small>
+      )}
       {error && (
         <p role="alert">
           {timerBlocksEnd
@@ -227,7 +239,7 @@ export function DayStrip({
       </div>
     )
   const action = ending ? 'Завершить день' : 'Начать день'
-  const busy = !!ending && unfinished(data).length > 0
+  const busy = !!ending && hasUnfinishedActivities(data)
   return (
     <section
       className={`panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 ${
@@ -251,7 +263,7 @@ export function DayStrip({
       <div className="flex items-center gap-3">
         <button className="link day-action" onClick={() => open(action)} disabled={busy}>
           {busy
-            ? data.pausedTimers.length
+            ? data.pausedTimers.some((t) => !t.activity.taskId)
               ? 'Сначала завершите начатые занятия'
               : 'Сначала остановите таймер'
             : action}

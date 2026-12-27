@@ -1,6 +1,7 @@
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
-import { type Journal, type Activity } from './schema'
+import { type Journal, type Activity, type Entry } from './schema'
+import { intervalTime } from './timer'
 import { liveActivities } from './activities'
 import { timeLimits } from './timeLimits'
 import { pomodoro } from './pomodoro'
@@ -59,19 +60,34 @@ export const taskStatusLabels: Record<Task['status'], string> = {
   Готово: 'Завершена',
 }
 
+function entryTaskIds({ activity, links }: Entry) {
+  const ids = new Set<string>()
+  if (activity.taskId) ids.add(activity.taskId)
+  if (links) {
+    for (const [id, status] of Object.entries(links)) {
+      if (status === 'В работе' || status === 'Готово') ids.add(id)
+    }
+  }
+  return ids
+}
+
 export function workedTaskIds(data: Journal) {
   const ids = new Set<string>()
   if (data.timer?.activity.taskId) ids.add(data.timer.activity.taskId)
   for (const { activity } of data.pausedTimers) if (activity.taskId) ids.add(activity.taskId)
-  for (const { activity, links } of data.entries) {
-    if (activity.taskId) ids.add(activity.taskId)
-    if (links) {
-      for (const [id, status] of Object.entries(links)) {
-        if (status === 'В работе' || status === 'Готово') ids.add(id)
-      }
-    }
-  }
+  for (const entry of data.entries) for (const id of entryTaskIds(entry)) ids.add(id)
   return ids
+}
+
+export function recordedTaskTimes(entries: Entry[]) {
+  const times = new Map<string, number>()
+  for (const entry of entries) {
+    const ids = entryTaskIds(entry)
+    if (!ids.size) continue
+    const ms = entry.intervals ? intervalTime(entry.intervals, 0) : entry.duration * 60000
+    for (const id of ids) times.set(id, (times.get(id) ?? 0) + ms)
+  }
+  return times
 }
 
 // Keep the sequence usable when a child is renamed, moved or deleted.

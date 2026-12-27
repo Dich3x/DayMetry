@@ -1,8 +1,20 @@
 import { expect, test } from 'vitest'
 import { validate, schema, type Activity } from './schema'
-import { advanceSurvey, elapsed, finish, pauseTimer, switchTimer, unfinished } from './timer'
+import {
+  advanceSurvey,
+  belowMinimum,
+  closeDayTimers,
+  elapsed,
+  finish,
+  hasUnfinishedActivities,
+  pauseTimer,
+  reachedMaximum,
+  switchTimer,
+  timerStart,
+  unfinished,
+} from './timer'
 import { autoEndDay } from './schedule'
-import { removeTask } from './tasks'
+import { recordedTaskTimes, removeTask } from './tasks'
 import { removeSession } from './history'
 import { makeField, removeTemplate } from './survey'
 import { removeGroup } from './activities'
@@ -18,6 +30,96 @@ const form = {
   comment: '',
   fields: [makeField('Фокус')],
 }
+
+test('перенос задачи сохраняет точное время, минимум и максимум без повторного учёта дней', () => {
+  const task = { ...a, taskId: 'one', minMinutes: 10, minutes: 20, template: 'm' }
+  const data = schema.parse({ entries: [], templates: [form] })
+  switchTimer(data, task, 0)
+  const id = data.timer!.id
+  pauseTimer(data.timer!, 4 * minute)
+  pauseTimer(data.timer!, 9 * minute)
+  closeDayTimers(data, 14 * minute + 200)
+  const next = 24 * 60 * minute
+  const restored = validate(JSON.parse(JSON.stringify(data)))
+  expect(restored.timer).toBeUndefined()
+  expect(restored.pending).toBeUndefined()
+  expect(restored.entries[0].intervals).toEqual([
+    [0, 4 * minute],
+    [9 * minute, 14 * minute + 200],
+  ])
+  expect(hasUnfinishedActivities(restored)).toBe(false)
+  closeDayTimers(restored, next)
+  expect(restored.entries).toHaveLength(1)
+  switchTimer(restored, task, 2 * next)
+  const timer = restored.timer!
+  expect(timer.id).toBe(id)
+  expect(timerStart(timer)).toBe(0)
+  expect(elapsed(timer, 2 * next)).toBe(9 * minute + 200)
+  expect(belowMinimum(timer, 2 * next + minute - 201)).toBe(true)
+  expect(belowMinimum(timer, 2 * next + minute - 200)).toBe(false)
+  expect(reachedMaximum(timer, 2 * next + 11 * minute - 200)).toBe(true)
+  finish(restored, 2 * next + 11 * minute - 200)
+  expect(restored.entries.map((e) => e.duration)).toEqual([9, 11])
+  expect(recordedTaskTimes(restored.entries).get('one')).toBe(20 * minute)
+  expect(validate(restored).pending?.id).toBe(restored.entries[1].id)
+})
+
+test('автоотбой закрывает занятие и оставляет обе задачи на паузе без лишних опросов', () => {
+  const now = Date.parse('2026-03-05T22:00')
+  const data = schema.parse({
+    entries: [],
+    autoEnd: '23:00',
+    templates: [form],
+    days: [{ date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' }],
+  })
+  switchTimer(data, { ...a, taskId: 'one', template: 'm' }, now)
+  const id = data.timer!.id
+  switchTimer(data, b, now + 5 * minute)
+  switchTimer(data, { ...a, taskId: 'two' }, now + 25 * minute)
+  expect(hasUnfinishedActivities(data)).toBe(true)
+  autoEndDay(data, now + 15 * 60 * minute)
+  expect(hasUnfinishedActivities(data)).toBe(false)
+  expect(data.timer).toBeUndefined()
+  expect(data.pending).toBeUndefined()
+  expect(data.entries.map((e) => e.duration)).toEqual([35, 20, 5])
+  const restored = validate(data)
+  expect(restored.pausedTimers.map((t) => elapsed(t, now + 86400000))).toEqual([35 * minute, 5 * minute])
+  finish(restored, now + 86400000, id)
+  expect(restored.entries).toHaveLength(3)
+  expect(validate(restored).pending?.id).toBe(restored.entries[2].id)
+  expect(restored.pausedTimers).toHaveLength(1)
+})
+
+test('отбой сразу после запуска не добавляет минуту, пустые интервалы разрешены только на паузе с переносом', () => {
+  const data = schema.parse({ entries: [] })
+  switchTimer(data, { ...a, taskId: 'one' }, minute)
+  closeDayTimers(data, minute)
+  const [parked] = validate(data).pausedTimers
+  expect(data.entries).toHaveLength(0)
+  expect(() => validate({ entries: [], timer: parked })).toThrow()
+  expect(() => validate({ entries: [], pausedTimers: [{ ...parked, carry: undefined }] })).toThrow()
+  finish(data, 5 * minute, parked.id)
+  expect(data.entries).toHaveLength(0)
+})
+
+test('итог задачи учитывает ручные записи, каждую связь один раз и все запуски', () => {
+  const data = schema.parse({
+    entries: [
+      { id: 'm', activity: b, start: 5, duration: 7, links: { one: 'В работе', two: 'Готово' } },
+    ],
+  })
+  const task = { ...a, taskId: 'one' }
+  switchTimer(data, task, 0)
+  finish(data, minute + 500)
+  switchTimer(data, task, 30 * minute)
+  finish(data, 32 * minute)
+  expect(recordedTaskTimes(data.entries)).toEqual(
+    new Map([
+      ['one', 10 * minute + 500],
+      ['two', 7 * minute],
+    ]),
+  )
+})
 
 test('при переключениях идёт только выбранный таймер, рабочие интервалы суммируются', () => {
   const data = schema.parse({ entries: [], templates: [form] })

@@ -114,5 +114,20 @@ test('остановка на ночь учитывает более ранню�
     autoEndDay(data, now + 300 * minute)
     expect(data.entries[0].duration).toBe(duration)
     expect(data.days[0].end).toBe('2026-03-05T23:00')
+    if (repeats === 1) {
+      expect(data.pausedTimers).toHaveLength(0)
+    } else {
+      const restored = validate(data)
+      const next = now + 12 * 60 * minute
+      switchTimer(restored, item, next)
+      expect(currentStep(restored.timer!, next)).toMatchObject({
+        round: 2,
+        number: 1,
+        elapsedMs: 10 * minute,
+      })
+      syncPomodoro(restored, next + 95 * minute)
+      expect(restored.entries.map((e) => e.duration)).toEqual([60, 90])
+      expect(restored.timer).toBeUndefined()
+    }
   }
 })

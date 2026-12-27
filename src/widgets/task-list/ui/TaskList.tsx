@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRightLeft,
@@ -24,6 +24,9 @@ import {
   update,
   timeLabel,
   timerLabel,
+  timerClock,
+  intervalTime,
+  recordedTaskTimes,
   taskStatusLabels,
   unfinished,
 } from '@/entities/journal'
@@ -71,6 +74,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [collapsed, setCollapsed] = useState<string[]>([])
   const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
   const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
+  const totals = useMemo(() => recordedTaskTimes(data.entries), [data.entries])
   const eligible = data.tasks.filter(
     (t) =>
       (!project || t.project === project) &&
@@ -205,6 +209,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                     stop={stop}
                     task={t}
                     timer={timers.get(t.id)}
+                    recordedMs={totals.get(t.id) ?? 0}
                     open={() => (canEdit ? edit(t) : select(t.id))}
                   />
                 ))}
@@ -270,12 +275,15 @@ function TaskRow({
   stop,
   task: t,
   timer,
+  recordedMs,
   open,
-}: TaskListProps & { task: Task; timer?: Timer; open: () => void }) {
+}: TaskListProps & { task: Task; timer?: Timer; recordedMs: number; open: () => void }) {
   const canEdit = useEditing()
   const current = data.timer?.activity
   const paused = timer && timer.intervals.at(-1)?.[1] !== null
   const running = timer && !paused
+  // Previous days of a running timer are already in the journal.
+  const totalMs = recordedMs + (timer ? intervalTime(timer.intervals, Date.now()) : 0)
   return (
     <div className="entry">
       <input
@@ -295,6 +303,9 @@ function TaskRow({
         <b>{t.title}</b>
         {timer && (
           <small className={running ? 'text-accent' : ''}>{running ? 'Таймер идёт' : 'На паузе'}</small>
+        )}
+        {(timer || totalMs > 0) && (
+          <small className="tabular-nums">Всего {timerClock(Math.floor(totalMs / 1000))}</small>
         )}
         <small>
           {[
