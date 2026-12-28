@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import {
   task,
+  taskRequirement,
   taskError,
+  completionConflict,
   taskStatusLabels,
   workedTaskIds,
   nextPriority,
@@ -85,7 +87,10 @@ export function TaskEditor({
           }
           reason = taskError(d.tasks, item)
           if (reason) return
-          d.tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
+          const tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
+          reason = completionConflict(d, { projects: d.projects, tasks })
+          if (reason) return
+          d.tasks = tasks
           updateSubtaskSteps(d.tasks, item.id, item)
           for (const plan of d.plans) if (plan.task === item.id) plan.name = item.title
         })
@@ -142,6 +147,12 @@ export function TaskEditor({
         </select>
       </label>
       <div className="fields">
+        <Select
+          name="requirement"
+          label="Тип задачи"
+          values={taskRequirement.options}
+          selected={t?.requirement}
+        />
         <label>
           Статус
           <select name="status" defaultValue={t?.status}>
@@ -210,6 +221,7 @@ export function TaskEditor({
           </label>
         )}
       </div>
+      <small>Чтобы завершить родительскую задачу или проект, выполните все обязательные задачи внутри них.</small>
       <PomodoroFields task={t} tasks={data.tasks} />
       <details>
         <summary>Зависимости и поля Notion</summary>
@@ -243,7 +255,7 @@ export function TaskEditor({
             <input name="assignee" defaultValue={t?.assignee} />
           </label>
           <label>
-            Тип
+            Тип работы
             <input name="kind" list="task-kinds" defaultValue={t?.kind} />
             <datalist id="task-kinds">
               {Array.from(new Set(data.tasks.map((x) => x.kind).filter(Boolean)), (v) => (

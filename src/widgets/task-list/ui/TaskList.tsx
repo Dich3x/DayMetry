@@ -7,6 +7,7 @@ import {
   CircleDashed,
   CirclePlay,
   Flag,
+  LockKeyhole,
   Play,
   RotateCcw,
   Square,
@@ -21,6 +22,10 @@ import {
   type Activity,
   type Task,
   type Timer,
+  taskRequirement,
+  requiredWork,
+  completionReason,
+  reopenTask,
   blocked,
   activityFor,
   update,
@@ -76,17 +81,20 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [projects, filterProjects] = useState<string[]>([])
   const [modes, filterModes] = useState<string[]>([])
   const [importance, filterImportance] = useState<string[]>([])
+  const [requirements, filterRequirements] = useState<string[]>([])
   const [status, filterStatus] = useState<string[]>([])
   const [collapsed, setCollapsed] = useState<string[]>([])
   const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
   const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
   const totals = useMemo(() => recordedTaskTimes(data.entries), [data.entries])
+  const required = useMemo(() => requiredWork(data.tasks), [data.tasks])
   const eligible = data.tasks.filter(
     (t) =>
       (!project || t.project === project) &&
       (!projects.length || projects.includes(t.project)) &&
       (!modes.length || modes.includes(t.mode)) &&
       (!importance.length || importance.includes(t.importance)) &&
+      (!requirements.length || requirements.includes(t.requirement)) &&
       (!status.length || status.includes(t.status)),
   )
   const rows = eligible.sort((a, b) =>
@@ -155,6 +163,12 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
               change={filterImportance}
             />
             <MultiSelect
+              label="Тип задачи"
+              options={taskRequirement.options.map((id) => ({ id, label: id }))}
+              values={requirements}
+              change={filterRequirements}
+            />
+            <MultiSelect
               label="Статус"
               options={lists.map((list) => ({ id: list.status, label: list.title }))}
               values={status}
@@ -200,7 +214,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
               </h3>
               {expanded && !items.length && (
                 <small className="mt-3">
-                  {projects.length || modes.length || importance.length
+                  {projects.length || modes.length || importance.length || requirements.length
                     ? 'Нет подходящих задач.'
                     : empty}
                 </small>
@@ -216,6 +230,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                     task={t}
                     timer={timers.get(t.id)}
                     recordedMs={totals.get(t.id) ?? 0}
+                    reason={completionReason(required.parents.get(t.id))}
                     complete={() => setFinishing(t.id)}
                     open={() => (canEdit ? edit(t) : select(t.id))}
                   />
@@ -228,6 +243,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         <TaskCompletion
           data={data}
           task={target}
+          reason={completionReason(required.parents.get(target.id))}
           timer={timers.get(target.id)}
           close={() => setFinishing('')}
         />
@@ -239,6 +255,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
               {[
                 details.code,
                 taskStatusLabels[details.status],
+                details.requirement,
                 details.importance,
                 details.mode,
                 timerLabel(details),
@@ -289,12 +306,14 @@ function TaskRow({
   start,
   stop,
   task: t,
+  reason,
   timer,
   recordedMs,
   open,
   complete,
 }: TaskListProps & {
   task: Task
+  reason?: string
   timer?: Timer
   recordedMs: number
   open: () => void
@@ -302,6 +321,7 @@ function TaskRow({
 }) {
   const canEdit = useEditing()
   const current = data.timer?.activity
+  const [error, warn] = useState('')
   const paused = timer && timer.intervals.at(-1)?.[1] !== null
   const running = timer && !paused
   // Previous days of a running timer are already in the journal.
@@ -324,6 +344,7 @@ function TaskRow({
             {[
               t.mode,
               t.importance,
+              t.requirement,
               !project && data.projects.find((p) => p.id === t.project)?.name,
               t.project ? '№ ' + t.rank : '',
               data.tasks.find((x) => x.id === t.parent)?.title,
@@ -339,26 +360,30 @@ function TaskRow({
             className="link mt-1"
             disabled={!canEdit}
             aria-label={'Вернуть ' + t.title}
-            onClick={() =>
-              update((d) => {
-                const row = d.tasks.find((x) => x.id === t.id)
-                if (row?.status === 'Готово') row.status = 'В планах'
+            onClick={async () => {
+              let problem: string | undefined
+              await update((d) => {
+                problem = reopenTask(d, t.id)
               })
-            }
+              warn(problem ?? '')
+            }}
           >
             <RotateCcw size={14} /> Вернуть
           </button>
         ) : (
           <button
             className="link mt-1"
-            disabled={!canEdit}
+            disabled={!canEdit || !!reason}
             aria-label={'Завершить досрочно ' + t.title}
+            aria-description={reason}
             aria-haspopup="dialog"
             onClick={complete}
           >
-            <Flag size={14} /> Завершить досрочно
+            {reason ? <LockKeyhole size={14} /> : <Flag size={14} />} Завершить досрочно
           </button>
         )}
+        {t.status !== 'Готово' && reason && <small>{reason}</small>}
+        {error && <small role="alert">{error}</small>}
       </div>
       {running ? (
         <button

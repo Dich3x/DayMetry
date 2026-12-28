@@ -1,4 +1,5 @@
 import { recordObservation } from './history'
+import { completionReason, requiredWork } from './requiredTasks'
 import { dueDayEnd } from './schedule'
 import type { Journal } from './schema'
 import { latest, type Observation } from './survey'
@@ -23,6 +24,8 @@ export function taskSurvey(d: Journal, task: Task, timer?: Timer) {
 export function completeTask(d: Journal, id: string, { at, timer, answer }: Completion) {
   const task = d.tasks.find((t) => t.id === id)
   if (!task || task.status === 'Готово') return
+  const reason = completionReason(requiredWork(d.tasks).parents.get(id))
+  if (reason) return reason
   const current = unfinished(d).find((t) => t.activity.taskId === id)
   // Don't backdate a different session, a resumed interval or a timer parked at bedtime.
   if (

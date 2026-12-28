@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { update, type Journal } from '@/entities/journal'
+import { completionConflict, update, type Journal } from '@/entities/journal'
 import { planSync, applySync, planning, type Preview } from '../api/notion'
 
 export function NotionPanel({ server, data }: { server: string; data: Journal }) {
@@ -21,6 +21,12 @@ export function NotionPanel({ server, data }: { server: string; data: Journal })
         if (!preview.changes.length) message('Проекты и задачи совпадают.')
       } else if (plan && !changed) {
         const result = await applySync(server, plan.token, choices)
+        const reason = completionConflict(data, result)
+        if (reason) {
+          set(undefined)
+          message('Изменения не применены. ' + reason)
+          return
+        }
         let retained = 0
         await update((d) => {
           if (source !== JSON.stringify(planning(d))) throw Error('Данные изменились')

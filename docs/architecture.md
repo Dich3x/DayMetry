@@ -85,7 +85,7 @@ flowchart LR
 | Хранилище | Основные поля | Индексы и ограничения |
 |---|---|---|
 | projects | groupId, activityId?, name, goal?, status, startDate?, endDate? | groupId, activityId, status |
-| tasks | taskCode?, title, projectId?, activityId?, parentId?, area?, workType?, assignee?, status, importance, projectPriority?, horizon?, dueAt?, executionMode?, estimateMs?, energy?, focus? | [projectId+projectPriority], parentId, status, dueAt. Внутренний ID независим от внешнего кода |
+| tasks | taskCode?, title, projectId?, activityId?, parentId?, area?, workType?, assignee?, status, requirement, importance, projectPriority?, horizon?, dueAt?, executionMode?, estimateMs?, energy?, focus? | [projectId+projectPriority], parentId, status, dueAt. Внутренний ID независим от внешнего кода |
 | dependencies | taskId, prerequisiteId | Уникальная пара [taskId+prerequisiteId]. Проверка циклов |
 | plans | activityId?, taskId?, startsAt, endsAt, timeZone, seriesId?, occurrenceKey? | startsAt, [seriesId+occurrenceKey] |
 | series | kind, rule, startsOn, endsOn?, timeZone, targetId | targetId. Правило повторения задачи, привычки или блока |

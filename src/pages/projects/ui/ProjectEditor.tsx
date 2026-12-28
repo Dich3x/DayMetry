@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import {
   project,
+  requiredWork,
+  completionReason,
+  saveProject,
   update,
   deleteProject,
   attachments,
@@ -19,6 +22,10 @@ export function ProjectEditor({
   close: (id?: string | null) => void
 }) {
   const [error, warn] = useState('')
+  const reason =
+    initial && initial.state !== 'Завершён'
+      ? completionReason(requiredWork(data.tasks).projects.get(initial.id))
+      : undefined
   return (
     <form
       data-editor
@@ -35,9 +42,11 @@ export function ProjectEditor({
         if (!result.success) return warn('Укажите название проекта.')
         const item = result.data
         if (item.until && item.from > item.until) return warn('Проверьте сроки проекта.')
+        let problem: string | undefined
         await update((d) => {
-          d.projects = [...d.projects.filter((p) => p.id !== item.id), item]
+          problem = saveProject(d, item)
         })
+        if (problem) return warn(problem)
         close(item.id)
       }}
     >
@@ -63,9 +72,11 @@ export function ProjectEditor({
         </label>
         <label>
           Статус
-          <select name="state" defaultValue={initial?.state}>
+          <select name="state" defaultValue={initial?.state} aria-description={reason}>
             {project.shape.state.options.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} disabled={s === 'Завершён' && !!reason}>
+                {s}
+              </option>
             ))}
           </select>
         </label>
@@ -78,6 +89,7 @@ export function ProjectEditor({
           <input type="date" name="until" defaultValue={initial?.until} />
         </label>
       </div>
+      {reason && <p className="text-sm">Проект пока нельзя завершить. {reason}</p>}
       {error && <p role="alert">{error}</p>}
       <button className="primary">Сохранить проект</button>
       <button type="button" onClick={() => close()}>

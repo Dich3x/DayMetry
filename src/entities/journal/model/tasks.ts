@@ -15,6 +15,7 @@ export const project = z.object({
   from: z.string(),
   until: z.string(),
 })
+export const taskRequirement = z.enum(['Обязательная', 'Опциональная'])
 export const task = timeLimits.safeExtend({
   pomodoro: pomodoro.optional(),
   ...appearance,
@@ -25,6 +26,7 @@ export const task = timeLimits.safeExtend({
   activity: z.string(),
   parent: z.string(),
   status: z.enum(['В планах', 'В работе', 'Готово']),
+  requirement: taskRequirement.default('Обязательная'),
   importance: z.enum(['P0', 'P1', 'P2']),
   rank: z.number(),
   due: z.string(),

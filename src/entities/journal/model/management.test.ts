@@ -7,6 +7,7 @@ import { schema, validate } from './schema'
 import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
 import { begin, closeDayTimers, finish, switchTimer, togglePause } from './timer'
 import { completeTask, taskSurvey } from './taskCompletion'
+import { completionConflict, reopenTask, requiredWork, saveProject } from './requiredTasks'
 import { activityFor, removeTask, blocked } from './tasks'
 
 const set = {
@@ -77,7 +78,10 @@ function diary() {
     entries: [{ id: 'entry', activity, start: 1, duration: 1 }],
     catalog: [activity],
     projects: [project],
-    tasks: [task, { ...task, id: 'child', rank: 2, parent: 't', dependencies: ['t'] }],
+    tasks: [
+      task,
+      { ...task, id: 'child', rank: 2, parent: 't', requirement: 'Опциональная', dependencies: ['t'] },
+    ],
     plans: [plan, { ...plan, id: 'habit', habit: true }, { ...plan, id: 'task', task: 't' }],
     customGroups: {
       work: { name: 'Работа', color: '#121212' },
@@ -186,6 +190,66 @@ test('запуск задачи меняет только её статус, а 
   finish(d, 120000)
   expect(parent.status).toBe('В работе')
   expect(validate(JSON.parse(JSON.stringify(d))).tasks[0].status).toBe('В работе')
+})
+
+test('обязательная подзадача внутри опциональной блокирует всех родителей и проект', () => {
+  const d = diary()
+  const [parent, child] = d.tasks
+  expect(parent.requirement).toBe('Обязательная')
+  expect(child.requirement).toBe('Опциональная')
+  parent.requirement = 'Опциональная'
+  const nested = { ...parent, id: 'nested', rank: 3, parent: child.id, title: 'Источники' }
+  nested.requirement = 'Обязательная'
+  d.tasks.push(nested)
+  const open = requiredWork(d.tasks)
+  expect(open.parents.get(parent.id)).toEqual([nested])
+  expect(open.parents.get(child.id)).toEqual([nested])
+  expect(open.projects.get(project.id)).toEqual([nested])
+  nested.project = ''
+  expect(requiredWork(d.tasks).projects.get(project.id)).toEqual([nested])
+
+  const done = { ...d.projects[0], state: 'Завершён' as const }
+  expect(saveProject(d, done)).toContain('Источники')
+  expect(d.projects[0].state).toBe('Активен')
+  begin(d, activityFor(d, parent), 0)
+  const before = structuredClone(d)
+  const answer = { ...d.observations[0], id: 'result', version: 'v2' }
+  expect(completeTask(d, parent.id, { at: 60000, timer: d.timer, answer })).toContain('Источники')
+  expect(d).toEqual(before)
+  completeTask(d, nested.id, { at: 90000 })
+  expect(parent.status).toBe('В работе')
+  expect(d.projects[0].state).toBe('Активен')
+  completeTask(d, parent.id, { at: 120000, timer: d.timer })
+  expect(parent.status).toBe('Готово')
+  expect(child.status).toBe('В планах')
+  expect(saveProject(d, done)).toBeUndefined()
+  expect(d.projects[0].state).toBe('Завершён')
+  expect(reopenTask(d, nested.id)).toContain('задачу')
+  expect(nested.status).toBe('Готово')
+  expect(reopenTask(d, parent.id)).toBeUndefined()
+  expect(reopenTask(d, nested.id)).toContain('проект')
+  saveProject(d, { ...done, state: 'Активен' })
+  expect(reopenTask(d, nested.id)).toBeUndefined()
+  expect(nested.status).toBe('В планах')
+})
+
+test('копии сохраняют старые статусы, новые конфликтующие связи и завершения отклоняются', () => {
+  const d = diary()
+  const [parent, child] = d.tasks
+  child.requirement = 'Обязательная'
+  const completed = { ...parent, status: 'Готово' as const }
+  const after = { ...d, tasks: [completed, child] }
+  expect(completionConflict(d, after)).toContain('обязательную задачу')
+  const copy = validate(JSON.parse(JSON.stringify(after)))
+  expect(copy.tasks[0].status).toBe('Готово')
+  expect(completionConflict(copy, after)).toBeUndefined()
+  const optional = { ...child, requirement: 'Опциональная' as const }
+  expect(completionConflict({ ...d, tasks: [completed, optional] }, after)).toContain('верните')
+  expect(completionConflict(d, { ...d, projects: [{ ...d.projects[0], state: 'Завершён' }] })).toContain(
+    'обязательные',
+  )
+  const unrelated = { ...parent, id: 'other', project: '', parent: '', dependencies: [child.id] }
+  expect(requiredWork([...d.tasks, unrelated]).parents.has(unrelated.id)).toBe(false)
 })
 
 test('завершение после отбоя использует прошлую запись ровно один раз и сохраняет метрики', () => {

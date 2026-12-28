@@ -21,11 +21,13 @@ type Draft = { at: number; timer?: Timer; form: Template; choices: Template[] }
 export function TaskCompletion({
   data,
   task,
+  reason,
   timer,
   close,
 }: {
   data: Journal
   task: Task
+  reason?: string
   timer?: Timer
   close: () => void
 }) {
@@ -56,6 +58,15 @@ export function TaskCompletion({
     }
   }
 
+  if (reason)
+    return (
+      <Modal title="Задачу пока нельзя завершить" close={cancel}>
+        <p>{reason}</p>
+        <button className="secondary mt-4" onClick={cancel}>
+          Понятно
+        </button>
+      </Modal>
+    )
   return (
     <Modal title={draft ? 'Метрики задачи' : 'Завершить досрочно?'} close={cancel}>
       <div className="stack">

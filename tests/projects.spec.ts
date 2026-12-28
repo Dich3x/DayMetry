@@ -149,6 +149,7 @@ test('обновление личной базы с версии 2 сохран�
   })
   await page.goto('./#/tasks')
   await expect(page.getByRole('button', { name: /^Прежняя задача/ })).toContainText('S · P1')
+  await expect(page.getByRole('button', { name: /^Прежняя задача/ })).toContainText('Обязательная')
   await newProject(page)
   await addPage(page, 'После обновления')
   await addFile(page)
