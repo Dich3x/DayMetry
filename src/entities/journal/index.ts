@@ -40,3 +40,5 @@ export {
   useRevisions,
 } from './api/versions'
 export * from './model/transfer'
+export * from './model/visibility'
+export * from './ui/Visibility'

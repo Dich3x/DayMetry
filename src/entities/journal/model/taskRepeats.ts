@@ -1,10 +1,12 @@
+import { visibility } from './visibility'
 import { today } from './day'
 import { nextDay, repeatDateLabel, repeatDates } from './recurrence'
 import type { Journal } from './schema'
 import { newTaskInstance, nextPriority, type Task } from './tasks'
 
 // Completing the source never ends the series. A repeat belongs to the same parent and projects.
-export function repeatBlock(data: Journal, source: Task): string | undefined {
+export function repeatBlock(data: Journal, source: Task, graph = visibility(data)): string | undefined {
+  if (graph.get('task', source.id)?.reason) return 'Повторы скрытой задачи приостановлены.'
   const seen = new Set<string>()
   let node: Task | undefined = source
   while (node) {
@@ -56,17 +58,19 @@ export function createManualRepeat(data: Journal, source: Task, now: number) {
 }
 
 export function repeatsDue(data: Journal, date: string) {
+  const graph = visibility(data)
   return data.tasks.some(
     (task) =>
       task.repeat?.mode === 'auto' &&
       repeatDates(task.repeat, date).next().value &&
-      !repeatBlock(data, task),
+      !repeatBlock(data, task, graph),
   )
 }
 
 // Inside the IndexedDB transaction, re-read each cursor. Another tab may already have advanced it.
 export function createDueRepeats(data: Journal, now: number) {
   const date = today(new Date(now), data.timeZone)
+  const graph = visibility(data)
   const names = new Set(data.tasks.map((t) => t.title))
   for (const task of data.tasks) {
     const rule = task.repeat
@@ -74,7 +78,7 @@ export function createDueRepeats(data: Journal, now: number) {
       rule?.mode !== 'auto' ||
       rule.created >= rule.limit ||
       rule.from > date ||
-      repeatBlock(data, task)
+      repeatBlock(data, task, graph)
     )
       continue
     addRepeats(data, task, repeatDates(rule, date), names)

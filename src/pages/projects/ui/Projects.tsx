@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Plus, Pencil } from 'lucide-react'
-import { completionReason, projectStateLabels, requiredWork, type Project } from '@/entities/journal'
+import {
+  completeData,
+  completionReason,
+  projectStateLabels,
+  requiredWork,
+  type Project,
+} from '@/entities/journal'
 import { ProjectPages } from '@/features/project-page'
 import { TaskList, type TaskListProps } from '@/widgets/task-list'
 import { Mark } from '@/shared/ui/AppearancePicker'
@@ -32,7 +38,7 @@ export default function Projects({ data, start, stop }: TaskListProps) {
   const [editing, edit] = useState(false)
   const canEdit = useEditing()
   const visible = lists.filter((list) => !status.length || status.includes(list.title))
-  const required = useMemo(() => requiredWork(data.tasks).projects, [data.tasks])
+  const required = useMemo(() => requiredWork(completeData(data).tasks).projects, [data])
   if (canEdit && editing)
     return (
       <ProjectEditor

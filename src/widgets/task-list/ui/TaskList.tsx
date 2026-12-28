@@ -12,6 +12,7 @@ import {
   type Activity,
   type Task,
   type Timer,
+  completeData,
   taskRequirement,
   requiredWork,
   completionReason,
@@ -73,7 +74,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
   const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
   const totals = useMemo(() => recordedTaskTimes(data.entries), [data.entries])
-  const required = useMemo(() => requiredWork(data.tasks), [data.tasks])
+  const required = useMemo(() => requiredWork(completeData(data).tasks), [data])
   const eligible = data.tasks.filter(
     (t) =>
       (!project || t.project === project) &&
@@ -202,7 +203,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                   reason={completionReason(required.parents.get(t.id))}
                   complete={() => setFinishing(t.id)}
                   open={() => (canEdit ? edit({ task: t }) : select(t.id))}
-                  copy={() => edit({ task: draftTaskCopy(data.tasks, t), copy: true })}
+                  copy={() => edit({ task: draftTaskCopy(completeData(data).tasks, t), copy: true })}
                   showPlanned={showPlanned}
                 />
               ))}
@@ -332,7 +333,7 @@ function TaskRow({
         </button>
         {t.repeat && <TaskRepeats task={t} data={data} showPlanned={showPlanned} />}
         {t.status === 'Готово' ? (
-          <CompletedTaskActions data={data} task={t} copy={copy} returned={showPlanned} />
+          <CompletedTaskActions data={completeData(data)} task={t} copy={copy} returned={showPlanned} />
         ) : (
           <button
             className="link mt-1"

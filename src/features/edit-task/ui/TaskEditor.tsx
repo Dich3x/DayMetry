@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {
+  VisibilityActions,
+  completeData,
   task,
   taskRequirement,
   taskError,
@@ -58,7 +60,7 @@ export function TaskEditor({
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
   const [repeat, setRepeat] = useState(t?.repeat)
   const locked = copy || t?.status === 'Готово'
-  const hasWork = t && workedTaskIds(data).has(t.id)
+  const hasWork = t && workedTaskIds(completeData(data)).has(t.id)
   const [error, warn] = useState('')
   return (
     <form
@@ -90,7 +92,10 @@ export function TaskEditor({
           repeat,
           energy: Number(fields.energy ?? t?.energy ?? 5),
           focus: Number(fields.focus ?? t?.focus ?? 5),
-          dependencies: fd.getAll('dependencies'),
+          dependencies: [
+            ...fd.getAll('dependencies'),
+            ...(t?.dependencies ?? []).filter((id) => !data.tasks.some((t) => t.id === id)),
+          ],
         })
         if (!result.success) return warn('Проверьте поля задачи.')
         const item = result.data
@@ -120,6 +125,9 @@ export function TaskEditor({
       }}
     >
       <h2>{copy ? 'Копия задачи' : t ? 'Изменить задачу' : 'Новая задача'}</h2>
+      {t && !copy && (
+        <VisibilityActions data={data} target={{ kind: 'task', id: t.id }} done={() => close()} />
+      )}
       {copy && (
         <p className="text-sm">
           Копия появится в списке «Не начаты». Время, замеры и подзадачи останутся у оригинала.
@@ -218,7 +226,9 @@ export function TaskEditor({
               min={1}
               name="rank"
               key={projectId}
-              defaultValue={t?.project === projectId ? t.rank : nextPriority(data.tasks, projectId)}
+              defaultValue={
+                t?.project === projectId ? t.rank : nextPriority(completeData(data).tasks, projectId)
+              }
             />
           </label>
         )}

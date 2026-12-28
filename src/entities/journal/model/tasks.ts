@@ -1,3 +1,4 @@
+import { completeData } from './visibility'
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import { type Journal, type Activity, type Entry } from './schema'
@@ -128,7 +129,7 @@ export function blocked(d: Journal, t: Task) {
   return (
     t.status === 'Готово' ||
     (!!t.project && (!project || project.state === 'Пауза' || project.state === 'Завершён')) ||
-    t.dependencies.some((id) => d.tasks.find((x) => x.id === id)?.status !== 'Готово')
+    t.dependencies.some((id) => completeData(d).tasks.find((x) => x.id === id)?.status !== 'Готово')
   )
 }
 export function activityFor(d: Journal, t: Task): Activity {

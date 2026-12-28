@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {
+  VisibilityActions,
+  completeData,
   project,
   projectStateLabels,
   workedProjectIds,
@@ -25,10 +27,10 @@ export function ProjectEditor({
 }) {
   const [error, warn] = useState('')
   const [openedState] = useState(initial?.state)
-  const started = initial && workedProjectIds(data.tasks).has(initial.id)
+  const started = initial && workedProjectIds(completeData(data).tasks).has(initial.id)
   const reason =
     initial && initial.state !== 'Завершён'
-      ? completionReason(requiredWork(data.tasks).projects.get(initial.id))
+      ? completionReason(requiredWork(completeData(data).tasks).projects.get(initial.id))
       : undefined
   return (
     <form
@@ -62,6 +64,13 @@ export function ProjectEditor({
         close(item.id)
       }}
     >
+      {initial && (
+        <VisibilityActions
+          data={data}
+          target={{ kind: 'project', id: initial.id }}
+          done={() => close(null)}
+        />
+      )}
       <h2>{initial ? 'Изменить проект' : 'Новый проект'}</h2>
       <label>
         Название проекта

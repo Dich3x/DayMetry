@@ -1,4 +1,6 @@
 import {
+  VisibilityActions,
+  completeData,
   task,
   removeActivity,
   sameActivity,
@@ -36,6 +38,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
   const [template, pick] = useState('')
   const [error, warn] = useState('')
   const all = data.customGroups
+  const groups = completeData(data).customGroups
   const forms = latest(data.templates)
   const list = data.catalog.filter((a) => matchesGroups(a, group))
   function edit(a: Activity) {
@@ -74,7 +77,10 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           const fd = new FormData(e.currentTarget)
           const title = String(fd.get('title')).trim()
           const group = String(fd.get('group'))
-          if (!title || data.catalog.some((a) => a.title === title && a.title !== draft?.title))
+          if (
+            !title ||
+            completeData(data).catalog.some((a) => a.title === title && a.title !== draft?.title)
+          )
             return warn('Введите уникальное название')
           const a: Activity = {
             icon: 'Sun',
@@ -82,14 +88,14 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             id: draft?.id ?? crypto.randomUUID(),
             ...readAppearance(fd),
             extraGroups: additional
-              .filter((id) => group && id !== group && all[id])
-              .map((id) => ({ id, name: all[id].name })),
+              .filter((id) => group && id !== group && groups[id])
+              .map((id) => ({ id, name: groups[id].name })),
             importance: task.shape.importance.parse(fd.get('importance')),
             title,
             group,
             subject: String(fd.get('subject')),
-            groupName: all[group]?.name,
-            groupColor: all[group]?.color,
+            groupName: groups[group]?.name,
+            groupColor: groups[group]?.color,
             rest: fd.has('rest'),
             ...readTimeLimits(fd),
             template: template || undefined,
@@ -116,6 +122,16 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           select([])
         }}
       >
+        {draft && (
+          <VisibilityActions
+            data={data}
+            target={{ kind: 'activity', id: draft.id! }}
+            done={() => {
+              close()
+              select([])
+            }}
+          />
+        )}
         <h2>{draft?.title || 'Новое занятие'}</h2>
         <label>
           Название
@@ -125,6 +141,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           Основная группа
           <select name="group" value={primary} onChange={(e) => setPrimary(e.target.value)}>
             <option value="">Без группы</option>
+            {primary && !all[primary] && <option value={primary}>Скрытая группа</option>}
             {Object.entries(all).map(([k, g]) => (
               <option key={k} value={k}>
                 {g.name}
@@ -277,6 +294,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
               {a.title}
               <small>
                 {memberships(a)
+                  .filter((g) => !groups[g.id]?.hidden)
                   .map((g) => g.name)
                   .join(' · ')}{' '}
                 · {timeLabel(a)}

@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { update, removeGroup, saveGroup, type Journal } from '@/entities/journal'
+import {
+  VisibilityActions,
+  completeData,
+  update,
+  removeGroup,
+  saveGroup,
+  type Journal,
+} from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 
@@ -24,7 +31,7 @@ export function GroupForm({
         const name = String(fd.get('name')).trim()
         if (
           !name ||
-          Object.values(data.customGroups).some(
+          Object.values(completeData(data).customGroups).some(
             (g) => g !== group && g.name.toLowerCase() === name.toLowerCase(),
           )
         )
@@ -42,6 +49,9 @@ export function GroupForm({
         Название группы
         <input required name="name" defaultValue={group?.name} />
       </label>
+      {group && (
+        <VisibilityActions data={data} target={{ kind: 'group', id: groupId }} done={() => done(null)} />
+      )}
       <AppearancePicker value={group} fallback="Folder" />
       {error && <p role="alert">{error}</p>}
       <button className="primary">{group ? 'Сохранить группу' : 'Создать группу'}</button>

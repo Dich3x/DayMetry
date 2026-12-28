@@ -2,6 +2,7 @@ import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { useEditing } from '@/shared/lib/editing'
 import {
+  completeData,
   removeSession,
   duration,
   memberships,
@@ -205,7 +206,7 @@ export function FinishForm({ data }: { data: Journal }) {
   const editing = useEditing()
   const p = data.pending!
   const form = data.templates.find((t) => t.version === p.version)!
-  const entry = data.entries.find((e) => e.id === p.id)!
+  const entry = completeData(data).entries.find((e) => e.id === p.id)!
   const [links, setLinks] = useState(
     entry.links ?? (entry.activity.taskId ? { [entry.activity.taskId]: 'В работе' } : {}),
   )
@@ -357,7 +358,7 @@ export function SessionForm({
         }
         const proposed = spans(row)
         if (
-          data.entries.some(
+          completeData(data).entries.some(
             (e) =>
               e.id !== row.id && spans(e).some(([a, b]) => proposed.some(([x, y]) => x < b && y > a)),
           ) ||

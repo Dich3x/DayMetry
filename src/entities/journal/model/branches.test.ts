@@ -2,7 +2,9 @@ import { test, expect } from 'vitest'
 import { configuration, journalPart, joinBranches, resumeSnapshot } from './branches'
 import { validate } from './schema'
 
-export function example() {
+import { visibility, visibleJournal, setHidden, connections } from './visibility'
+import { repeatsDue } from './taskRepeats'
+function example() {
   return validate({
     projects: [
       { id: 'p', name: 'Проект', goal: '', activity: '', state: 'Активен', from: '', until: '' },
@@ -100,4 +102,50 @@ test('выборочный импорт копирует обязательны�
   expect(c.tasks[1]).toMatchObject({ project: c.projects[1].id, title: 'Книга (2)', status: 'В планах' })
   expect(c.tasks[0]).toEqual(d.tasks[0])
   expect(c.entries).toEqual(d.entries)
+})
+test('последняя видимая группа скрывает занятие, проект и задачи, ручное скрытие сохраняется', () => {
+  const d = example()
+  d.customGroups = { a: { name: 'А', color: 'red' }, b: { name: 'Б', color: 'blue' } }
+  d.catalog = [
+    {
+      id: 'one',
+      title: 'Код',
+      minutes: null,
+      subject: '',
+      group: 'a',
+      extraGroups: [{ id: 'b', name: 'Б' }],
+      icon: 'Sun',
+    },
+  ]
+  d.projects[0].activity = 'Код'
+  d.tasks.push({ ...d.tasks[0], id: 'sub', parent: 't', project: '', hidden: true })
+  setHidden(d, { kind: 'group', id: 'a' }, true)
+  expect(visibleJournal(d).catalog).toHaveLength(1)
+  const b = { kind: 'group' as const, id: 'b' }
+  const change = setHidden(d, b, true)
+  expect(change.items).toHaveLength(4)
+  expect(visibleJournal(d).entries).toHaveLength(0)
+  expect(connections(d, b)?.records).toHaveLength(1)
+  setHidden(d, b, false)
+  expect(visibleJournal(d).tasks.map((t) => t.id)).toEqual(['t'])
+  expect(visibleJournal(d).entries).toHaveLength(1)
+  expect(visibility(d).get('task', 'sub')?.reason).toBe('Скрыто вручную')
+})
+test('нельзя скрыть таймер на паузе, скрытие приостанавливает автоповтор', () => {
+  const d = example()
+  const target = { kind: 'project' as const, id: 'p' }
+  d.pausedTimers.push({ id: 's', activity: d.entries[0].activity, notified: false, intervals: [[1, 2]] })
+  expect(() => setHidden(d, target, true)).toThrow('таймер')
+  expect(d.projects[0].hidden).toBeUndefined()
+  d.pausedTimers = []
+  d.tasks[0].repeat = {
+    mode: 'auto',
+    from: '2026-01-01',
+    frequency: { kind: 'daily' },
+    limit: 3,
+    created: 0,
+  }
+  expect(repeatsDue(d, '2026-01-02')).toBe(true)
+  setHidden(d, target, true)
+  expect(repeatsDue(d, '2026-01-02')).toBe(false)
 })

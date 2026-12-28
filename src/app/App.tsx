@@ -13,11 +13,20 @@ import { Modal } from '../shared/ui/Modal'
 import { EditingContext } from '@/shared/lib/editing'
 import { Plus } from 'lucide-react'
 import { SyncPanel, useSync } from '@/features/sync'
-import { lazy, Suspense, useState, useEffect } from 'react'
+import { useMemo, lazy, Suspense, useState, useEffect } from 'react'
 import { Preferences } from '@/features/recommendations'
 import { Tasks } from '@/pages/tasks'
 import { DayForm, DayPrompt, DayStrip, Schedule, useDaySchedule } from '@/widgets/day'
-import { today, type Template, update, useJournal, type Journal, type Entry } from '@/entities/journal'
+import {
+  visibleJournal,
+  HiddenItems,
+  today,
+  type Template,
+  update,
+  useJournal,
+  type Journal,
+  type Entry,
+} from '@/entities/journal'
 import { Metrics } from '@/pages/metrics'
 import { Templates } from '@/pages/templates'
 import { Survey, commitSurvey } from '@/features/check-in'
@@ -41,18 +50,24 @@ export default function App() {
     <p className="p-8">Открываем дневник…</p>
   )
 }
-function JournalApp({ data }: { data: Journal }) {
+function JournalApp({ data: full }: { data: Journal }) {
+  const data = useMemo(() => visibleJournal(full), [full])
+  const [includeHidden, toggleHidden] = useState(false)
   useSync()
   const [editing, setEditing] = useState(() => localStorage.getItem('daymetry-mode') !== 'read')
   const path = useLocation().pathname
-  const page = pages.find((p) => p[0] === path)
+  const subpages: Record<string, string> = {
+    '/settings/hidden': 'Скрытые данные',
+    '/settings/history': 'Журнал изменений',
+  }
+  const page = pages.find((p) => p[0] === path) ?? (subpages[path] ? [path, subpages[path]] : undefined)
   const [modal, open] = useState('')
   const [form, setForm] = useState<Template>()
   const [entry, select] = useState<Entry>()
   const [calendar, setCalendar] = useState(today())
 
   const entries = data.entries.filter((e) => !e.date || e.date === today())
-  const { reminder, permission, refresh, offerStart, dismissStart } = useDaySchedule(data)
+  const { reminder, permission, refresh, offerStart, dismissStart } = useDaySchedule(full)
   const prompt = offerStart && !modal
   const timer = useTimer(data)
   const { active, start } = timer
@@ -72,7 +87,7 @@ function JournalApp({ data }: { data: Journal }) {
     open(t.name)
   }
   const edit = (e?: Entry) => {
-    select(e)
+    select(e && full.entries.find((x) => x.id === e.id))
     open(editing ? 'Записать результат' : 'Запись занятия')
   }
   function changeMode(next: boolean) {
@@ -94,6 +109,9 @@ function JournalApp({ data }: { data: Journal }) {
   const settings = (
     <div className="stack">
       <section className="panel box stack">
+        <Link className="link" to="/settings/hidden">
+          Скрытые данные →
+        </Link>
         <h2>Оформление</h2>
         <Theme />
         <small>Сборка {__BUILD_SHA__}</small>
@@ -128,8 +146,8 @@ function JournalApp({ data }: { data: Journal }) {
       ) : (
         <p>Включите редактирование, чтобы изменить настройки дневника или восстановить копию.</p>
       )}
-      <Backup data={data} />
-      {editing && <SyncPanel data={data} />}
+      <Backup data={full} />
+      {editing && <SyncPanel data={full} />}
     </div>
   )
   return (
@@ -179,7 +197,15 @@ function JournalApp({ data }: { data: Journal }) {
         {path === '/activities' && <Catalog data={data} start={start} />}
         {path === '/analytics' && (
           <Suspense fallback={<p>Расчёт…</p>}>
-            <Analytics data={data} />
+            <label className="choice mb-4">
+              <input
+                type="checkbox"
+                checked={includeHidden}
+                onChange={(e) => toggleHidden(e.target.checked)}
+              />
+              Учитывать скрытые данные
+            </label>
+            <Analytics key={String(includeHidden)} data={includeHidden ? full : data} />
           </Suspense>
         )}
         {path === '/metrics' && <Metrics data={data} run={run} />}
@@ -187,6 +213,12 @@ function JournalApp({ data }: { data: Journal }) {
         {path === '/projects' && <Projects data={data} start={start} stop={timer.stop} />}
         {path === '/tasks' && <Tasks data={data} start={start} stop={timer.stop} />}
         {path === '/settings' && settings}
+        {path.startsWith('/settings/') && (
+          <Link className="link mb-4" to="/settings">
+            ← Настройки
+          </Link>
+        )}
+        {path === '/settings/hidden' && <HiddenItems data={full} />}
       </main>
       {prompt && (
         <DayPrompt

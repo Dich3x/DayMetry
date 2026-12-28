@@ -1,3 +1,4 @@
+import { visibility } from './visibility'
 import { type Activity, type Journal } from './schema'
 import { minutesOfDay } from './activities'
 import { hasOpenDay, today } from './day'
@@ -55,7 +56,7 @@ export function timerClock(seconds: number) {
 }
 
 export function begin(d: Journal, a: Activity, now: number) {
-  if (!hasOpenDay(d) || d.timer || d.pending) return
+  if (!hasOpenDay(d) || d.timer || d.pending || visibility(d).hidden(a)) return
   const task = a.taskId && d.tasks.find((t) => t.id === a.taskId)
   if (task && task.status === 'Готово') return
   if (task && task.status === 'В планах') task.status = 'В работе'
@@ -100,7 +101,7 @@ export function togglePause(d: Journal, now: number) {
 
 // An explicit timer ID resumes that exact session, even if its catalog item was deleted.
 export function switchTimer(d: Journal, target: Activity | string, now: number) {
-  if (!hasOpenDay(d)) return
+  if (!hasOpenDay(d) || (typeof target !== 'string' && visibility(d).hidden(target))) return
   if (
     typeof target !== 'string' &&
     target.taskId &&

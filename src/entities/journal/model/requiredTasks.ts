@@ -31,6 +31,8 @@ export function requiredWork(tasks: Task[]) {
 
 export function completionReason(open?: Task[]) {
   if (!open?.length) return
+  if (open.some((t) => t.hidden))
+    return 'Есть скрытая обязательная задача. Откройте «Скрытые данные» в настройках.'
   if (open.length === 1) return 'Сначала завершите обязательную задачу «' + open[0].title + '».'
   const names = open
     .slice(0, 2)
