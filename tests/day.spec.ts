@@ -135,7 +135,7 @@ test('запись с паузой на шкале времени и добав�
   await page.getByText('Сохранить', { exact: true }).click()
   await expect(page.getByText('Проверить графики', { exact: true })).toBeVisible()
   await page.goto('./#/calendar')
-  await page.getByRole('button', { name: /Записать/ }).click()
+  await page.getByRole('button', { name: 'Добавить запись', exact: true }).click()
   await page.locator('input[name=time]').fill('14:00')
   await page.locator('input[name=duration]').fill('60')
   await page.locator('input[name=pause]').fill('10')

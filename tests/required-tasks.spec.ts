@@ -151,7 +151,7 @@ test('открытое подтверждение и ручная запись �
   await expect(dialog).toContainText('Сверить цифры')
   await expect(dialog.getByRole('button', { name: 'Завершить', exact: true })).toHaveCount(0)
   await button(page, 'Понятно').click()
-  await page.getByRole('button', { name: /Записать/ }).click()
+  await page.getByRole('button', { name: 'Добавить запись', exact: true }).click()
   await dialog.getByText(/Связанные задачи/).click()
   const task = dialog.getByRole('combobox', { name: 'Отчёт', exact: true })
   const outcome = task.locator('option').filter({ hasText: 'Готово' })

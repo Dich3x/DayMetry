@@ -21,7 +21,7 @@ export async function createActivity(page: Page, name: string, template?: string
 }
 
 export async function recordSession(page: Page, activity: string, time: string, minutes: number) {
-  await page.getByRole('button', { name: /Записать/ }).click()
+  await page.getByRole('button', { name: 'Добавить запись', exact: true }).click()
   const form = page.getByRole('dialog')
   await form.locator('select[name=activity]').selectOption({ label: activity })
   await form.locator('input[name=time]').fill(time)

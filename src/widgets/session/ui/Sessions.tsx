@@ -405,7 +405,7 @@ export function SessionForm({
       }}
     >
       <label>
-        Занятия
+        Занятие
         <select
           name="activity"
           value={selected}
