@@ -4,7 +4,7 @@ import { createActivity, recordSession } from './sessions'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 async function settings(page: Page) {
   await page.goto('./#/settings')
-  await expect(page.getByRole('heading', { name: 'Данные дневника' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Данные', exact: true })).toBeVisible()
 }
 async function archive(page: Page, kind = 'full') {
   await settings(page)
