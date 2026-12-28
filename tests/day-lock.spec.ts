@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, onboardTest as test, type Page } from './day-setup'
 import { createTimerTask, createActivity } from './sessions'
 
 test('при возвращении на следующий день приглашение появляется снова по времени расписания', async ({

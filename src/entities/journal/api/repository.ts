@@ -10,6 +10,7 @@ export function useJournal() {
       db.transaction('r', db.journal, db.clock, async () => ({
         data: await read(),
         generation: (await db.clock.get('current'))?.generation,
+        existing: Boolean(await db.journal.get('current') || await db.clock.get('current')),
       })),
     [],
   )

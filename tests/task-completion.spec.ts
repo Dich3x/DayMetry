@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, onboardTest as test, type Page } from './day-setup'
 import { openDay, skipDayPrompts } from './day-setup'
 import { createActivity, createMetricSet, recordSession } from './sessions'
 

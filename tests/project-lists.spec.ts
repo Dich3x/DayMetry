@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, onboardTest as test, type Page } from './day-setup'
 import { openDay } from './day-setup'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })

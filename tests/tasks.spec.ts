@@ -1,6 +1,6 @@
 import { switchTask } from './sessions'
 import { openDay } from './day-setup'
-import { test, expect } from '@playwright/test'
+import { onboardTest as test, expect } from './day-setup'
 
 test.beforeEach(async ({ page }) => openDay(page))
 test('независимые приоритеты, два режима и пауза при смене задачи', async ({ page }) => {

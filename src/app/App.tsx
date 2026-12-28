@@ -9,6 +9,8 @@ import {
 import { Today } from '@/pages/today'
 import { Navigation, pages } from './Navigation'
 import { Theme } from './Theme'
+import { HintPreferences } from './HintPreferences'
+import { HintLevelControls, type HintLevel } from '@/shared/ui/Hint'
 import { Modal } from '../shared/ui/Modal'
 import { EditingContext } from '@/shared/lib/editing'
 import { Plus } from 'lucide-react'
@@ -43,13 +45,21 @@ export default function App() {
   const journal = useJournal()
   return journal ? (
     <Suspense fallback={<p>Открываем…</p>}>
-      <JournalApp key={journal.generation} data={journal.data} />
+      <HintPreferences existing={journal.existing || localStorage.getItem('theme') !== null}>
+        {(hintLevel, changeHintLevel) => (
+          <JournalApp key={journal.generation} data={journal.data} hintLevel={hintLevel} changeHintLevel={changeHintLevel} />
+        )}
+      </HintPreferences>
     </Suspense>
   ) : (
     <p className="p-8">Открываем дневник…</p>
   )
 }
-function JournalApp({ data: full }: { data: Journal }) {
+function JournalApp({ data: full, hintLevel, changeHintLevel }: {
+  data: Journal
+  hintLevel: HintLevel
+  changeHintLevel: (level: HintLevel) => void
+}) {
   useEffect(() => {
     const theme = full.theme ?? 'system'
     document.documentElement.dataset.theme = theme
@@ -125,6 +135,7 @@ function JournalApp({ data: full }: { data: Journal }) {
       <section className="panel box stack">
         <h2>Оформление</h2>
         <Theme theme={full.theme} />
+        <HintLevelControls value={hintLevel} change={changeHintLevel} />
         <small>Сборка {__BUILD_SHA__}</small>
       </section>
       {editing ? (
