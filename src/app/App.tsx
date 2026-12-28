@@ -100,6 +100,28 @@ function JournalApp({ data }: { data: Journal }) {
       </section>
       {editing ? (
         <>
+          <section className="panel box stack">
+            <h2>Приватность</h2>
+            <label>
+              Новые проекты и задачи
+              <select
+                value={data.defaultPrivate ? 'private' : 'public'}
+                onChange={(e) => {
+                  const value = e.target.value === 'private'
+                  void update((d) => {
+                    d.defaultPrivate = value
+                  })
+                }}
+              >
+                <option value="public">Публичные</option>
+                <option value="private">Приватные</option>
+              </select>
+            </label>
+            <small>
+              Настройка влияет только на новые объекты. Публичные данные попадут в JSON по кнопке
+              «Поделиться». Автоматической публикации нет.
+            </small>
+          </section>
           <Schedule data={data} permission={permission} refresh={refresh} />
           <Preferences data={data} />
         </>

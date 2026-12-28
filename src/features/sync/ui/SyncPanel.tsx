@@ -85,7 +85,7 @@ export function SyncPanel({ data }: { data: Journal }) {
                       if (!confirm('Подтвердить замену другой версии дневника?')) return
                       try {
                         const other = remote ? data : validate(meta.conflict!.data)
-                        download('other-version.json', await exportJournal(other))
+                        download('other-version.json', await exportJournal(other, 'full', {}, true))
                         await resolveConflict(remote)
                         warn('')
                       } catch {

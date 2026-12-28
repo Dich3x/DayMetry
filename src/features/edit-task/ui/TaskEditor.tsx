@@ -77,6 +77,7 @@ export function TaskEditor({
           return warn('Выберите хотя бы один день недели для повторов.')
         const result = task.safeParse({
           ...fields,
+          private: fd.has('private'),
           ...readAppearance(fd),
           id: t?.id ?? crypto.randomUUID(),
           status: locked ? t?.status : fields.status,
@@ -150,6 +151,11 @@ export function TaskEditor({
           ))}
         </select>
       </label>
+      <label className="choice">
+        <input type="checkbox" name="private" defaultChecked={t ? !!t.private : data.defaultPrivate} />
+        Приватная задача
+      </label>
+      <small>Приватность проекта или родительской задачи действует на все подзадачи.</small>
       <AppearancePicker value={t} fallback="Check" />
       <label>
         Исполнение

@@ -58,3 +58,46 @@ test('при восстановлении таймер останавливае�
   d.timer = { activity: d.entries[0].activity, intervals: [[100, null]], id: 't', notified: false }
   expect(resumeSnapshot(d, 150).timer?.intervals).toEqual([[100, 150]])
 })
+
+import { forExport, mergeConfig } from './transfer'
+test('публичный файл исключает иерархию, ссылки, шаги, планы и файлы приватных объектов, оставляя скрытые', () => {
+  const d = example()
+  const t = d.tasks[0]
+  t.hidden = true
+  t.dependencies = ['secret']
+  t.pomodoro = { steps: [{ subtaskId: 'secret', title: 'секрет', minutes: 1 }], repeats: 1 }
+  d.tasks.push(
+    { ...t, id: 'secret', title: 'секрет', private: true },
+    { ...t, id: 'child', title: 'секрет', parent: 'secret' },
+  )
+  d.projects.push({ ...d.projects[0], id: 'personal', private: true, name: 'секрет' })
+  d.tasks.push({ ...t, id: 'other', title: 'секрет', project: 'personal' })
+  d.projectPages.push({ id: 's', projectId: 'personal', title: 'секрет', blocks: [], updatedAt: 1 })
+  d.plans.push({
+    id: 'plan',
+    task: 'secret',
+    name: 'секрет',
+    habit: false,
+    repeat: 'Один раз',
+    date: '',
+    start: 0,
+    minutes: 1,
+    done: [],
+    skip: [],
+  })
+  const c = forExport(d, 'public', { pages: true, files: true })
+  expect(c.tasks).toHaveLength(1)
+  expect(c.tasks[0]).toMatchObject({ hidden: true, status: 'В планах', dependencies: [] })
+  expect(JSON.stringify(c)).not.toMatch(/secret|секрет|personal/)
+  expect(c.entries).toEqual([])
+  expect(d.tasks[0].dependencies).toEqual(['secret'])
+})
+test('выборочный импорт копирует обязательные связи без замены локального прогресса', () => {
+  const d = example()
+  const c = mergeConfig(d, d, new Set(['task:t'])).data
+  expect(c.projects).toHaveLength(2)
+  expect(c.projects[1].id).not.toBe('p')
+  expect(c.tasks[1]).toMatchObject({ project: c.projects[1].id, title: 'Книга (2)', status: 'В планах' })
+  expect(c.tasks[0]).toEqual(d.tasks[0])
+  expect(c.entries).toEqual(d.entries)
+})

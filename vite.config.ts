@@ -1,9 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 
+const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+const dependencies = Object.fromEntries(
+  Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).map((name) => [
+    name,
+    JSON.parse(readFileSync('node_modules/' + name + '/package.json', 'utf8')).version,
+  ]),
+)
 export default defineConfig({
   base: '/DayMetry/',
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
@@ -45,6 +53,11 @@ export default defineConfig({
     },
   },
   define: {
+    __MANIFEST__: JSON.stringify({
+      application: 'DayMetry',
+      applicationVersion: manifest.version,
+      dependencies,
+    }),
     __BUILD_SHA__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local'),
   },
   test: { include: ['src/**/*.test.ts'] },

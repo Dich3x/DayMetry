@@ -42,6 +42,7 @@ export function ProjectEditor({
         if (!fd.has('state') && reason) return warn(reason)
         const result = project.safeParse({
           ...Object.fromEntries(fd),
+          private: fd.has('private'),
           ...readAppearance(fd),
           id: initial?.id ?? crypto.randomUUID(),
           name: String(fd.get('name')).trim(),
@@ -70,6 +71,17 @@ export function ProjectEditor({
         Цель
         <input name="goal" defaultValue={initial?.goal} />
       </label>
+      <label className="choice">
+        <input
+          type="checkbox"
+          name="private"
+          defaultChecked={initial ? !!initial.private : data.defaultPrivate}
+        />
+        Приватный проект
+      </label>
+      <small>
+        При передаче публичной конфигурации исключаются проект, все его задачи, страницы и файлы.
+      </small>
       <AppearancePicker value={initial} fallback="Folder" />
       <div className="fields">
         <label>

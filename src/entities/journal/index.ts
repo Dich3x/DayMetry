@@ -39,3 +39,4 @@ export {
   createCommit,
   useRevisions,
 } from './api/versions'
+export * from './model/transfer'
