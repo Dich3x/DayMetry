@@ -206,9 +206,9 @@ function JournalApp({ data: full, hintLevel, changeHintLevel }: {
             <span>{date}</span>
           </div>
           {editing && (data.catalog.length > 0 || data.tasks.length > 0) && (
-            <button className="secondary" aria-label="Добавить запись" onClick={() => edit()}>
+            <button className="secondary record-action" aria-label="Добавить запись" onClick={() => edit()}>
               <Plus size={18} />
-              <span>Добавить<span className="hidden sm:inline"> запись</span></span>
+              <span>Добавить запись</span>
             </button>
           )}
         </header>
