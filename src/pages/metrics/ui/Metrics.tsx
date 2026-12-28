@@ -3,6 +3,7 @@ import { ChartLine, Plus, SlidersHorizontal, PanelsTopLeft } from 'lucide-react'
 import { useState } from 'react'
 import {
   latest,
+  measurements,
   update,
   reviseObservation,
   type Journal,
@@ -15,6 +16,7 @@ import { Modal } from '@/shared/ui/Modal'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { Builder } from './Builder'
 import './metrics.css'
+import { Hint } from '@/shared/ui/Hint'
 
 type Props = { data: Journal; run: (t: Template) => void }
 
@@ -43,6 +45,7 @@ export function Metrics(props: Props) {
 
 function Measurements({ data, run }: Props) {
   const forms = latest(data.templates)
+  const readings = measurements(data)
   const editing = useEditing()
   const [draft, setDraft] = useState<Observation>()
   const version = data.templates.find((t) => t.version === draft?.version)
@@ -80,21 +83,35 @@ function Measurements({ data, run }: Props) {
               </Link>
             )}
           </div>
+          <Hint short="Последние значения метрик в каждом наборе." detailed="Набор объединяет показатели. Здесь показано последнее совместимое измерение каждого показателя. Прочерк означает, что замера ещё нет; 0 — записанное значение." />
           <div>
             {forms.map((t) => (
-              <button className="entry" key={t.id} onClick={() => run(t)}>
-                <Mark item={t} />
+              <button className="entry metric-set-entry" key={t.id} onClick={() => run(t)}>
+                <span className="metric-set-icon"><Mark item={t} size={22} /></span>
                 <span className="grow">
                   <b>{t.name}</b>
-                  <small>{t.fields.map((f) => f.name).join(' · ')}</small>
+                  <span className="metric-set-values">
+                    {readings.filter((m) => m.form.id === t.id).map((m) => {
+                      const sample = m.samples.at(-1)
+                      return (
+                        <span className="metric-value" key={m.key}>
+                          <small>{m.field.name}</small>
+                          <span className="metric-value-number" data-empty={!sample || undefined}>
+                            {sample ? sample.value : '—'}
+                            {sample && m.field.unit && <span className="metric-value-unit"> {m.field.unit}</span>}
+                          </span>
+                        </span>
+                      )
+                    })}
+                  </span>
                 </span>
-                <span className="link">Пройти опрос</span>
+                <span className="link metric-set-action">Пройти опрос</span>
               </button>
             ))}
           </div>
         </section>
       )}
-      <section className="panel box stack">
+      <section className="panel box stack metric-history">
         <h2>История замеров</h2>
         {!data.observations.length && <p>Замеров пока нет.</p>}
         {data.observations

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { addPreset, presets, latest, update, type Journal } from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import './templates.css'
+import { Hint } from '@/shared/ui/Hint'
 
 export function Templates({ data }: { data: Journal }) {
   const editing = useEditing()
@@ -27,11 +28,9 @@ export function Templates({ data }: { data: Journal }) {
   return (
     <div className="stack">
       <div className="preset-intro">
-        <p>
-          {editing
-            ? 'Выберите готовый набор. После добавления в метрики можно изменить название и поля.'
-            : 'Чтобы добавить шаблон в свои метрики, включите редактирование.'}
-        </p>
+        {editing ? (
+          <Hint short="Шаблон — готовый набор метрик." detailed="Выберите готовый набор. После добавления в метрики можно изменить название и поля." />
+        ) : <p>Чтобы добавить шаблон в свои метрики, включите редактирование.</p>}
         {editing && (
           <Link className="link" to="/metrics?view=manage">
             Настройка метрик <ArrowRight size={16} />

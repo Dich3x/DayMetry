@@ -4,6 +4,7 @@ import { AppearancePicker, Mark } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { QuestionEditor, newQuestion } from './QuestionEditor'
 import { useState } from 'react'
+import { Hint } from '@/shared/ui/Hint'
 import {
   latest,
   removeTemplate,
@@ -111,7 +112,15 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
               </option>
             ))}
           </select>
-          <p>{current.fields.map((f) => f.name).join(' · ')}</p>
+          <div className="metric-members">
+            {current.fields.map((f) => (
+              <div className="metric-member" key={f.name}>
+                <Mark item={f} />
+                <span>{f.name}</span>
+                <small>{f.unit || f.kind}</small>
+              </div>
+            ))}
+          </div>
           <div className="flex gap-3 flex-wrap">
             <button className="primary" onClick={() => run(current)}>
               Пройти опрос
@@ -253,9 +262,11 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         Название набора
         <input required value={draft.name} onChange={(e) => set({ ...draft, name: e.target.value })} />
       </label>
+      <Hint short="Набор объединяет одну или несколько метрик в опрос." detailed="Например, набор «Самочувствие» может объединять энергию и настроение. После прохождения опроса сохраняется замер значений." />
       <AppearancePicker value={draft} fallback="ChartLine" />
       {draft.fields.map((f, i) => (
-        <div className="panel box stack" key={f.editorKey}>
+        <div className="panel box stack metric-field-editor" key={f.editorKey}>
+          <h3 className="metric-field-heading">Метрика {i + 1}</h3>
           <input
             required
             placeholder="Название метрики"
