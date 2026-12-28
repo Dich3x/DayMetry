@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import {
-  activityFor,
   belowMinimum,
   completeTask,
   currentStep,
   elapsed,
-  latest,
-  presets,
-  presetTemplate,
+  taskSurvey,
   timerClock,
   update,
   type Journal,
@@ -19,7 +16,7 @@ import {
 import { Survey } from '@/features/check-in'
 import { Modal } from '@/shared/ui/Modal'
 
-type Draft = { at: number; timer?: Timer; form: Template; choices: Template[]; fromPreset: boolean }
+type Draft = { at: number; timer?: Timer; form: Template; choices: Template[] }
 
 export function TaskCompletion({
   data,
@@ -39,25 +36,16 @@ export function TaskCompletion({
   const step = timer && currentStep(timer, now)
   const cancel = () => !saving && close()
 
-  function chooseMetrics() {
-    const assigned = timer?.activity.template ?? activityFor(data, task).template
-    const sets = latest(data.templates)
-    const choices = sets.length ? sets : presets.map((preset) => presetTemplate(preset))
-    const form =
-      choices.find((f) => (sets.length ? f.id === assigned : f.presetId === 'focus')) ?? choices[0]
-    setDraft({ at: Date.now(), timer, choices, form, fromPreset: !sets.length })
-  }
+  const survey = taskSurvey(data, task, timer)
 
   async function save(answer?: Observation) {
     if (saving) return
     setSaving(true)
     const { at, timer: expected } = draft ?? { at: Date.now(), timer }
-    const metrics =
-      draft && answer ? { answer, preset: draft.fromPreset ? draft.form : undefined } : undefined
     let reason: string | undefined
     try {
       await update((d) => {
-        reason = completeTask(d, task.id, { at, timer: expected, metrics })
+        reason = completeTask(d, task.id, { at, timer: expected, answer })
       })
       if (reason) warn(reason)
       else close()
@@ -92,9 +80,6 @@ export function TaskCompletion({
                 ))}
               </select>
             </label>
-            {draft.fromPreset && (
-              <small>Выбранный шаблон добавится в «Метрики» при сохранении ответов.</small>
-            )}
             <Survey
               key={draft.form.version}
               form={draft.form}
@@ -120,11 +105,23 @@ export function TaskCompletion({
                 {(step?.current ?? timer.activity).minMinutes} мин.
               </p>
             )}
-            <button type="button" className="primary" disabled={saving} onClick={chooseMetrics}>
-              Завершить с метриками
-            </button>
-            <button type="button" className="secondary" disabled={saving} onClick={() => save()}>
-              Завершить без метрик
+            {survey && (
+              <button
+                type="button"
+                className="primary"
+                disabled={saving}
+                onClick={() => setDraft({ at: Date.now(), timer, ...survey })}
+              >
+                Завершить с метриками
+              </button>
+            )}
+            <button
+              type="button"
+              className={survey ? 'secondary' : 'primary'}
+              disabled={saving}
+              onClick={() => save()}
+            >
+              {survey ? 'Завершить без метрик' : 'Завершить'}
             </button>
             <button type="button" className="link" disabled={saving} onClick={close}>
               Отмена

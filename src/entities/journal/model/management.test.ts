@@ -6,7 +6,7 @@ import { removeGroup, saveGroup, removeActivity } from './activities'
 import { schema, validate } from './schema'
 import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
 import { begin, closeDayTimers, finish, switchTimer, togglePause } from './timer'
-import { completeTask } from './taskCompletion'
+import { completeTask, taskSurvey } from './taskCompletion'
 import { activityFor, removeTask, blocked } from './tasks'
 
 const set = {
@@ -194,7 +194,7 @@ test('завершение после отбоя использует прошл
   closeDayTimers(d, 120000)
   const session = d.entries.at(-1)!
   const answer = { ...d.observations[0], id: 'result', version: 'v2' }
-  const draft = { at: 540000, timer: d.pausedTimers[0], metrics: { answer } }
+  const draft = { at: 540000, timer: d.pausedTimers[0], answer }
   completeTask(d, 't', draft)
   completeTask(d, 't', draft)
   expect(d.entries).toHaveLength(2)
@@ -218,12 +218,12 @@ test('смена интервала или набора во второй вкл
   const d = diary()
   begin(d, activityFor(d, d.tasks[0]), 0)
   const timer = structuredClone(d.timer)
-  const metrics = { answer: { ...d.observations[0], id: 'result', version: 'v2' } }
+  const answer = { ...d.observations[0], id: 'result', version: 'v2' }
   togglePause(d, 2000)
   togglePause(d, 3000)
-  expect(completeTask(d, 't', { at: 1000, timer, metrics })).toContain('Таймер изменился')
+  expect(completeTask(d, 't', { at: 1000, timer, answer })).toContain('Таймер изменился')
   removeTemplate(d, 'm')
-  expect(completeTask(d, 't', { at: 4000, timer: d.timer, metrics })).toContain('Набор метрик изменился')
+  expect(completeTask(d, 't', { at: 4000, timer: d.timer, answer })).toContain('Набор метрик изменился')
   expect(d.tasks[0].status).toBe('В работе')
   expect(d.timer?.intervals).toEqual([
     [0, 2000],
@@ -231,6 +231,21 @@ test('смена интервала или набора во второй вкл
   ])
   expect(d.observations).toHaveLength(1)
   expect(d.entries).toHaveLength(1)
+})
+
+test('опрос берётся из занятия проекта, а посторонние и архивные наборы не включают опрос', () => {
+  const d = diary()
+  const t = d.tasks[0]
+  t.activity = ''
+  expect(taskSurvey(d, t)?.form.version).toBe('v2')
+  t.project = ''
+  expect(taskSurvey(d, t)).toBeUndefined()
+  const answer = { ...d.observations[0], id: 'result', version: 'v2' }
+  expect(completeTask(d, t.id, { at: 100, answer })).toContain('Набор метрик изменился')
+  expect(t.status).toBe('В планах')
+  t.activity = 'Код'
+  d.templates.at(-1)!.archived = true
+  expect(taskSurvey(d, t)).toBeUndefined()
 })
 
 test('завершение без метрик сохраняет интервалы без паузы и блокирует повторный запуск из плана', () => {

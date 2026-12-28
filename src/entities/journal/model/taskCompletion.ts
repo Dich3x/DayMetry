@@ -1,17 +1,26 @@
 import { recordObservation } from './history'
 import { dueDayEnd } from './schedule'
 import type { Journal } from './schema'
-import { latest, publishTemplate, type Observation, type Template } from './survey'
+import { latest, type Observation } from './survey'
+import { activityFor, type Task } from './tasks'
 import { finish, unfinished, type Timer } from './timer'
 
 type Completion = {
   at: number
   timer?: Timer
-  metrics?: { answer: Observation; preset?: Template }
+  answer?: Observation
+}
+
+export function taskSurvey(d: Journal, task: Task, timer?: Timer) {
+  const assigned = timer?.activity.template ?? activityFor(d, task).template
+  if (!assigned) return
+  const choices = latest(d.templates)
+  const form = choices.find((t) => t.id === assigned)
+  if (form) return { form, choices }
 }
 
 // Commit the task, time and answers together, using the instant before the survey opened.
-export function completeTask(d: Journal, id: string, { at, timer, metrics }: Completion) {
+export function completeTask(d: Journal, id: string, { at, timer, answer }: Completion) {
   const task = d.tasks.find((t) => t.id === id)
   if (!task || task.status === 'Готово') return
   const current = unfinished(d).find((t) => t.activity.taskId === id)
@@ -26,15 +35,10 @@ export function completeTask(d: Journal, id: string, { at, timer, metrics }: Com
   )
     return 'Таймер изменился. Закройте окно и проверьте время задачи.'
 
-  if (metrics) {
-    const { answer, preset } = metrics
-    const sets = latest(d.templates)
-    if (preset && !sets.length && preset.version === answer.version) publishTemplate(d, preset)
-    else if (!sets.some((t) => t.version === answer.version))
-      return 'Набор метрик изменился. Откройте опрос заново.'
-  }
+  if (answer && !taskSurvey(d, task, current)?.choices.some((t) => t.version === answer.version))
+    return 'Набор метрик изменился. Откройте опрос заново.'
   // Explicit completion replaces the normal post-session survey, including when metrics are omitted.
   const session = current && finish(d, at, current.id, 'task')
   task.status = 'Готово'
-  if (metrics) recordObservation(d, { ...metrics.answer, taskId: id, event: task.title, at, session })
+  if (answer) recordObservation(d, { ...answer, taskId: id, event: task.title, at, session })
 }

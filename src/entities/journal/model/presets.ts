@@ -102,7 +102,7 @@ export function addPreset(data: Journal, preset: Preset) {
   data.templates.push(presetTemplate(preset, name))
 }
 
-export function presetTemplate(preset: Preset, name = preset.name) {
+function presetTemplate(preset: Preset, name: string) {
   const { id, color, icon, fields } = preset
   return template.parse({
     id: crypto.randomUUID(),
