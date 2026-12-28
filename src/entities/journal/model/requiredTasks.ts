@@ -1,5 +1,5 @@
 import type { Journal } from './schema'
-import type { Project, Task } from './tasks'
+import type { Task } from './tasks'
 
 type Plan = Pick<Journal, 'projects' | 'tasks'>
 
@@ -38,15 +38,6 @@ export function completionReason(open?: Task[]) {
     .join(open.length === 2 ? ' и ' : ', ')
   const more = open.length > 2 ? ' и ещё ' + (open.length - 2) : ''
   return 'Сначала завершите обязательные задачи ' + names + more + '.'
-}
-
-export function saveProject(data: Plan, item: Project) {
-  const previous = data.projects.find((p) => p.id === item.id)
-  if (item.state === 'Завершён' && previous?.state !== 'Завершён') {
-    const reason = completionReason(requiredWork(data.tasks).projects.get(item.id))
-    if (reason) return reason
-  }
-  data.projects = [...data.projects.filter((p) => p.id !== item.id), item]
 }
 
 // Keep old completed items intact. Reject only new conflicts when moving, editing or reopening work.

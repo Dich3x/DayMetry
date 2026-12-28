@@ -11,7 +11,7 @@ export const project = z.object({
   name: z.string().min(1),
   goal: z.string(),
   activity: z.string(),
-  state: z.enum(['Активен', 'Пауза', 'Завершён']),
+  state: z.enum(['Не начат', 'Активен', 'Пауза', 'Завершён']),
   from: z.string(),
   until: z.string(),
 })
@@ -119,9 +119,10 @@ export function removeTask(data: Journal, id: string) {
   for (const a of liveActivities(data)) if (a.taskId === id) delete a.taskId
 }
 export function blocked(d: Journal, t: Task) {
+  const project = t.project && d.projects.find((p) => p.id === t.project)
   return (
     t.status === 'Готово' ||
-    (!!t.project && d.projects.find((p) => p.id === t.project)?.state !== 'Активен') ||
+    (!!t.project && (!project || project.state === 'Пауза' || project.state === 'Завершён')) ||
     t.dependencies.some((id) => d.tasks.find((x) => x.id === id)?.status !== 'Готово')
   )
 }

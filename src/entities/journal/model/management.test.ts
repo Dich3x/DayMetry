@@ -7,7 +7,8 @@ import { schema, validate } from './schema'
 import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
 import { begin, closeDayTimers, finish, switchTimer, togglePause } from './timer'
 import { completeTask, taskSurvey } from './taskCompletion'
-import { completionConflict, reopenTask, requiredWork, saveProject } from './requiredTasks'
+import { completionConflict, reopenTask, requiredWork } from './requiredTasks'
+import { changeProjectState, saveProject } from './projects'
 import { activityFor, removeTask, blocked } from './tasks'
 
 const set = {
@@ -190,6 +191,54 @@ test('запуск задачи меняет только её статус, а 
   finish(d, 120000)
   expect(parent.status).toBe('В работе')
   expect(validate(JSON.parse(JSON.stringify(d))).tasks[0].status).toBe('В работе')
+})
+
+test('первая работа переводит проект в работу, все готовые задачи не завершают его автоматически', () => {
+  const d = diary()
+  d.projects[0].state = 'Не начат'
+  const [parent, child] = d.tasks
+  expect(validate(d).projects[0].state).toBe('Не начат')
+  expect(blocked(d, parent)).toBe(false)
+  begin(d, activityFor(d, parent), 1000)
+  expect(validate(d).projects[0].state).toBe('Активен')
+  completeTask(d, parent.id, { at: 61000, timer: d.timer })
+  completeTask(d, child.id, { at: 62000 })
+  const saved = validate(d)
+  expect(saved.tasks.every((t) => t.status === 'Готово')).toBe(true)
+  expect(saved.projects[0].state).toBe('Активен')
+  const previous = structuredClone(saved)
+  expect(changeProjectState(saved, saved.projects[0], 'Завершён')).toBeUndefined()
+  expect(validate(saved).projects[0].state).toBe('Завершён')
+  expect(changeProjectState(saved, saved.projects[0], 'Активен')).toBeUndefined()
+  expect(validate(saved)).toEqual(previous)
+})
+
+test('ручной возврат пустого проекта устойчив к перезагрузке, изменение в другой вкладке учитывается', () => {
+  const d = diary()
+  d.tasks = []
+  const p = d.projects[0]
+  p.state = 'Не начат'
+  const original = { ...p }
+  changeProjectState(d, original, 'Завершён')
+  expect(changeProjectState(d, original, 'Активен')).toContain('изменился')
+  const restored = validate(JSON.parse(JSON.stringify(d)))
+  expect(restored.projects[0].state).toBe('Завершён')
+  changeProjectState(restored, restored.projects[0], 'Активен')
+  expect(validate(restored).projects[0].state).toBe('Активен')
+})
+
+test('ручные записи и вложенные задачи начинают проект, сохраняя паузу и завершение', () => {
+  const d = diary()
+  const p = d.projects[0]
+  d.tasks[1].project = ''
+  d.entries[0].links = { child: 'В работе' }
+  p.state = 'Не начат'
+  expect(validate(d).projects[0].state).toBe('Активен')
+  for (const state of ['Активен', 'Пауза', 'Завершён'] as const) {
+    p.state = state
+    expect(validate(d).projects[0].state).toBe(state)
+    expect(blocked(d, d.tasks[0])).toBe(state !== 'Активен')
+  }
 })
 
 test('обязательная подзадача внутри опциональной блокирует всех родителей и проект', () => {

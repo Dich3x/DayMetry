@@ -1,19 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowRightLeft,
-  ChevronDown,
-  CircleCheck,
-  CircleDashed,
-  CirclePlay,
-  Flag,
-  LockKeyhole,
-  Play,
-  RotateCcw,
-  Square,
-} from 'lucide-react'
+import { ArrowRightLeft, Flag, LockKeyhole, Play, RotateCcw, Square } from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
-import { MultiSelect } from '@/shared/ui/MultiSelect'
+import { MultiSelect, toggleOption } from '@/shared/ui/MultiSelect'
+import { ProgressGrid, ProgressList } from '@/shared/ui/ProgressList'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { useEditing } from '@/shared/lib/editing'
 import { Modal } from '@/shared/ui/Modal'
@@ -44,22 +34,16 @@ const lists = [
   {
     status: 'В планах',
     title: 'Не начаты',
-    icon: CircleDashed,
-    color: 'text-[var(--muted)]',
     empty: 'Нет новых задач',
   },
   {
     status: 'В работе',
     title: 'В работе',
-    icon: CirclePlay,
-    color: 'text-accent',
     empty: 'Задачи появятся здесь после запуска таймера.',
   },
   {
     status: 'Готово',
     title: 'Завершены',
-    icon: CircleCheck,
-    color: 'text-emerald-600',
     empty: 'Нет завершённых задач',
   },
 ] as const
@@ -177,68 +161,41 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
           </div>
         </details>
       )}
-      <div
-        className={
-          'grid items-start gap-4 ' +
-          (visibleLists.length === 3
-            ? 'min-[1200px]:grid-cols-3'
-            : visibleLists.length === 2
-              ? 'md:grid-cols-2'
-              : '')
-        }
-      >
-        {visibleLists.map(({ status: id, title, icon: Icon, color, empty }) => {
+      <ProgressGrid count={visibleLists.length}>
+        {visibleLists.map(({ status: id, title, empty }) => {
           const items = rows.filter((t) => t.status === id)
-          const expanded = !collapsed.includes(id)
           return (
-            <section key={id} aria-label={title} className="panel min-w-0 px-4 pb-4">
-              <h3>
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  className="flex w-full items-center gap-2 pt-4 text-left"
-                  onClick={() =>
-                    setCollapsed(expanded ? [...collapsed, id] : collapsed.filter((x) => x !== id))
-                  }
-                >
-                  <Icon size={18} className={color} />
-                  {title}
-                  <span className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-xs tabular-nums">
-                    {items.length}
-                  </span>
-                  <ChevronDown
-                    size={16}
-                    className={'ml-auto text-[var(--muted)] ' + (expanded ? '' : '-rotate-90')}
-                  />
-                </button>
-              </h3>
-              {expanded && !items.length && (
-                <small className="mt-3">
-                  {projects.length || modes.length || importance.length || requirements.length
-                    ? 'Нет подходящих задач.'
-                    : empty}
-                </small>
-              )}
-              {expanded &&
-                items.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    data={data}
-                    project={project}
-                    start={start}
-                    stop={stop}
-                    task={t}
-                    timer={timers.get(t.id)}
-                    recordedMs={totals.get(t.id) ?? 0}
-                    reason={completionReason(required.parents.get(t.id))}
-                    complete={() => setFinishing(t.id)}
-                    open={() => (canEdit ? edit(t) : select(t.id))}
-                  />
-                ))}
-            </section>
+            <ProgressList
+              key={id}
+              title={title}
+              count={items.length}
+              expanded={!collapsed.includes(id)}
+              toggle={() => setCollapsed(toggleOption(collapsed, id))}
+              empty={
+                projects.length || modes.length || importance.length || requirements.length
+                  ? 'Нет подходящих задач.'
+                  : empty
+              }
+            >
+              {items.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  data={data}
+                  project={project}
+                  start={start}
+                  stop={stop}
+                  task={t}
+                  timer={timers.get(t.id)}
+                  recordedMs={totals.get(t.id) ?? 0}
+                  reason={completionReason(required.parents.get(t.id))}
+                  complete={() => setFinishing(t.id)}
+                  open={() => (canEdit ? edit(t) : select(t.id))}
+                />
+              ))}
+            </ProgressList>
           )
         })}
-      </div>
+      </ProgressGrid>
       {canEdit && target && (
         <TaskCompletion
           data={data}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   project,
+  projectStateLabels,
+  workedProjectIds,
   requiredWork,
   completionReason,
   saveProject,
@@ -22,6 +24,8 @@ export function ProjectEditor({
   close: (id?: string | null) => void
 }) {
   const [error, warn] = useState('')
+  const [openedState] = useState(initial?.state)
+  const started = initial && workedProjectIds(data.tasks).has(initial.id)
   const reason =
     initial && initial.state !== 'Завершён'
       ? completionReason(requiredWork(data.tasks).projects.get(initial.id))
@@ -32,7 +36,10 @@ export function ProjectEditor({
       className="panel box stack"
       onSubmit={async (e) => {
         e.preventDefault()
+        if (openedState !== initial?.state)
+          return warn('Статус проекта изменился. Откройте проект заново.')
         const fd = new FormData(e.currentTarget)
+        if (!fd.has('state') && reason) return warn(reason)
         const result = project.safeParse({
           ...Object.fromEntries(fd),
           ...readAppearance(fd),
@@ -44,6 +51,10 @@ export function ProjectEditor({
         if (item.until && item.from > item.until) return warn('Проверьте сроки проекта.')
         let problem: string | undefined
         await update((d) => {
+          if (initial && d.projects.find((p) => p.id === item.id)?.state !== openedState) {
+            problem = 'Статус проекта изменился. Откройте проект заново.'
+            return
+          }
           problem = saveProject(d, item)
         })
         if (problem) return warn(problem)
@@ -72,10 +83,14 @@ export function ProjectEditor({
         </label>
         <label>
           Статус
-          <select name="state" defaultValue={initial?.state} aria-description={reason}>
+          <select name="state" defaultValue={openedState ?? 'Не начат'} aria-description={reason}>
             {project.shape.state.options.map((s) => (
-              <option key={s} disabled={s === 'Завершён' && !!reason}>
-                {s}
+              <option
+                key={s}
+                value={s}
+                disabled={(s === 'Завершён' && !!reason) || (s === 'Не начат' && started)}
+              >
+                {projectStateLabels[s]}
               </option>
             ))}
           </select>

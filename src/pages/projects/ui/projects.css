@@ -1,27 +1,32 @@
-.project-grid {
+.project-card {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
 }
-.project-card:hover,
-.new-project:hover {
-  border-color: var(--accent);
+.project-card + .project-card {
+  border-top: 1px solid var(--line);
+}
+.project-card:last-child {
+  padding-bottom: 0;
 }
 .project-card progress {
   width: 100%;
-  height: 6px;
-  accent-color: var(--accent);
-}
-.project-card .symbol {
-  width: 48px;
-  height: 48px;
-}
-.new-project {
-  border-style: dashed;
-  min-height: 180px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 12px;
+  height: 5px;
+  appearance: none;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
   color: var(--accent);
+}
+.project-card progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.project-card progress::-webkit-progress-value {
+  background: currentColor;
+}
+.project-card progress::-moz-progress-bar {
+  background: currentColor;
 }

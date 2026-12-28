@@ -30,6 +30,7 @@ import {
   type Plan,
   type Goal,
   activityFor,
+  blocked,
 } from '@/entities/journal'
 import { Timeline } from '@/widgets/dashboard'
 
@@ -574,7 +575,7 @@ export default function Calendar({
                   {hhmm(p.start)} · {p.name}
                   <small>{p.repeat}</small>
                 </button>
-                {a && t?.status !== 'Готово' && (
+                {a && (!t || !blocked(data, t)) && (
                   <button className="link" disabled={!hasOpenDay(data)} onClick={() => start(a)}>
                     {unfinished(data).some((timer) => sameActivity(timer.activity, a))
                       ? 'Продолжить'

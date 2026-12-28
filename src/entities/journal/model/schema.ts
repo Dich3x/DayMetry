@@ -3,6 +3,7 @@ import { documentSchema } from './documents'
 import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
 import { task, project, workedTaskIds } from './tasks'
+import { startWorkedProjects } from './projects'
 import { daySchema, timeZoneName } from './day'
 import { timeLimits } from './timeLimits'
 import { pomodoro, stepCursor } from './pomodoro'
@@ -103,6 +104,7 @@ export const schema = journal.transform((data) => {
     const started = workedTaskIds(data)
     for (const t of planned) if (started.has(t.id)) t.status = 'В работе'
   }
+  startWorkedProjects(data)
   return data
 })
 
