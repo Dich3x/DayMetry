@@ -299,12 +299,12 @@ export function VersionHistory({ data }: { data: Journal }) {
                     String(form.get('description')),
                     both ? [...branches] : [branch],
                   ),
-                'Коммит сохранён.',
+                'Версия сохранена.',
               )
             }}
           >
             <label>
-              Название коммита
+              Название версии
               <input name="title" autoFocus required maxLength={150} />
             </label>
             <label>
@@ -312,15 +312,15 @@ export function VersionHistory({ data }: { data: Journal }) {
               <textarea rows={3} name="description" maxLength={4000} />
             </label>
             <label>
-              Сохранить в
+              Разделы для сохранения
               <select value={both ? 'both' : branch} onChange={(e) => pair(e.target.value === 'both')}>
                 <option value={branch}>{branchNames[branch]}</option>
-                <option value="both">Обе ветки</option>
+                <option value="both">Оба раздела</option>
               </select>
             </label>
             {alert}
             <button disabled={busy} className="primary">
-              Сохранить коммит
+              Сохранить
             </button>
           </form>
         </Modal>
@@ -335,7 +335,7 @@ export function VersionHistory({ data }: { data: Journal }) {
               Что восстановить
               <select value={both ? 'both' : branch} onChange={(e) => pair(e.target.value === 'both')}>
                 <option value={branch}>{branchNames[branch]}</option>
-                <option value="both">Обе ветки на этот момент</option>
+                <option value="both">Оба раздела на этот момент</option>
               </select>
             </label>
             {preview && (
@@ -358,7 +358,7 @@ export function VersionHistory({ data }: { data: Journal }) {
                   old={choice.source}
                 />
                 <p>
-                  Текущее состояние сохранится отдельным коммитом. Восстановление можно отменить через
+                  Текущее состояние сохранится отдельной версией. Восстановление можно отменить через
                   историю.
                 </p>
                 {(both || branch === 'journal') && <small>Таймер из снимка будет на паузе.</small>}
@@ -372,7 +372,7 @@ export function VersionHistory({ data }: { data: Journal }) {
               onClick={() =>
                 run(
                   () => restoreVersion(choice.source, choice.row, both),
-                  'Восстановление сохранено новым коммитом.',
+                  'Восстановление сохранено новой версией.',
                 )
               }
             >
