@@ -74,13 +74,13 @@ export function Hero({
         )}
       </div>
       <h2 aria-live="polite">{step?.current.title ?? item.title}</h2>
-      <div className="timer-context">
-        <div className="meta flex flex-wrap items-center gap-2">
+      <div className="meta timer-context">
+        <div className="flex flex-wrap items-center gap-2">
           <SymbolIcon item={item} />
           {step ? item.title : groupOf(item).name}
           {item.subject && <span className="timer-subject">{item.subject}</span>}
         </div>
-        <div className="meta flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <Clock3 size={15} />
           {step ? timeLabel(step.current) : timerLabel(item)}
         </div>
