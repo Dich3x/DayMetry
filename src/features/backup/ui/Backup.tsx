@@ -80,9 +80,9 @@ export function Backup({ data, advanced = false }: { data: Journal; advanced?: b
   const alert = error && <p role="alert">{error}</p>
   return (
     <section className="panel box stack">
-      <h2>{advanced ? 'Обмен данными' : 'Личный дневник'}</h2>
+      <h2>{advanced ? 'Обмен данными' : 'Резервное копирование и обмен данными'}</h2>
       <small>
-        Полная копия содержит обе ветки, приватные данные и доступные файлы. Храните её в надёжном месте.
+        Резервная копия содержит записи дневника, настройки, задачи, проекты и доступные файлы, включая приватные данные. Храните её в безопасном месте.
       </small>
       <button
         className="secondary"

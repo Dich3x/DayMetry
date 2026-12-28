@@ -1,0 +1,11 @@
+.settings-page { gap: 24px; }
+.settings-group { display: grid; gap: 12px; min-width: 0; }
+.settings-group-title { margin: 0 2px; color: var(--muted); font-size: 15px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; }
+.settings-group h3 { font-weight: 650; font-size: 19px; }
+.settings-danger > .panel { border-color: light-dark(#fecaca, #7f1d1d); }
+.settings-danger .settings-group-title { color: light-dark(#b91c1c, #fca5a5); }
+.settings-page .themes { max-width: 460px; margin: 0; gap: 4px; }
+.settings-page .themes button { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 48px; font-size: 13px; overflow-wrap: normal; }
+@media (min-width: 440px) {
+  .settings-page .themes button { flex-direction: row; align-items: center; gap: 8px; }
+}
