@@ -1,0 +1,20 @@
+.day-strip {
+  border-inline-start: 4px solid var(--accent);
+}
+.day-strip--locked {
+  background: color-mix(in srgb, var(--panel) 90%, var(--accent));
+}
+.day-strip--started {
+  border-inline-start-color: light-dark(#15803d, #86efac);
+}
+.day-strip--finished {
+  border-inline-start-color: var(--muted);
+}
+.day-strip .day-action {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+@media (max-width: 630px) {
+  .day-strip > div:last-child { flex-wrap: wrap; }
+}
