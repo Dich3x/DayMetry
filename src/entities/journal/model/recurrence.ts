@@ -25,6 +25,7 @@ export const taskRepeat = z.discriminatedUnion('mode', [
       mode: z.literal('auto'),
       frequency,
       // Inclusive lower bound for the next batch, advanced in the same write as the new tasks.
+      start: z.iso.date().optional(),
       from: z.iso.date(),
       limit: z.int().positive(),
       created,

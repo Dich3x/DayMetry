@@ -6,7 +6,9 @@ import { liveActivities } from './activities'
 import { timeLimits } from './timeLimits'
 import { pomodoro } from './pomodoro'
 import { taskRepeat } from './recurrence'
+const visibility = { hidden: z.boolean().optional(), private: z.boolean().optional() }
 export const project = z.object({
+  ...visibility,
   ...appearance,
   id: z.string(),
   name: z.string().min(1),
@@ -18,6 +20,7 @@ export const project = z.object({
 })
 export const taskRequirement = z.enum(['Обязательная', 'Опциональная'])
 export const task = timeLimits.safeExtend({
+  ...visibility,
   pomodoro: pomodoro.optional(),
   repeat: taskRepeat.optional(),
   ...appearance,

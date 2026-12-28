@@ -271,6 +271,15 @@ export function SessionDetails({ data, entry }: { data: Journal; entry: Entry })
             {t.title} · {entry.links?.[t.id]}
           </p>
         ))}
+      {entry.associations
+        ?.filter(
+          (x) =>
+            !data.tasks.some((t) => t.id === x.id) ||
+            (!data.projects.some((p) => p.id === x.project) && x.project),
+        )
+        .map((x) => (
+          <p key={x.id}>{[x.projectName, x.title, 'архив'].filter(Boolean).join(' · ')}</p>
+        ))}
       {entry.note && <p className="whitespace-pre-wrap">{entry.note}</p>}
     </div>
   )
@@ -326,9 +335,7 @@ export function SessionForm({
           date,
           id: entry?.id ?? crypto.randomUUID(),
           activity: {
-            ...(entry &&
-            choice.title === entry.activity.title &&
-            entry.activity.taskId === choice.taskId
+            ...(entry && choice.title === entry.activity.title && entry.activity.taskId === choice.taskId
               ? entry.activity
               : choice),
             ...readAppearance(fd),
@@ -362,7 +369,10 @@ export function SessionForm({
         let changed = false
         await update((d) => {
           // A task reset in another tab can delete this session or detach one of its links.
-          if (entry && JSON.stringify(d.entries.find((e) => e.id === entry.id)) !== JSON.stringify(entry)) {
+          if (
+            entry &&
+            JSON.stringify(d.entries.find((e) => e.id === entry.id)) !== JSON.stringify(entry)
+          ) {
             changed = true
             return
           }

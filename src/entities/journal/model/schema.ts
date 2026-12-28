@@ -10,6 +10,8 @@ import { pomodoro, stepCursor } from './pomodoro'
 import { observation, template } from './survey'
 import { z } from 'zod'
 export const activity = timeLimits.safeExtend({
+  id: z.string().min(1).optional(),
+  hidden: z.boolean().optional(),
   pomodoro: pomodoro.optional(),
   taskId: z.string().optional(),
   importance: task.shape.importance.optional(),
@@ -49,7 +51,14 @@ const timer = z
   // Timers created before switching was supported have no ID. Reads must agree across tabs.
   .transform((t) => ({ ...t, id: t.id ?? 'legacy-' + t.intervals[0][0] }))
 const surveyRef = z.object({ id: z.string(), version: z.string() })
+const association = z.object({
+  id: z.string(),
+  title: z.string(),
+  project: z.string(),
+  projectName: z.string(),
+})
 export const entry = z.object({
+  associations: z.array(association).optional(),
   links: z.record(z.string(), z.string()).optional(),
   intervals: intervals.min(1).optional(),
   note: z.string().optional(),
@@ -62,7 +71,24 @@ export const entry = z.object({
 export type Entry = z.infer<typeof entry>
 export type Activity = z.infer<typeof activity>
 const scheduleTime = z.union([z.literal(''), z.iso.time({ precision: -1 })]).default('')
+export const progressFields = {
+  taskProgress: z.array(
+    z.object({
+      id: z.string(),
+      status: task.shape.status,
+      created: z.int().nonnegative().optional(),
+      from: z.iso.date().optional(),
+    }),
+  ),
+  projectProgress: z.array(z.object({ id: z.string(), state: project.shape.state })),
+  planProgress: z.array(
+    z.object({ id: z.string(), done: z.array(z.string()), skip: z.array(z.string()) }),
+  ),
+}
 const journal = z.object({
+  detached: z.object(progressFields).optional(),
+  theme: z.enum(['system', 'dark', 'light']).optional(),
+  defaultPrivate: z.boolean().optional(),
   available: z.number().default(0),
   weights: z.array(z.number()).length(10).default(Array(10).fill(1)),
   plans: z.array(plan).default([]),
@@ -77,7 +103,10 @@ const journal = z.object({
     .optional(),
   catalog: z.array(activity).default([]),
   customGroups: z
-    .record(z.string(), z.object({ ...appearance, name: z.string(), color: z.string() }))
+    .record(
+      z.string(),
+      z.object({ ...appearance, hidden: z.boolean().optional(), name: z.string(), color: z.string() }),
+    )
     .default({}),
   days: z.array(daySchema).default([]),
   timeZone: z.union([z.literal(''), timeZoneName]).default(''),
@@ -99,6 +128,30 @@ export type Journal = z.infer<typeof journal>
 
 // Older versions left the task in the backlog even after starting its timer.
 export const schema = journal.transform((data) => {
+  // Legacy catalog rows have no ID. A deterministic migration keeps old tabs in agreement.
+  const catalog = new Map(data.catalog.map((a) => [a.title, (a.id ??= 'legacy:' + a.title)]))
+  const tasks = new Map(data.tasks.map((t) => [t.id, t]))
+  const projects = new Map(data.projects.map((p) => [p.id, p.name]))
+  for (const row of [...data.pausedTimers, ...(data.timer ? [data.timer] : [])]) {
+    const a = row.activity
+    if (!a.id && !a.taskId && catalog.has(a.title)) a.id = catalog.get(a.title)
+  }
+  for (const e of data.entries) {
+    const ids = new Set([e.activity.taskId, ...Object.keys(e.links ?? {})])
+    const links = e.associations?.filter((x) => ids.has(x.id)) ?? []
+    for (const id of ids) {
+      const t = id && tasks.get(id)
+      if (t && !links.some((x) => x.id === id))
+        links.push({
+          id: t.id,
+          title: t.title,
+          project: t.project,
+          projectName: projects.get(t.project) ?? '',
+        })
+    }
+    if (links.length) e.associations = links
+    else delete e.associations
+  }
   const planned = data.tasks.filter((t) => t.status === 'В планах')
   if (planned.length) {
     const started = workedTaskIds(data)

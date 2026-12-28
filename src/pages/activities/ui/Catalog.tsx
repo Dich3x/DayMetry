@@ -79,6 +79,7 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           const a: Activity = {
             icon: 'Sun',
             ...draft,
+            id: draft?.id ?? crypto.randomUUID(),
             ...readAppearance(fd),
             extraGroups: additional
               .filter((id) => group && id !== group && all[id])
@@ -94,7 +95,9 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             template: template || undefined,
           }
           await update((d) => {
-            const i = d.catalog.findIndex((x) => x.title === draft?.title)
+            const i = d.catalog.findIndex((x) => x.id === draft?.id)
+            if ((draft && i < 0) || d.catalog.some((x) => x.title === title && x.id !== a.id))
+              throw Error('Каталог изменился')
             if (!draft || i < 0) d.catalog.push(a)
             else {
               d.catalog[i] = a

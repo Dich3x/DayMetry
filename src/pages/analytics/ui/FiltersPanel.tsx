@@ -11,7 +11,18 @@ export function FiltersPanel({
   change: (f: Filters) => void
 }) {
   const options: (keyof Filters)[] = ['groups', 'activities', 'projects', 'tasks', 'methods', 'versions']
-  const tasks = data.tasks.filter((t) => !value.projects.length || value.projects.includes(t.project))
+  const past = data.entries.flatMap((e) => e.associations ?? [])
+  const projects = new Map([
+    ...past.filter((x) => x.project).map((x) => [x.project, x.projectName + ' · архив'] as const),
+    ...data.projects.map((p) => [p.id, p.name] as const),
+  ])
+  const tasks = Array.from(
+    new Map(
+      [...past.map((x) => ({ ...x, title: x.title + ' · архив' })), ...data.tasks]
+        .filter((t) => !value.projects.length || value.projects.includes(t.project))
+        .map((x) => [x.id, x]),
+    ).values(),
+  )
   const fields: Record<keyof Filters, [string, Option[]]> = {
     groups: [
       'Группы',
@@ -24,7 +35,7 @@ export function FiltersPanel({
       'Занятия',
       Array.from(new Set(data.entries.map((e) => e.activity.title)), (id) => ({ id, label: id })),
     ],
-    projects: ['Проекты', data.projects.map((p) => ({ id: p.id, label: p.name }))],
+    projects: ['Проекты', Array.from(projects, ([id, label]) => ({ id, label }))],
     tasks: ['Задачи', tasks.map((t) => ({ id: t.id, label: t.title }))],
     methods: [
       'Способы оценки',

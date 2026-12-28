@@ -39,7 +39,10 @@ function addRepeats(data: Journal, task: Task, dates: Iterable<string>, names: S
     if (task.due) item.due = date
     data.tasks.push(item)
     rule.created++
-    if (rule.mode === 'auto') rule.from = nextDay(date)
+    if (rule.mode === 'auto') {
+      rule.start ??= rule.from
+      rule.from = nextDay(date)
+    }
   }
 }
 

@@ -10,7 +10,11 @@ export function unfinished(data: Journal) {
 }
 
 export function sameActivity(a: Activity, b: Activity) {
-  return a.taskId || b.taskId ? a.taskId === b.taskId : a.title === b.title
+  return a.taskId || b.taskId
+    ? a.taskId === b.taskId
+    : a.id && b.id
+      ? a.id === b.id
+      : a.title === b.title
 }
 
 export function matchesTimer(t: Timer, target: Activity | string) {

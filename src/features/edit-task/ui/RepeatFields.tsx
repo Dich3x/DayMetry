@@ -169,7 +169,7 @@ export function RepeatFields({
                 }
                 max="9999-12-31"
                 value={auto.from}
-                onChange={(e) => change({ ...auto, from: e.target.value })}
+                onChange={(e) => change({ ...auto, start: e.target.value, from: e.target.value })}
               />
             </label>
             <label>
