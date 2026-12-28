@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useState } from 'react'
 import { BellRing, Sunrise, Moon, X, LockKeyhole } from 'lucide-react'
 import './day.css'
@@ -204,11 +205,11 @@ export function DayForm({
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
               />
-              <small>
-                {needsEnd
-                  ? 'Укажите время завершения прошедшего дня.'
-                  : 'Оставьте пустым, если день ещё идёт.'}
-              </small>
+              {needsEnd ? (
+                <small>Укажите время завершения прошедшего дня.</small>
+              ) : (
+                <Hint short="Оставьте пустым, если день ещё идёт." detailed="Оставьте время отбоя пустым, если день ещё идёт. Чтобы завершить день позднее, заполните его при завершении." />
+              )}
             </label>
           )}
         </>

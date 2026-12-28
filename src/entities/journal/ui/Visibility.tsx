@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useState, useRef, useEffect } from 'react'
 import { EyeOff, Network, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -188,6 +189,7 @@ export function HiddenItems({ data }: { data: Journal }) {
         Скрытие убирает элементы из рабочих списков. Если объект скрыт из-за связи, сначала верните
         видимость его группы, занятия, проекта или основной задачи.
       </p>
+      <Hint short="Здесь перечислены скрытые объекты и их связи." detailed="Здесь можно проверить, почему объект скрыт. Например, задача может отсутствовать в рабочих списках, если скрыт её проект." />
       {!items.length && <small>Скрытых объектов пока нет.</small>}
       {items.map((item) => (
         <div key={item.kind + item.id} className="entry flex-wrap">

@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useState } from 'react'
 import {
   exportJournal,
@@ -84,6 +85,7 @@ export function Backup({ data, advanced = false }: { data: Journal; advanced?: b
       <small>
         Резервная копия содержит записи дневника, настройки, задачи, проекты и доступные файлы, включая приватные данные. Храните её в безопасном месте.
       </small>
+      <Hint short="Скачайте копию перед переносом дневника." detailed="Скачайте копию, если хотите перенести дневник на другое устройство. Чтобы загрузить её там, воспользуйтесь импортом JSON." />
       <button
         className="secondary"
         disabled={busy}

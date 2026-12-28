@@ -129,7 +129,8 @@ export function PomodoroFields({ task, hasChildren }: { task?: Task; hasChildren
                       <input type="hidden" name={prefix + 'subtaskId'} value={row.subtaskId} />
                       <input type="hidden" name={prefix + 'title'} value={row.title} />
                       <b>{row.title}</b>
-                      <small>Подзадача · время можно настроить отдельно для этого шага</small>
+                      <small>Подзадача</small>
+                      <Hint short="Время этого шага можно настроить отдельно." detailed="Время этого шага можно настроить отдельно, не меняя параметры самой подзадачи." />
                     </>
                   ) : (
                     <label>

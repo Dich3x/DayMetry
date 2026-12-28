@@ -186,6 +186,7 @@ export function RepeatFields({
           </div>
           <div>
             <small>Исходная задача не входит в число повторов. Уже создано · {auto.created}</small>
+            <Hint short="Лимит учитывает только новые задачи." detailed="Лимит учитывает только новые повторяющиеся задачи. Например, при лимите 3 помимо исходной задачи появятся ещё три." />
             {(frequency.kind === 'weekly' || frequency.kind === 'monthly') && (
               <small>
                 {frequency.kind === 'weekly'

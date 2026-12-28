@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useEffect, useMemo, useState } from 'react'
 import { GitCommitHorizontal, RotateCcw, HardDrive } from 'lucide-react'
 import { Modal } from '@/shared/ui/Modal'
@@ -257,10 +258,7 @@ export function VersionHistory({ data }: { data: Journal }) {
             )}
           </div>
           {rows && <Changes {...pending} />}
-          <small>
-            Изменения сохраняются сразу. В конце дня и перед восстановлением или импортом приложение
-            фиксирует версии автоматически.
-          </small>
+          <Hint short="Изменения сохраняются сразу; версии создаются автоматически." detailed="Изменения сохраняются сразу. В конце дня и перед восстановлением или импортом приложение фиксирует версии автоматически." />
         </div>
         {note && <p role="status">{note}</p>}
         <div>
