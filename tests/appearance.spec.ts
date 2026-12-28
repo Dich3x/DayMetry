@@ -1,0 +1,57 @@
+import { test, expect } from './day-setup'
+
+test('expanded appearance works on narrow screens in both themes and persists', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('./#/projects')
+  await page.getByRole('button', { name: 'Проект', exact: true }).click()
+  await page.getByLabel('Название проекта').fill('Новый проект с расширенным оформлением')
+  await page.getByText('Значок и цвет', { exact: true }).click()
+  const picker = page.locator('.appearance')
+  const icons = picker.getByRole('group', { name: 'Значки по категориям' })
+  const colors = picker.getByRole('group', { name: 'Готовые цвета' })
+  await expect(icons.getByRole('button')).toHaveCount(108)
+  await expect(colors.getByRole('button')).toHaveCount(36)
+  const bot = icons.getByRole('button', { name: 'Робот', exact: true })
+  await bot.click()
+  await expect(bot).toHaveAttribute('aria-pressed', 'true')
+  const light = colors.getByRole('button', { name: 'Красный — светлый' })
+  await light.click()
+  await expect(light).toHaveAttribute('aria-pressed', 'true')
+  await expect(picker.locator('summary svg')).toHaveCSS('color', 'rgb(252, 165, 165)')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  expect((await bot.boundingBox())?.width).toBeGreaterThanOrEqual(44)
+  await page.getByText('Сохранить проект').click()
+  await expect(page.getByRole('heading', { name: 'Новый проект с расширенным оформлением' })).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole('heading', { name: 'Новый проект с расширенным оформлением' }),
+  ).toBeVisible()
+  await page.getByText('Изменить проект', { exact: true }).click()
+  await page.getByText('Значок и цвет', { exact: true }).click()
+  await expect(bot).toHaveAttribute('aria-pressed', 'true')
+  await expect(light).toHaveAttribute('aria-pressed', 'true')
+  await picker.getByLabel('Свой цвет', { exact: true }).fill('#139b90')
+  await page.getByText('Сохранить проект').click()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.getByText('+ Задача').click()
+  await page
+    .getByLabel('Название задачи')
+    .fill('Длинное название задачи для проверки отображения её нового значка')
+  await page.getByText('Значок и цвет', { exact: true }).click()
+  await icons.getByRole('button', { name: 'Терминал', exact: true }).click()
+  await colors.getByRole('button', { name: 'Синий — насыщенный' }).click()
+  await expect(picker.locator('summary svg')).toHaveCSS('color', 'rgb(29, 78, 216)')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(page.locator('.entry').filter({ hasText: 'Длинное название задачи' })).toBeVisible()
+  await page.reload()
+  const entry = page.locator('.entry').filter({ hasText: 'Длинное название задачи' })
+  await expect(entry).toBeVisible()
+  await expect(entry.locator('svg.lucide-terminal').first()).toHaveCSS('color', 'rgb(29, 78, 216)')
+  expect(
+    (await entry.locator('svg.lucide-terminal').first().boundingBox())?.width,
+  ).toBeGreaterThanOrEqual(19)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})

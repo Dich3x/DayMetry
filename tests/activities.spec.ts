@@ -17,7 +17,7 @@ test('несколько групп, значок, фильтрация и уд�
   await page.getByRole('checkbox', { name: 'Отдых', exact: true }).check()
   await page.getByText('Значок и цвет', { exact: true }).click()
   await page.getByTitle('Книга').click()
-  await page.getByTitle('#139b90').click()
+  await page.getByLabel('Свой цвет', { exact: true }).fill('#139b90')
   await page.getByText('Сохранить занятие').click()
   await page.getByRole('button', { name: 'Отдых', exact: true }).click()
   await expect(page.getByLabel('Изменить Чтение в парке')).toBeVisible()

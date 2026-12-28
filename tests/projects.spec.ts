@@ -13,7 +13,7 @@ async function addPage(page: Page, title: string) {
   await page.getByLabel('Название страницы').fill(title)
   await page.getByText('Значок и цвет', { exact: true }).click()
   await page.getByTitle('Ракета', { exact: true }).click()
-  await page.getByTitle('#139b90').click()
+  await page.getByLabel('Свой цвет', { exact: true }).fill('#139b90')
   await page.getByText('Создать страницу').click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 }

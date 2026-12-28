@@ -202,7 +202,7 @@ test('иконка и цвет остаются у выбранной метри
   const appearance = page.locator('form .appearance').last()
   await appearance.locator('summary').click()
   await appearance.getByTitle('Ракета', { exact: true }).click()
-  await appearance.getByTitle('#139b90').click()
+  await appearance.getByLabel('Свой цвет', { exact: true }).fill('#139b90')
   await add.click()
   await page.getByPlaceholder('Название метрики').last().fill('Погода')
   await page.getByText('Убрать поле').first().click()
