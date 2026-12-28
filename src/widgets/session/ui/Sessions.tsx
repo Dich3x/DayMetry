@@ -359,11 +359,18 @@ export function SessionForm({
           )
         )
           return warn('В это время уже есть запись. Измените начало или длительность.')
+        let changed = false
         await update((d) => {
+          // A task reset in another tab can delete this session or detach one of its links.
+          if (entry && JSON.stringify(d.entries.find((e) => e.id === entry.id)) !== JSON.stringify(entry)) {
+            changed = true
+            return
+          }
           d.entries = [...d.entries.filter((e) => e.id !== row.id), row]
           applyLinks(d, row.id, links)
           if (!entry || fd.get('again')) ask(d, row.id, row.activity)
         })
+        if (changed) return warn('Запись изменена или удалена. Закройте окно и проверьте историю.')
         close()
       }}
     >

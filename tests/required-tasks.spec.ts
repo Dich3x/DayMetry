@@ -65,6 +65,45 @@ test('обязательная подзадача блокирует родит�
   await expect(page.getByRole('alert')).toContainText('Издание')
 })
 
+test('обязательная копия в проекте получает новый приоритет и сохраняет помодоро без кода оригинала', async ({
+  page,
+}) => {
+  await page.goto('./#/projects')
+  await button(page, 'Проект').click()
+  await page.getByLabel('Название проекта').fill('Архив')
+  await button(page, 'Сохранить проект').click()
+  await page.getByText('+ Задача').click()
+  await page.getByLabel('Название задачи').fill('Подготовить выпуск')
+  await page.getByLabel('Помодоро').check()
+  await page.getByText('Зависимости и поля Notion').click()
+  await page.getByLabel('Код задачи').fill('A-1')
+  await button(page, 'Сохранить').click()
+  await complete(page, 'Подготовить выпуск')
+  await button(page, 'Завершить проект').click()
+  await expect(button(page, 'Вернуть в работу')).toBeVisible()
+  const copy = button(page, 'Копировать Подготовить выпуск')
+  await copy.click()
+  await expect(page.getByLabel('Приоритет в проекте')).toHaveValue('2')
+  await expect(page.getByLabel('Количество повторений')).toHaveValue('3')
+  await page.getByText('Зависимости и поля Notion').click()
+  await expect(page.getByLabel('Код задачи')).toHaveValue('')
+  await button(page, 'Создать копию').click()
+  await expect(page.getByRole('alert')).toContainText('Архив')
+  await button(page, 'Отмена').click()
+  await button(page, 'Вернуть в работу').click()
+  await expect(button(page, 'Завершить проект')).toBeEnabled()
+  await copy.click()
+  await button(page, 'Создать копию').click()
+  await expect(button(page, 'Завершить проект')).toBeDisabled()
+  await page.reload()
+  const planned = page.getByRole('region', { name: 'Не начаты' })
+  await expect(planned).toContainText('Подготовить выпуск — копия')
+  await expect(planned).toContainText('№ 2')
+  await expect(planned).toContainText('Помодоро · 2 × 3')
+  await expect(page.getByRole('region', { name: 'Завершены' })).toContainText('№ 1')
+  await expect(copy).toBeVisible()
+})
+
 test('фильтр не скрывает блокировку, смена типа снимает её и сохраняется после перезагрузки', async ({
   page,
 }) => {

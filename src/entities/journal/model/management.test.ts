@@ -7,9 +7,10 @@ import { schema, validate } from './schema'
 import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
 import { begin, closeDayTimers, finish, switchTimer, togglePause } from './timer'
 import { completeTask, taskSurvey } from './taskCompletion'
-import { completionConflict, reopenTask, requiredWork } from './requiredTasks'
+import { completionConflict, requiredWork } from './requiredTasks'
+import { reopenTask, taskHistory } from './taskHistory'
 import { changeProjectState, saveProject } from './projects'
-import { activityFor, removeTask, blocked } from './tasks'
+import { activityFor, removeTask, blocked, draftTaskCopy, recordedTaskTimes, taskError } from './tasks'
 
 const set = {
   id: 'm',
@@ -273,13 +274,114 @@ test('обязательная подзадача внутри опционал�
   expect(child.status).toBe('В планах')
   expect(saveProject(d, done)).toBeUndefined()
   expect(d.projects[0].state).toBe('Завершён')
-  expect(reopenTask(d, nested.id)).toContain('задачу')
+  expect(reopenTask(d, taskHistory(d, nested))).toContain('задачу')
   expect(nested.status).toBe('Готово')
-  expect(reopenTask(d, parent.id)).toBeUndefined()
-  expect(reopenTask(d, nested.id)).toContain('проект')
+  expect(reopenTask(d, taskHistory(d, parent))).toBeUndefined()
+  expect(reopenTask(d, taskHistory(d, nested))).toContain('проект')
   saveProject(d, { ...done, state: 'Активен' })
-  expect(reopenTask(d, nested.id)).toBeUndefined()
+  expect(reopenTask(d, taskHistory(d, nested))).toBeUndefined()
   expect(nested.status).toBe('В планах')
+})
+
+test('отмена завершения обнуляет все дни, замеры и отметки плана только выбранной задачи', () => {
+  const d = diary()
+  const [task, other] = d.tasks
+  const original = structuredClone(d)
+  begin(d, activityFor(d, task), 0)
+  closeDayTimers(d, 120000)
+  switchTimer(d, d.pausedTimers[0].id, 86400000)
+  completeTask(d, task.id, {
+    at: 86460000,
+    timer: d.timer,
+    answer: { ...d.observations[0], id: 'result', version: 'v2' },
+  })
+  expect(recordedTaskTimes(d.entries).get(task.id)).toBe(180000)
+  d.observations.push(
+    { ...d.observations[0], id: 'old', session: d.entries[1].id },
+    { ...d.observations[0], id: 'without-time', taskId: task.id },
+  )
+  d.plans[2].done.push('2026-01-02')
+  begin(d, activityFor(d, other), 86470000)
+  const timer = structuredClone(d.timer)
+  const history = taskHistory(d, task)
+  expect(history.entryCount).toBe(2)
+  expect(history.observationCount).toBe(3)
+  expect(reopenTask(d, history)).toBeUndefined()
+  const restored = validate(JSON.parse(JSON.stringify(d)))
+  expect(restored.entries).toEqual(original.entries)
+  expect(restored.observations).toEqual(original.observations)
+  expect(restored.plans).toEqual(original.plans)
+  expect(restored.tasks[0]).toEqual(original.tasks[0])
+  expect(restored.tasks[1].parent).toBe(task.id)
+  expect(restored.timer).toEqual(timer)
+  expect(blocked(restored, restored.tasks[1])).toBe(true)
+})
+
+test('отмена сохраняет общие записи, чужие замеры и одноимённые задачи', () => {
+  const d = diary()
+  const [task, other] = d.tasks
+  task.status = 'Готово'
+  const entry = d.entries[0]
+  entry.links = { t: 'Готово', child: 'В работе' }
+  entry.note = 'Оставить'
+  d.entries.push(
+    { ...entry, id: 'shared', activity: activityFor(d, task), links: { child: 'В работе' } },
+    { ...entry, id: 'other', activity: activityFor(d, other), links: { t: 'В работе' } },
+    { ...entry, id: 'activity', links: { t: 'В работе' } },
+  )
+  d.observations.push(
+    { ...d.observations[0], id: 'joint', session: 'shared' },
+    { ...d.observations[0], id: 'child', session: 'other', taskId: other.id },
+    { ...d.observations[0], id: 'task', session: 'shared', taskId: task.id },
+  )
+  expect(reopenTask(d, taskHistory(d, task))).toBeUndefined()
+  const saved = validate(d)
+  expect(saved.entries).toHaveLength(4)
+  expect(saved.entries[0].note).toBe('Оставить')
+  expect(saved.entries[1].activity.taskId).toBeUndefined()
+  expect(saved.entries[2].activity.taskId).toBe(other.id)
+  expect(saved.observations.map((o) => o.id)).toEqual(['o', 'joint', 'child'])
+  expect(recordedTaskTimes(saved.entries)).toEqual(new Map([[other.id, 180000]]))
+  expect(saved.tasks.map((t) => t.status)).toEqual(['В планах', 'В работе'])
+})
+
+test('изменения после предупреждения и незаконченный опрос исключают частичное удаление', () => {
+  const d = diary()
+  const task = d.tasks[0]
+  completeTask(d, task.id, { at: 60000 })
+  const history = taskHistory(d, task)
+  d.entries.push({ ...d.entries[0], id: 'new', activity: activityFor(d, task) })
+  const after = structuredClone(d)
+  expect(reopenTask(d, history)).toContain('изменилась')
+  expect(d).toEqual(after)
+  d.pending = { id: 'entry', version: 'v1', queue: [{ id: 'new', version: 'v2' }] }
+  const pending = structuredClone(d)
+  expect(reopenTask(d, taskHistory(d, task))).toContain('опрос')
+  expect(d).toEqual(pending)
+  expect(validate(d).tasks[0].status).toBe('Готово')
+})
+
+test('у копии собственный код, приоритет, шаги и зависимости без истории оригинала', () => {
+  const d = diary()
+  const [source, child] = d.tasks
+  source.code = 'T-1'
+  source.pomodoro = { repeats: 2, steps: [{ subtaskId: child.id, title: child.title, minutes: 5 }] }
+  source.status = 'Готово'
+  d.entries[0].activity = activityFor(d, source)
+  const before = structuredClone(d)
+  const copy = draftTaskCopy(d.tasks, source)
+  expect(copy.id).not.toBe(source.id)
+  expect(copy).toMatchObject({ title: source.title + ' — копия', code: '', rank: 3, status: 'В планах' })
+  expect(copy.pomodoro?.steps).toEqual([{ title: child.title, minutes: 5 }])
+  expect(taskError(d.tasks, copy)).toBeUndefined()
+  expect(completionConflict(d, { ...d, tasks: [...d.tasks, copy] })).toBeUndefined()
+  copy.pomodoro!.steps[0].minutes = 42
+  copy.dependencies.push(source.id)
+  expect(d).toEqual(before)
+  d.tasks.push(copy)
+  expect(draftTaskCopy(d.tasks, source).title).toBe(copy.title + ' 2')
+  expect(validate(d).tasks.at(-1)?.status).toBe('В планах')
+  expect(recordedTaskTimes(d.entries).has(copy.id)).toBe(false)
 })
 
 test('копии сохраняют старые статусы, новые конфликтующие связи и завершения отклоняются', () => {

@@ -52,7 +52,9 @@ test('запуск и смена задачи меняют список, ост�
   await page.getByRole('dialog').getByRole('button', { name: 'Завершить', exact: true }).click()
   await expect(done.locator('.entry')).toHaveCount(2)
   await done.getByLabel('Вернуть Перечитать конспект').click()
-  await expect(active.locator('.entry')).toHaveCount(2)
+  await page.getByRole('dialog').getByText('Удалить историю и вернуть').click()
+  await expect(planned.getByText('Перечитать конспект')).toBeVisible()
+  await expect(active.locator('.entry')).toHaveCount(1)
   await page.getByLabel('Включить режим чтения').click()
   await expect(active.getByLabel('Завершить досрочно Подготовить черновик')).toBeDisabled()
   await active.getByText('Подготовить черновик', { exact: true }).click()
@@ -60,7 +62,7 @@ test('запуск и смена задачи меняют список, ост�
   await page.getByLabel('Закрыть').click()
   await planned.getByRole('button', { name: /Не начаты/ }).click()
   await expect(planned.locator('.entry')).toHaveCount(0)
-  await expect(active.locator('.entry')).toHaveCount(2)
+  await expect(active.locator('.entry')).toHaveCount(1)
 })
 
 test('в проекте видны его три списка, фильтр статуса работает в общем разделе', async ({ page }) => {

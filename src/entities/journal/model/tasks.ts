@@ -158,6 +158,22 @@ export function circular(tasks: Task[], target: Task) {
 export function nextPriority(tasks: Task[], projectId: string) {
   return tasks.reduce((next, t) => (t.project === projectId ? Math.max(next, t.rank + 1) : next), 1)
 }
+
+export function draftTaskCopy(tasks: Task[], source: Task): Task {
+  const copy = structuredClone(source)
+  copy.id = crypto.randomUUID()
+  copy.status = 'В планах'
+  copy.code = ''
+  copy.rank = copy.project ? nextPriority(tasks, copy.project) : 1
+  const titles = new Set(tasks.map((t) => t.title))
+  const base = source.title + ' — копия'
+  copy.title = base
+  for (let n = 2; titles.has(copy.title); n++) copy.title = base + ' ' + n
+  // Only the original owns its subtasks. Keep their step names and time limits.
+  for (const step of copy.pomodoro?.steps ?? []) delete step.subtaskId
+  return copy
+}
+
 export function taskError(tasks: Task[], item: Task) {
   if (circular(tasks, item)) return 'Обнаружена циклическая зависимость.'
   const others = tasks.filter((t) => item.id !== t.id)

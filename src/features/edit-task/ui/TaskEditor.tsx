@@ -43,15 +43,18 @@ function Select({
 export function TaskEditor({
   data,
   initial: t,
+  copy = false,
   project,
   close,
 }: {
   data: Journal
   initial?: Task
+  copy?: boolean
   project?: string
-  close: () => void
+  close: (saved?: boolean) => void
 }) {
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
+  const locked = copy || t?.status === 'Готово'
   const hasWork = t && workedTaskIds(data).has(t.id)
   const [error, warn] = useState('')
   return (
@@ -67,6 +70,7 @@ export function TaskEditor({
           ...fields,
           ...readAppearance(fd),
           id: t?.id ?? crypto.randomUUID(),
+          status: locked ? t?.status : fields.status,
           title: String(fields.title).trim(),
           rank: Number(fields.rank ?? 1),
           ...(pomodoro
@@ -81,7 +85,8 @@ export function TaskEditor({
         const item = result.data
         let reason: string | undefined
         await update((d) => {
-          if (t && d.tasks.find((x) => x.id === t.id)?.status !== t.status) {
+          const current = d.tasks.find((x) => x.id === item.id)
+          if (copy ? !!current : current?.status !== t?.status) {
             reason = 'Задача изменилась. Откройте её заново.'
             return
           }
@@ -95,10 +100,15 @@ export function TaskEditor({
           for (const plan of d.plans) if (plan.task === item.id) plan.name = item.title
         })
         if (reason) return warn(reason)
-        close()
+        close(true)
       }}
     >
-      <h2>{t ? 'Изменить задачу' : 'Новая задача'}</h2>
+      <h2>{copy ? 'Копия задачи' : t ? 'Изменить задачу' : 'Новая задача'}</h2>
+      {copy && (
+        <p className="text-sm">
+          Копия появится в списке «Не начаты». Время, замеры и подзадачи останутся у оригинала.
+        </p>
+      )}
       <label>
         Название задачи
         <input required name="title" defaultValue={t?.title} />
@@ -155,7 +165,7 @@ export function TaskEditor({
         />
         <label>
           Статус
-          <select name="status" defaultValue={t?.status}>
+          <select name="status" disabled={locked} defaultValue={t?.status}>
             {task.shape.status.options.map((status) => (
               <option
                 key={status}
@@ -168,6 +178,7 @@ export function TaskEditor({
               </option>
             ))}
           </select>
+          {t?.status === 'Готово' && <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>}
         </label>
         <Select
           name="importance"
@@ -267,11 +278,11 @@ export function TaskEditor({
       </details>
 
       {error && <p role="alert">{error}</p>}
-      <button className="primary">Сохранить</button>
-      <button type="button" onClick={close}>
+      <button className="primary">{copy ? 'Создать копию' : 'Сохранить'}</button>
+      <button type="button" onClick={() => close()}>
         Отмена
       </button>
-      {t && (
+      {t && !copy && (
         <button
           className="danger"
           type="button"

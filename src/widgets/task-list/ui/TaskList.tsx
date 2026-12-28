@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightLeft, Flag, LockKeyhole, Play, RotateCcw, Square } from 'lucide-react'
+import { ArrowRightLeft, Flag, LockKeyhole, Play, Square } from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
 import { MultiSelect, toggleOption } from '@/shared/ui/MultiSelect'
 import { ProgressGrid, ProgressList } from '@/shared/ui/ProgressList'
@@ -15,10 +15,9 @@ import {
   taskRequirement,
   requiredWork,
   completionReason,
-  reopenTask,
+  draftTaskCopy,
   blocked,
   activityFor,
-  update,
   timeLabel,
   timerLabel,
   timerClock,
@@ -29,6 +28,7 @@ import {
   unfinished,
 } from '@/entities/journal'
 import { TaskCompletion } from './TaskCompletion'
+import { CompletedTaskActions } from './CompletedTaskActions'
 
 const lists = [
   {
@@ -56,7 +56,7 @@ export type TaskListProps = {
 }
 
 export function TaskList({ data, start, stop, project }: TaskListProps) {
-  const [editing, edit] = useState<Task | 'new'>()
+  const [editing, edit] = useState<{ task?: Task; copy?: boolean }>()
   const canEdit = useEditing()
   const [selected, select] = useState('')
   const [finishing, setFinishing] = useState('')
@@ -88,13 +88,23 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         a.project.localeCompare(b.project) ||
         (a.project ? a.rank - b.rank : 0),
   )
+  function showPlanned() {
+    setCollapsed((values) => values.filter((s) => s !== 'В планах'))
+    filterStatus((values) =>
+      values.length && !values.includes('В планах') ? [...values, 'В планах'] : values,
+    )
+  }
   if (canEdit && editing)
     return (
       <TaskEditor
         data={data}
-        initial={editing === 'new' ? undefined : editing}
+        initial={editing.task}
+        copy={editing.copy}
         project={project}
-        close={() => edit(undefined)}
+        close={(saved) => {
+          if (saved && editing.copy) showPlanned()
+          edit(undefined)
+        }}
       />
     )
   return (
@@ -108,7 +118,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
           </Link>
         )}
         {canEdit && (
-          <button className="primary" onClick={() => edit('new')}>
+          <button className="primary" onClick={() => edit({})}>
             + Задача
           </button>
         )}
@@ -189,7 +199,9 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                   recordedMs={totals.get(t.id) ?? 0}
                   reason={completionReason(required.parents.get(t.id))}
                   complete={() => setFinishing(t.id)}
-                  open={() => (canEdit ? edit(t) : select(t.id))}
+                  open={() => (canEdit ? edit({ task: t }) : select(t.id))}
+                  copy={() => edit({ task: draftTaskCopy(data.tasks, t), copy: true })}
+                  returned={showPlanned}
                 />
               ))}
             </ProgressList>
@@ -268,6 +280,8 @@ function TaskRow({
   recordedMs,
   open,
   complete,
+  copy,
+  returned,
 }: TaskListProps & {
   task: Task
   reason?: string
@@ -275,10 +289,11 @@ function TaskRow({
   recordedMs: number
   open: () => void
   complete: () => void
+  copy: () => void
+  returned: () => void
 }) {
   const canEdit = useEditing()
   const current = data.timer?.activity
-  const [error, warn] = useState('')
   const paused = timer && timer.intervals.at(-1)?.[1] !== null
   const running = timer && !paused
   // Previous days of a running timer are already in the journal.
@@ -313,20 +328,7 @@ function TaskRow({
           </small>
         </button>
         {t.status === 'Готово' ? (
-          <button
-            className="link mt-1"
-            disabled={!canEdit}
-            aria-label={'Вернуть ' + t.title}
-            onClick={async () => {
-              let problem: string | undefined
-              await update((d) => {
-                problem = reopenTask(d, t.id)
-              })
-              warn(problem ?? '')
-            }}
-          >
-            <RotateCcw size={14} /> Вернуть
-          </button>
+          <CompletedTaskActions data={data} task={t} copy={copy} returned={returned} />
         ) : (
           <button
             className="link mt-1"
@@ -340,7 +342,6 @@ function TaskRow({
           </button>
         )}
         {t.status !== 'Готово' && reason && <small>{reason}</small>}
-        {error && <small role="alert">{error}</small>}
       </div>
       {running ? (
         <button

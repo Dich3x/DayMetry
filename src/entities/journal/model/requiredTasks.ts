@@ -65,15 +65,3 @@ export function completionConflict(before: Plan, after: Plan) {
       return 'Сначала верните в работу проект «' + p.name + '».'
   }
 }
-
-export function reopenTask(data: Plan, id: string) {
-  const task = data.tasks.find((t) => t.id === id)
-  if (task?.status !== 'Готово') return
-  const next = { ...task, status: 'В планах' as const }
-  const reason = completionConflict(data, {
-    ...data,
-    tasks: data.tasks.map((t) => (t === task ? next : t)),
-  })
-  if (reason) return reason
-  task.status = next.status
-}
