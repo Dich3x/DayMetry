@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createActivity } from './sessions'
+import { createTimerTask, createActivity } from './sessions'
 
 test('при возвращении на следующий день приглашение появляется снова по времени расписания', async ({
   page,
@@ -52,12 +52,16 @@ test('после пропуска можно планировать, кнопк�
   await page.screenshot({ path: 'test-results/day-locked.png' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await createActivity(page, 'Книга')
-  await expect(page.getByLabel('Начать Книга')).toBeDisabled()
+  await expect(page.getByLabel('Начать Книга')).toHaveCount(0)
   await page.goto('./#/calendar')
   await page.getByRole('button', { name: 'Добавить в план' }).click()
   await page.getByLabel('Занятие или задача').selectOption({ label: 'Книга' })
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   const play = page.getByRole('button', { name: 'Начать', exact: true })
+  await expect(play).toHaveCount(0)
+  await page.getByRole('button', { name: 'Добавить в план' }).click()
+  await page.getByLabel('Занятие или задача').selectOption({ label: 'Доклад' })
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(play).toBeDisabled()
   await page.goto('./#/')
   await expect(play).toBeDisabled()
@@ -72,7 +76,7 @@ test('после пропуска можно планировать, кнопк�
   await expect(page.getByLabel('Начать Доклад')).toBeEnabled()
   await expect(prompt(page)).toHaveCount(0)
   await page.goto('./#/activities')
-  await expect(page.getByLabel('Начать Книга')).toBeEnabled()
+  await expect(page.getByLabel('Начать Книга')).toHaveCount(0)
   await page.goto('./#/calendar')
   await expect(play).toBeEnabled()
 })
@@ -122,7 +126,7 @@ test('удаление открытого дня ставит таймер на 
 }) => {
   await page.goto('./')
   await start(page)
-  await createActivity(page, 'Чтение книги')
+  await createTimerTask(page, 'Чтение книги')
   await page.getByLabel('Начать Чтение книги').click()
   await expect(page.getByLabel('Пауза', { exact: true })).toBeVisible()
   const other = await page.context().newPage()

@@ -1,3 +1,4 @@
+import { addTimerTask } from './testTask'
 import { expect, test } from 'vitest'
 import { schema, validate } from './schema'
 import { autoEndDay, dayReminder, dueDayEnd, saveDaySchedule } from './schedule'
@@ -77,7 +78,7 @@ test('после полуночи расписание привязано к п�
   expect(dayReminder(data, now)?.kind).toBe('morning')
 })
 
-test('таймер завершается один раз, с паузой и назначенным опросом', () => {
+test('старый таймер занятия завершается один раз, с паузой и назначенным опросом', () => {
   const form = {
     id: 't',
     name: 'Опрос',
@@ -87,9 +88,15 @@ test('таймер завершается один раз, с паузой и н
     fields: [makeField('Фокус')],
   }
   const data = schema.parse({ entries: [], days: [day], templates: [form], ...schedule })
-  begin(data, { ...activity, template: 't' }, at('22:15'))
-  togglePause(data, at('22:20'))
-  togglePause(data, at('22:30'))
+  data.timer = {
+    id: 'legacy',
+    activity: { ...activity, template: 't' },
+    notified: false,
+    intervals: [
+      [at('22:15'), at('22:20')],
+      [at('22:30'), null],
+    ],
+  }
   autoEndDay(data, at('22:59'))
   expect(data.timer).toBeDefined()
   autoEndDay(data, at('23:25'))
@@ -103,7 +110,7 @@ test('таймер завершается один раз, с паузой и н
 
 test('пауза до отбоя не попадает в историю, отложенный запуск отменяется', () => {
   const data = schema.parse({ entries: [], days: [day], ...schedule })
-  begin(data, activity, at('21:00'))
+  begin(data, addTimerTask(data, activity), at('21:00'))
   togglePause(data, at('21:15'))
   autoEndDay(data, at('23:00'))
   expect(data.entries[0].duration).toBe(15)
@@ -119,7 +126,7 @@ test('новая настройка не обрезает уже записан�
   saveDaySchedule(data, schedule, at('16:00'))
   saveDaySchedule(data, { ...schedule, autoEnd: '' }, at('17:00'))
   expect(dueDayEnd(data, at('23:10'))).toBeUndefined()
-  begin(data, activity, at('23:05'))
+  begin(data, addTimerTask(data, activity), at('23:05'))
   saveDaySchedule(data, schedule, at('23:10'))
   expect(data.days[0].end).toBe(day.date + 'T23:10')
   expect(data.entries[0].duration).toBe(5)
@@ -134,7 +141,7 @@ test('расписание и таймер используют выбранны
   expect(dayReminder(data, Date.parse('2026-12-31T16:44Z'))).toBeUndefined()
   expect(dayReminder(data, Date.parse('2026-12-31T16:45Z'))?.at).toBe('2026-12-31T22:30')
   const end = Date.parse('2026-12-31T17:15Z')
-  begin(data, { ...activity, taskId: 'task' }, end - 9 * 60000)
+  begin(data, addTimerTask(data, activity), end - 9 * 60000)
   expect(dueDayEnd(data, end - 1)).toBeUndefined()
   expect(dueDayEnd(data, end)).toBe(end)
   expect(dayReminder(data, end)).toBeUndefined()
@@ -164,7 +171,7 @@ test('смена пояса учитывает момент подъёма, пр
   const next = { ...schedule, timeZone: 'America/Los_Angeles' }
   const end = Date.parse('2026-12-31T07:00Z')
   expect(dueDayEnd({ ...data, ...next }, end)).toBe(end)
-  begin(data, activity, end - 10 * 60000)
+  begin(data, addTimerTask(data, activity), end - 10 * 60000)
   saveDaySchedule(data, next, end + 5 * 60000)
   expect(validate(data).days[0]).toMatchObject({
     zone: moscow.zone,

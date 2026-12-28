@@ -1,6 +1,6 @@
 import { openDay } from './day-setup'
 import { expect, test, type Page } from '@playwright/test'
-import { createActivity, createMetricSet } from './sessions'
+import { createTimerTask, switchTask, createActivity, createMetricSet } from './sessions'
 
 async function at(page: Page, minutes: number, seconds = 0) {
   await page.clock.setFixedTime(new Date(2026, 6, 4, 10, minutes, seconds))
@@ -21,7 +21,12 @@ test('минимум учитывает паузу, предупреждение
   await editTime(page, 'Разминка', 'Минимальное')
   await page.getByLabel('Минимум, мин').fill('5')
   await page.getByText('Сохранить занятие').click()
-  await createActivity(page, 'Прогулка')
+  await createTimerTask(page, 'Прогулка')
+  await createTimerTask(page, 'Разминка', 'Разминка')
+  await page.locator('.entry b').filter({ hasText: 'Разминка' }).click()
+  await page.getByLabel('Режим времени').selectOption({ label: 'Минимальное' })
+  await page.getByLabel('Минимум, мин').fill('5')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await page.getByLabel('Начать Разминка').click()
   await expect(page.locator('.hero')).toContainText('от 5 мин')
   await at(page, 2)
@@ -32,13 +37,12 @@ test('минимум учитывает паузу, предупреждение
   await warning.getByText('Отмена').click()
   await at(page, 3)
   await expect(page.locator('.hero strong')).toHaveText('00:03:00')
-  await page.getByText('Сменить занятие').click()
-  await page.getByRole('dialog').getByText('Прогулка', { exact: true }).click()
+  await switchTask(page, 'Прогулка')
   await expect(page.locator('.hero h2')).toHaveText('Прогулка')
   await at(page, 12)
   await page.reload()
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.getByLabel('Завершить Разминка').click()
+  await page.getByLabel('Остановить таймер Разминка').click()
   await expect(warning).toContainText('минимум 5 мин')
   await expect(warning).toContainText('00:03:00')
   await page.screenshot({ path: 'test-results/time-warning.png' })
@@ -67,8 +71,12 @@ test('точное время задачи и подтверждение из с
   const save = page.getByRole('button', { name: 'Сохранить', exact: true })
   await save.click()
   await page.getByLabel('Начать Подтягивания').click()
-  await expect(page.locator('.hero .meta')).toContainText('3 мин')
-  await expect(page.locator('.hero .meta')).not.toContainText(/точн|от 3|до 3/i)
+  await expect(page.getByRole('region', { name: 'Таймер', exact: true }).locator('.meta')).toContainText(
+    '3 мин',
+  )
+  await expect(
+    page.getByRole('region', { name: 'Таймер', exact: true }).locator('.meta'),
+  ).not.toContainText(/точн|от 3|до 3/i)
   await expect(page.getByText('До цели 3:00')).toBeVisible()
   await at(page, 2, 59)
   await page.goto('./#/tasks')
@@ -83,7 +91,9 @@ test('точное время задачи и подтверждение из с
   await expect(page.locator('input[name=minutes]')).toHaveCount(0)
   await save.click()
   await page.getByLabel('Начать Подтягивания').click()
-  await expect(page.locator('.hero .meta')).toContainText('Без времени')
+  await expect(page.getByRole('region', { name: 'Таймер', exact: true }).locator('.meta')).toContainText(
+    'Без времени',
+  )
   await at(page, 12, 59)
   await page.reload()
   await expect(page.locator('.hero strong')).toHaveText('00:10:00')
@@ -107,14 +117,23 @@ test('диапазон проверяет границы и отсчитывае
   await page.getByLabel('Максимум, мин').fill('45')
   await page.screenshot({ path: 'test-results/time-range.png' })
   await page.getByText('Сохранить занятие').click()
+  await expect(page.getByLabel('Начать Рабочий блок')).toHaveCount(0)
+  await createTimerTask(page, 'Рабочий блок')
+  await page.locator('.entry b').filter({ hasText: 'Рабочий блок' }).click()
+  await page.getByLabel('Режим времени').selectOption({ label: 'Диапазон' })
+  await page.getByLabel('Минимум, мин').fill('15')
+  await page.getByLabel('Максимум, мин').fill('45')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(page.getByLabel('Начать Рабочий блок')).toBeVisible()
   await page.goto('./#/calendar')
   await page.getByRole('button', { name: 'Добавить в план' }).click()
-  await page.getByLabel('Занятие или задача').selectOption({ label: 'Рабочий блок' })
+  await page.getByLabel('Занятие или задача').selectOption({ index: 1 })
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(page.getByText('План · 30 мин')).toBeVisible()
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
-  await expect(page.locator('.hero .meta')).toContainText('15–45 мин')
+  await expect(page.getByRole('region', { name: 'Таймер', exact: true }).locator('.meta')).toContainText(
+    '15–45 мин',
+  )
   await expect(page.getByText('До минимума 15:00')).toBeVisible()
   await at(page, 15)
   await expect(page.getByText('До максимума 30:00')).toBeVisible()
@@ -124,8 +143,15 @@ test('диапазон проверяет границы и отсчитывае
   await editTime(page, 'Рабочий блок', 'Максимальное')
   await expect(page.getByLabel('Максимум, мин')).toHaveValue('45')
   await page.getByText('Сохранить занятие').click()
+  await page.goto('./#/tasks')
+  await page.locator('.entry b').filter({ hasText: 'Рабочий блок' }).click()
+  await page.getByLabel('Режим времени').selectOption({ label: 'Максимальное' })
+  await expect(page.getByLabel('Максимум, мин')).toHaveValue('45')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await page.getByLabel('Начать Рабочий блок').click()
-  await expect(page.locator('.hero .meta')).toContainText('до 45 мин')
+  await expect(page.getByRole('region', { name: 'Таймер', exact: true }).locator('.meta')).toContainText(
+    'до 45 мин',
+  )
   await at(page, 61)
   await expect(page.getByText('Время вышло · сверх плана 1:00')).toBeVisible()
   await expect(page.locator('.hero strong')).toHaveText('00:46:00')

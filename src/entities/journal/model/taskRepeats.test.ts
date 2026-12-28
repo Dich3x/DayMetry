@@ -160,6 +160,10 @@ test('завершённый родитель или проект не откр�
   createDueRepeats(d, now)
   expect(child.repeat.created).toBe(0)
   d.tasks[0].status = 'В работе'
+  expect(repeatBlock(d, child)).toContain('помодоро')
+  createDueRepeats(d, now)
+  expect(child.repeat.created).toBe(0)
+  delete d.tasks[0].pomodoro
   for (const state of ['Пауза', 'Завершён'] as const) {
     d.projects[0].state = state
     expect(repeatsDue(d, '2026-06-01')).toBe(false)

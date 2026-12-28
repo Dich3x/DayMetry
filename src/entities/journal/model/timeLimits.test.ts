@@ -1,3 +1,4 @@
+import { addTimerTask } from './testTask'
 import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { activity, schema, validate, type Activity } from './schema'
@@ -31,7 +32,7 @@ test('проверка границ при загрузке дневника', (
 
 test('точное время сравнивается до округления, после восстановления и без паузы', () => {
   const data = schema.parse({ days: [testDay], entries: [] })
-  switchTimer(data, { ...walk, minMinutes: 1, minutes: 1 }, 0)
+  switchTimer(data, addTimerTask(data, { ...walk, minMinutes: 1, minutes: 1 }), 0)
   togglePause(data, 20000)
   const restored = validate(JSON.parse(JSON.stringify(data)))
   const timer = restored.timer!
@@ -46,7 +47,7 @@ test('точное время сравнивается до округления
 
 test('без верхней границы нет просрочки и сигнала об окончании', () => {
   const data = schema.parse({ days: [testDay], entries: [] })
-  switchTimer(data, { ...walk, minutes: null, minMinutes: 1 }, 0)
+  switchTimer(data, addTimerTask(data, { ...walk, minutes: null, minMinutes: 1 }), 0)
   const timer = data.timer!
   expect(timeProgress(timer.activity, 59)).toBe('До минимума 0:01')
   expect(timeProgress(timer.activity, 60)).toBe('Минимум достигнут')

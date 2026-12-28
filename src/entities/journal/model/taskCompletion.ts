@@ -13,7 +13,7 @@ type Completion = {
 }
 
 export function taskSurvey(d: Journal, task: Task, timer?: Timer) {
-  const assigned = timer?.activity.template ?? activityFor(d, task).template
+  const assigned = (timer?.activity ?? activityFor(d, task)).template
   if (!assigned) return
   const choices = latest(d.templates)
   const form = choices.find((t) => t.id === assigned)

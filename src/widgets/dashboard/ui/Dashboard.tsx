@@ -7,8 +7,6 @@ import {
   type Journal,
   type Template,
   spans,
-  sameActivity,
-  type Timer,
   duration,
   timerClock,
   timeLabel,
@@ -21,8 +19,6 @@ import {
   type Activity,
 } from '@/entities/journal'
 import {
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   Pencil,
   Play,
@@ -33,7 +29,7 @@ import {
   Plus,
   ListFilter,
 } from 'lucide-react'
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 export function SymbolIcon({ item }: { item: Activity }) {
@@ -41,9 +37,6 @@ export function SymbolIcon({ item }: { item: Activity }) {
 }
 export function Hero({
   locked,
-  cards,
-  pausedTimers,
-  start,
   active,
   seconds,
   step,
@@ -53,10 +46,7 @@ export function Hero({
   stop,
 }: {
   locked: boolean
-  cards: readonly (Activity & { reason?: string })[]
-  pausedTimers: Timer[]
-  start: (a: Activity) => void
-  active?: Activity
+  active: Activity
   seconds: number
   step?: PomodoroPosition
   next: () => void
@@ -64,53 +54,10 @@ export function Hero({
   pause: () => void
   stop: () => void
 }) {
-  const [index, setIndex] = useState(0)
-  const editing = useEditing()
-  const touch = useRef(0)
-  if (!active && !cards.length)
-    return (
-      <section className="hero">
-        <div className="flex items-center gap-2 font-semibold text-sm text-accent">
-          <Clock3 size={18} /> Таймер
-        </div>
-        <h2>Чем займётесь?</h2>
-        <p className="meta max-w-sm">
-          {editing
-            ? 'Добавьте занятие или задачу, чтобы начать учёт времени.'
-            : 'Чтобы добавить занятие или задачу для таймера, включите редактирование.'}
-        </p>
-        <div className="flex gap-3 flex-wrap mt-6">
-          {editing && (
-            <Link className="primary" to="/activities?new=1">
-              <Plus size={18} />
-              Добавить занятие
-            </Link>
-          )}
-          <Link className="secondary" to="/tasks">
-            К задачам
-          </Link>
-        </div>
-      </section>
-    )
-  const current = cards.length ? index % cards.length : 0
-  const item = active ?? cards[current]
+  const item = active
   const fraction = step?.current.minutes ? step.elapsedMs / (step.current.minutes * 60000) : 0
-  const move = (delta: number) =>
-    cards.length > 1 && setIndex((current + delta + cards.length) % cards.length)
   return (
-    <section
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (!active && ['ArrowLeft', 'ArrowRight'].includes(e.key)) move(e.key === 'ArrowLeft' ? -1 : 1)
-      }}
-      className="hero"
-      aria-label={step ? 'Помодоро' : 'Рекомендации'}
-      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        const dx = touch.current - e.changedTouches[0].clientX
-        if (!active && Math.abs(dx) > 50) move(Math.sign(dx))
-      }}
-    >
+    <section className="hero" aria-label={step ? 'Помодоро' : 'Таймер'}>
       <div className="flex items-center gap-2 font-semibold text-sm text-accent">
         {step ? <Clock3 size={18} /> : <Sparkles size={18} />}
         {step ? (
@@ -118,14 +65,10 @@ export function Hero({
             {paused ? 'На паузе' : 'Помодоро'} · Круг {step.round} из {step.repeats} · Шаг {step.number}{' '}
             из {step.size}
           </span>
-        ) : active ? (
-          paused ? (
-            'На паузе'
-          ) : (
-            'Сейчас в работе'
-          )
+        ) : paused ? (
+          'На паузе'
         ) : (
-          'Рекомендуем сейчас'
+          'Сейчас в работе'
         )}
       </div>
       <h2 aria-live="polite">{step?.current.title ?? item.title}</h2>
@@ -150,61 +93,31 @@ export function Hero({
           </div>
         </div>
       )}
-      {!active && cards[current].reason && <div className="text-xs mt-2">{cards[current].reason}</div>}
       <div className={'flex items-center gap-3 mt-6' + (step ? ' flex-wrap' : '')}>
-        {active ? (
-          <>
-            <strong className="text-xl tabular-nums">
-              {timerClock(step ? Math.floor(step.elapsedMs / 1000) : seconds)}
-            </strong>
-            <button
-              className="round"
-              disabled={locked && paused}
-              onClick={pause}
-              aria-label={paused ? 'Продолжить' : 'Пауза'}
-            >
-              {paused ? <Play /> : <Pause />}
-            </button>
-            <button
-              className="round"
-              onClick={stop}
-              aria-label="Остановить"
-              title={step ? 'Завершить всё помодоро' : 'Остановить'}
-            >
-              <Square />
-            </button>
-            {step && (
-              <button className="primary" disabled={locked && !!step.next} onClick={next}>
-                {step.next ? 'Далее' : 'Завершить'}
-                {step.next && <ArrowRight size={16} />}
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <button className="primary mr-3" disabled={locked} onClick={() => start(item)}>
-              <Play size={16} fill="currentColor" />
-              {pausedTimers.some((t) => sameActivity(t.activity, item)) ? 'Продолжить' : 'Начать'}
-            </button>
-            {cards.length > 1 && (
-              <>
-                <button aria-label="Предыдущая рекомендация" className="round" onClick={() => move(-1)}>
-                  <ChevronLeft />
-                </button>
-                <div className="flex gap-1.5">
-                  {cards.map((a, i) => (
-                    <span
-                      key={a.taskId || a.title}
-                      className={'dot ' + (current === i ? 'selected' : '')}
-                    />
-                  ))}
-                </div>
-                <button aria-label="Следующая рекомендация" className="round" onClick={() => move(1)}>
-                  <ChevronRight />
-                </button>
-              </>
-            )}
-          </>
+        <strong className="text-xl tabular-nums">
+          {timerClock(step ? Math.floor(step.elapsedMs / 1000) : seconds)}
+        </strong>
+        <button
+          className="round"
+          disabled={locked && paused}
+          onClick={pause}
+          aria-label={paused ? 'Продолжить' : 'Пауза'}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
+        <button
+          className="round"
+          onClick={stop}
+          aria-label="Остановить"
+          title={step ? 'Завершить всё помодоро' : 'Остановить'}
+        >
+          <Square />
+        </button>
+        {step && (
+          <button className="primary" disabled={locked && !!step.next} onClick={next}>
+            {step.next ? 'Далее' : 'Завершить'}
+            {step.next && <ArrowRight size={16} />}
+          </button>
         )}
       </div>
     </section>

@@ -341,16 +341,33 @@ header {
   height: 44px;
   font-size: 15px;
 }
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 12px;
-  background: light-dark(#c1bde4, #726f92);
+.task-picker {
+  touch-action: pinch-zoom;
+  user-select: none;
 }
-.dot.selected {
-  background: var(--accent);
-  width: 15px;
+.task-picker h2 {
+  margin: 6px 0 8px;
 }
+.task-picker .round {
+  height: 40px;
+  width: 40px;
+}
+.task-picker .meta,
+.task-picker > div:first-child {
+  max-width: 70%;
+}
+dialog .task-picker {
+  padding: 18px;
+}
+dialog .task-picker:before {
+  background: none;
+}
+dialog .task-picker h2,
+dialog .task-picker .meta,
+dialog .task-picker > div:first-child {
+  max-width: none;
+}
+
 .heading {
   display: flex;
   align-items: center;
@@ -674,8 +691,9 @@ label.flex input {
   .hero:after {
     background: linear-gradient(100deg, var(--hero) 12%, transparent 100%);
   }
-  .hero .dot {
-    box-shadow: 0 0 0 1px #ffffff50;
+  .task-picker .meta,
+  .task-picker > div:first-child {
+    max-width: none;
   }
   .meta {
     font-size: 12px;

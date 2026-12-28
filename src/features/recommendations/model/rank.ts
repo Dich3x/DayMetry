@@ -3,27 +3,13 @@ import {
   measurements,
   minutesOfDay,
   today,
-  activityFor,
-  blocked,
-  type Task,
+  timerTasks,
+  type TimerTask,
   occurs,
   progress,
   type Journal,
-  type Activity,
 } from '@/entities/journal'
-export const factors = [
-  'Важность',
-  'Срок',
-  'Очередь',
-  'Время',
-  'Энергия',
-  'Концентрация',
-  'Мотивация',
-  'Нагрузка',
-  'Цели',
-  'История',
-]
-export function recommendations(data: Journal, now: Date) {
+export function recommendations(data: Journal, now: Date, options = timerTasks(data)) {
   const date = today(now)
   const plans = data.plans.filter((p) => occurs(p, date))
   const minute = minutesOfDay(now)
@@ -43,45 +29,40 @@ export function recommendations(data: Journal, now: Date) {
     .filter((e) => e.date === date && !e.activity.rest)
     .reduce((s, e) => s + e.duration, 0)
   const last = data.entries.filter((e) => e.date === date).sort((a, b) => b.start - a.start)[0]
-  function rank(a: Activity, t?: Task) {
+  function rank(option: TimerTask) {
+    const { item: a, task: t } = option
     const parts: { reason: string; value: number }[] = []
     function add(index: number, value: number, reason: string) {
       parts.push({ reason, value: value * data.weights[index] })
     }
     const rest = a.rest
-    const importance = t?.importance ?? a.importance ?? 'P1'
+    const importance = t.importance
     add(0, { P0: 10, P1: 5, P2: 2 }[importance], 'Важность ' + importance)
-    if (t) {
-      if (t.due)
-        add(
-          1,
-          t.due <= date ? 12 : Math.max(0, 7 - (Date.parse(t.due) - Date.parse(date)) / 86400000),
-          'Срок ' + t.due,
-        )
-    }
-    if (
-      plans.some(
-        (p) =>
-          (t ? p.task === t.id : p.name === a.title) &&
-          p.start <= minute &&
-          p.start + p.minutes > minute,
+    if (t.due)
+      add(
+        1,
+        t.due <= date ? 12 : Math.max(0, 7 - (Date.parse(t.due) - Date.parse(date)) / 86400000),
+        'Срок ' + t.due,
       )
-    )
+    if (plans.some((p) => p.task === t.id && p.start <= minute && p.start + p.minutes > minute))
       add(3, 14, 'По плану сейчас')
     const needed = a.minMinutes ?? a.minutes
     if (needed !== null && isFinite(remaining))
       add(3, needed <= remaining ? 5 : -9, 'Помещается в свободное время')
-    const need = t?.energy ?? (rest ? 1 : 5)
+    const need = t.energy
     if (energy !== null) add(4, energy >= need ? 2 : -5, 'Хватает энергии')
-    if (focus !== null && !rest) add(5, focus >= (t?.focus ?? 5) ? 3 : -4, 'Подходит по концентрации')
+    if (focus !== null && !rest) add(5, focus >= t.focus ? 3 : -4, 'Подходит по концентрации')
     if (motivation !== null)
       add(
         6,
         motivation >= 6 && !rest ? 2 : motivation < 5 && a.minutes !== null && a.minutes <= 25 ? 3 : 0,
         'Подходит по мотивации',
       )
-    if (work >= 90 && rest && !last?.activity.rest) add(7, Math.min(14, work / 15), 'Время для перерыва')
-    for (const g of data.goals.filter((g) => g.target === a.title || matchesGroups(a, [g.target]))) {
+    if (work >= 90 && rest && !last?.activity.rest)
+      add(7, Math.min(14, work / 15), 'Время для перерыва')
+    for (const g of data.goals.filter(
+      (g) => (g.activityId && g.activityId === a.id) || matchesGroups(a, [g.target]),
+    )) {
       const done = progress(data, g, date)
       add(
         8,
@@ -90,17 +71,17 @@ export function recommendations(data: Journal, now: Date) {
       )
     }
     const previous = data.entries
-      .filter((e) => e.activity.title === a.title)
+      .filter((e) => e.activity.taskId === t.id)
       .map((e) => e.date ?? date)
       .sort()
       .at(-1)
     add(
       9,
       previous ? Math.min(3, (Date.parse(date) - Date.parse(previous)) / 86400000) : 2,
-      previous ? 'Давно не было занятия' : 'Новое занятие',
+      previous ? 'Давно не возвращались к задаче' : 'Новая задача',
     )
     return {
-      ...a,
+      ...option,
       score: parts.reduce((s, p) => s + p.value, 0),
       reason: parts
         .filter((p) => p.value > 0)
@@ -111,33 +92,26 @@ export function recommendations(data: Journal, now: Date) {
     }
   }
 
-  const eligible = data.tasks.filter((t) => !blocked(data, t))
-  const candidates = [
-    ...eligible.map((t) => rank(activityFor(data, t), t)),
-    ...data.catalog.map((a) => rank(a)),
-  ].sort((a, b) => b.score - a.score)
-  if (!data.weights[2]) return candidates.slice(0, 5)
+  const candidates = [...options.values()]
+    .filter(({ task }) => task.id !== data.timer?.activity.taskId)
+    .map(rank)
+    .sort((a, b) => b.score - a.score)
+  if (!data.weights[2]) return candidates
   // Reorder only the slots won by each project. Ranks never compete across projects.
-  const byId = new Map(eligible.map((t) => [t.id, t]))
   const slots = new Map<string, number[]>()
-  candidates.forEach((card, index) => {
-    const task = byId.get(card.taskId ?? '')
-    if (!task?.project) return
+  candidates.forEach(({ task }, index) => {
+    if (!task.project) return
     const list = slots.get(task.project) ?? []
     list.push(index)
     slots.set(task.project, list)
   })
+  const priority = (card: (typeof candidates)[number]) =>
+    card.score + (data.weights[2] * 5) / Math.max(1, card.task.rank)
   for (const indices of slots.values()) {
-    const ordered = indices
-      .map((i) => candidates[i])
-      .sort((a, b) => {
-        const priority = (card: typeof a) =>
-          card.score + (data.weights[2] * 5) / Math.max(1, byId.get(card.taskId!)!.rank)
-        return priority(b) - priority(a)
-      })
+    const ordered = indices.map((i) => candidates[i]).sort((a, b) => priority(b) - priority(a))
     indices.forEach((i, j) => {
       candidates[i] = ordered[j]
     })
   }
-  return candidates.slice(0, 5)
+  return candidates
 }

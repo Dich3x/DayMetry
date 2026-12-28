@@ -29,3 +29,24 @@ export async function recordSession(page: Page, activity: string, time: string, 
   await form.getByText('Сохранить', { exact: true }).click()
   await expect(form).toHaveCount(0)
 }
+
+export async function createTimerTask(page: Page, name: string, activity?: string, parent?: string) {
+  await page.goto('./#/tasks')
+  await page.getByText('+ Задача').click()
+  await page.getByLabel('Название задачи').fill(name)
+  if (activity) await page.locator('select[name=activity]').selectOption({ label: activity })
+  if (parent) await page.locator('select[name=parent]').selectOption({ label: parent })
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(page.getByText('+ Задача')).toBeVisible()
+}
+
+export async function switchTask(page: Page, title: string, via?: string) {
+  await page.getByRole('button', { name: 'Сменить задачу' }).click()
+  const picker = page.getByRole('dialog').getByRole('region', { name: 'Выбор задачи' })
+  if (via) {
+    await expect(picker.locator('h2')).toHaveText(via)
+    await picker.getByText('Выбрать').click()
+  }
+  await expect(picker.locator('h2')).toHaveText(title)
+  await picker.getByRole('button', { name: /^(Начать|Продолжить)$/ }).click()
+}

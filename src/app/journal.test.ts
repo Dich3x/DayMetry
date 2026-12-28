@@ -14,6 +14,8 @@ import {
   elapsed,
   togglePause,
   begin,
+  task,
+  activityFor,
   bounds,
   clip,
   lanes,
@@ -35,6 +37,32 @@ const activities: Activity[] = ['Алгебра', 'Прогулка', 'Код', 
     group: ['study', 'rest', 'work', 'sport', 'study', 'rest'][i],
   }),
 )
+function addTasks(data: Journal) {
+  data.tasks = data.catalog.map((a) =>
+    task.parse({
+      id: a.title,
+      title: a.title,
+      activity: a.title,
+      minutes: a.minutes,
+      minMinutes: a.minMinutes,
+      project: '',
+      parent: '',
+      code: '',
+      status: 'В планах',
+      importance: 'P1',
+      rank: 1,
+      due: '',
+      horizon: '',
+      mode: 'S',
+      area: '',
+      kind: '',
+      assignee: '',
+      energy: a.rest ? 1 : 5,
+      focus: 5,
+      dependencies: [],
+    }),
+  )
+}
 const initialEntries: Entry[] = [
   { id: 'a', activity: activities[2], start: 625, duration: 90 },
   { id: 'b', activity: activities[5], start: 610, duration: 15 },
@@ -76,9 +104,11 @@ test('сон с засыпанием после полуночи', () => {
 test('паузы исключаются, отсчёт после цели продолжается', () => {
   const data = schema.parse({
     entries: [],
+    catalog: activities,
     days: [{ date: '1970-01-01', woke: '1970-01-01T00:00', zone: 'UTC', bed: '', asleep: '', end: '' }],
   })
-  begin(data, initialEntries[0].activity, 0)
+  addTasks(data)
+  begin(data, activityFor(data, data.tasks[0]), 0)
   const t = data.timer!
   togglePause(data, 1000)
   expect(elapsed(t, 6000)).toBe(1000)
@@ -133,7 +163,8 @@ test('ограничение времени и усталость меняют �
     ],
   })
   data.signals.energy = measurements(data)[0].key
-  expect(recommendations(data, new Date())[0].title).toBe('Прогулка')
+  addTasks(data)
+  expect(recommendations(data, new Date())[0].task.title).toBe('Прогулка')
 })
 test('подбор по свободному времени учитывает минимум и пропускает занятия без времени', () => {
   const data = schema.parse({
@@ -145,7 +176,12 @@ test('подбор по свободному времени учитывает �
       { ...activities[4], minMinutes: 15, minutes: 45 },
     ],
   })
-  expect(recommendations(data, new Date()).map((a) => a.title)).toEqual(['Чтение', 'Код', 'Алгебра'])
+  addTasks(data)
+  expect(recommendations(data, new Date()).map((a) => a.task.title)).toEqual([
+    'Чтение',
+    'Код',
+    'Алгебра',
+  ])
 })
 test('диапазон обрезает начало и конец занятий', () => {
   const [a, b] = periodBounds('2024-02-29', 'День')
@@ -163,4 +199,17 @@ test('перенос одного повтора не отменяет сери�
   const plan = { date: '2026-03-01', repeat: 'Каждую неделю', skip: ['2026-03-08'] } as Plan
   expect(occurs(plan, '2026-03-08')).toBe(false)
   expect(occurs(plan, '2026-03-15')).toBe(true)
+})
+
+test('рекомендации сохраняют все доступные задачи, включая шестую, и исключают родителей', () => {
+  const data = schema.parse({ entries: [], catalog: activities })
+  addTasks(data)
+  data.tasks[5].importance = 'P0'
+  const ranked = recommendations(data, new Date())
+  expect(ranked).toHaveLength(6)
+  expect(ranked[0].task.id).toBe(data.tasks[5].id)
+  data.tasks[0].parent = data.tasks[5].id
+  data.tasks[0].hidden = true
+  const remaining = recommendations(data, new Date())
+  expect(remaining.map((r) => r.task.id)).toEqual(data.tasks.slice(1, 5).map((t) => t.id))
 })

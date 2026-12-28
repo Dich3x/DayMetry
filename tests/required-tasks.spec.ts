@@ -38,7 +38,7 @@ test('обязательная подзадача блокирует родит�
   await expect(parent).toBeDisabled()
   await expect(parent).toHaveAccessibleDescription(/Вычитать текст/)
   await expect(parent).not.toHaveAccessibleDescription(/иллюстрации/)
-  await expect(button(page, 'Начать Сдать рукопись')).toBeEnabled()
+  await expect(button(page, 'Начать Сдать рукопись')).toHaveCount(0)
   const status = page.locator('select[name=state]')
   const done = status.locator('option').filter({ hasText: 'Завершён' })
   await button(page, 'Изменить проект').click()

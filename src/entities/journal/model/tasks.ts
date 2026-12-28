@@ -1,9 +1,9 @@
 import { privateTasks } from './privacy'
-import { completeData } from './visibility'
+import { completeData, visibleJournal } from './visibility'
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
 import { type Journal, type Activity, type Entry } from './schema'
-import { intervalTime } from './timer'
+import { intervalTime, unfinished } from './intervals'
 import { liveActivities } from './activities'
 import { timeLimits } from './timeLimits'
 import { pomodoro } from './pomodoro'
@@ -133,20 +133,107 @@ export function removeTask(data: Journal, id: string) {
   }
   for (const a of liveActivities(data)) if (a.taskId === id) delete a.taskId
 }
-export function blocked(d: Journal, t: Task) {
-  const project = t.project && d.projects.find((p) => p.id === t.project)
-  return (
-    t.status === 'Готово' ||
-    (!!t.project && (!project || project.state === 'Пауза' || project.state === 'Завершён')) ||
-    t.dependencies.some((id) => completeData(d).tasks.find((x) => x.id === id)?.status !== 'Готово')
+
+export function parentRestriction(d: Journal, parent: Task) {
+  if (unfinished(d).some((t) => t.activity.taskId === parent.id)) return 'уже запущена'
+  if (parent.pomodoro) return 'включено помодоро'
+}
+
+// Legacy parent/child links remain editable, but no new conflicting link may be added.
+export function parentConflict(d: Journal, next: Task[]) {
+  const before = new Map(d.tasks.map((t) => [t.id, t]))
+  const after = new Map(next.map((t) => [t.id, t]))
+  for (const child of next) {
+    if (!child.parent) continue
+    const parent = after.get(child.parent)
+    if (before.get(child.id)?.parent === child.parent) {
+      if (parent?.pomodoro && !before.get(parent.id)?.pomodoro)
+        return 'Нельзя включить помодоро у задачи с подзадачами.'
+      continue
+    }
+    if (!parent) return 'Родительская задача удалена. Выберите другую.'
+    const reason = parentRestriction(d, parent)
+    if (reason) return 'Нельзя добавить подзадачу к «' + parent.title + '» — ' + reason + '.'
+  }
+}
+
+export type TimerTask = {
+  task: Task
+  parents: Task[]
+  pathProject?: Project
+  pathActivity?: Activity
+  item: Activity
+}
+
+// Root first, immediate parent last. A malformed cycle in an old import has no root.
+function parentChain(id: string, lookup: (id: string) => Task | undefined) {
+  const chain: Task[] = []
+  const seen = new Set<string>()
+  while (id) {
+    if (seen.has(id)) return
+    seen.add(id)
+    const parent = lookup(id)
+    if (!parent) break
+    chain.push(parent)
+    id = parent.parent
+  }
+  return chain.reverse()
+}
+
+export function timerTasks(data: Journal) {
+  const all = completeData(data)
+  const d = data === all ? visibleJournal(data) : data
+  // Hidden, optional and completed children still make their parent a container.
+  const parents = new Set(all.tasks.map((t) => t.parent))
+  const done = new Set(all.tasks.filter((t) => t.status === 'Готово').map((t) => t.id))
+  const tasks = new Map(d.tasks.map((t) => [t.id, t]))
+  const projects = new Map(d.projects.map((p) => [p.id, p]))
+  const result = new Map<string, TimerTask>()
+  for (const t of d.tasks) {
+    if (parents.has(t.id) || done.has(t.id) || t.dependencies.some((id) => !done.has(id))) continue
+    const chain = parentChain(t.parent, (id) => tasks.get(id))
+    if (!chain) continue
+    if (
+      [t, ...chain].some((node) => {
+        if (!node.project) return false
+        const project = projects.get(node.project)
+        return !project || project.state === 'Пауза' || project.state === 'Завершён'
+      })
+    )
+      continue
+    // Keep siblings together even when one overrides the activity used for its time.
+    const root = chain[0] ?? t
+    result.set(t.id, {
+      task: t,
+      parents: chain,
+      pathProject: projects.get(root.project),
+      pathActivity: taskActivity(d, root),
+      item: activityFor(d, t, chain),
+    })
+  }
+  return result
+}
+
+// Empty activity means automatic. Only the root can inherit from its project.
+export function taskActivity(
+  d: Journal,
+  t: Pick<Task, 'parent' | 'project' | 'activity' | 'activityId'>,
+  parents = parentChain(t.parent, (id) => d.tasks.find((row) => row.id === id)),
+) {
+  const root = parents?.[0] ?? t
+  const source = t.activity
+    ? t
+    : (parents?.findLast((p) => p.activity) ??
+      (!root.parent && root.project ? d.projects.find((p) => p.id === root.project) : undefined))
+  if (!source?.activity) return
+  return d.catalog.find((a) =>
+    source.activityId ? a.id === source.activityId : a.title === source.activity,
   )
 }
-export function activityFor(d: Journal, t: Task): Activity {
+
+export function activityFor(d: Journal, t: Task, parents?: Task[]): Activity {
   const project = d.projects.find((p) => p.id === t.project)
-  const source = t.activity ? t : project
-  const a = d.catalog.find((a) =>
-    source?.activityId ? a.id === source.activityId : a.title === source?.activity,
-  )
+  const a = taskActivity(d, t, parents)
   return {
     ...a,
     group: a?.group ?? '',

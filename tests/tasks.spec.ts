@@ -1,3 +1,4 @@
+import { switchTask } from './sessions'
 import { openDay } from './day-setup'
 import { test, expect } from '@playwright/test'
 
@@ -20,8 +21,7 @@ test('независимые приоритеты, два режима и пау
   await page.goto('./#/tasks')
   await expect(page.locator('.entry b').first()).toHaveText('Подготовить текст')
   await page.getByLabel('Начать Сделать макет').click()
-  await page.getByText('Сменить занятие').click()
-  await page.getByRole('dialog').getByText('Подготовить текст').click()
+  await switchTask(page, 'Подготовить текст', 'Проект 1')
   await expect(page.locator('.hero h2')).toHaveText('Подготовить текст')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()

@@ -14,13 +14,13 @@ import {
   type Timer,
   tasksForCompletion,
   completeData,
+  taskActivity,
   taskRequirement,
   requiredWork,
   completionReason,
   draftTaskCopy,
   repeatLabel,
-  blocked,
-  activityFor,
+  timerTasks,
   timeLabel,
   timerLabel,
   timerClock,
@@ -74,6 +74,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [collapsed, setCollapsed] = useState<string[]>([])
   const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
   const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
+  const options = useMemo(() => timerTasks(data), [data])
   const totals = useMemo(() => recordedTaskTimes(data.entries), [data.entries])
   const required = useMemo(() => requiredWork(tasksForCompletion(data)), [data])
   const eligible = data.tasks.filter(
@@ -199,6 +200,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                   start={start}
                   stop={stop}
                   task={t}
+                  choice={options.get(t.id)?.item}
                   timer={timers.get(t.id)}
                   recordedMs={totals.get(t.id) ?? 0}
                   reason={completionReason(required.parents.get(t.id))}
@@ -238,7 +240,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
             </p>
             <p>
               {[
-                details.activity,
+                taskActivity(data, details)?.title,
                 details.kind,
                 details.area,
                 details.assignee,
@@ -280,6 +282,7 @@ function TaskRow({
   start,
   stop,
   task: t,
+  choice,
   reason,
   timer,
   recordedMs,
@@ -289,6 +292,7 @@ function TaskRow({
   showPlanned,
 }: TaskListProps & {
   task: Task
+  choice?: Activity
   reason?: string
   timer?: Timer
   recordedMs: number
@@ -358,12 +362,12 @@ function TaskRow({
           <Square />
         </button>
       ) : (
-        !blocked(data, t) && (
+        choice && (
           <button
             className="round shrink-0"
             aria-label={(paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title}
             disabled={!hasOpenDay(data)}
-            onClick={() => start(activityFor(data, t))}
+            onClick={() => start(choice)}
           >
             {current && current.taskId !== t.id ? <ArrowRightLeft /> : <Play />}
           </button>

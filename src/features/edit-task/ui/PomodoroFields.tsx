@@ -8,10 +8,6 @@ import {
   type Task,
 } from '@/entities/journal'
 
-function fromChild(t: Task): PomodoroStep {
-  return { subtaskId: t.id, title: t.title, minMinutes: t.minMinutes, minutes: t.minutes }
-}
-
 function draft(step: PomodoroStep) {
   return { ...step, key: crypto.randomUUID() }
 }
@@ -31,20 +27,17 @@ export function readPomodoro(fd: FormData): Pomodoro | undefined {
   }
 }
 
-export function PomodoroFields({ task, tasks }: { task?: Task; tasks: Task[] }) {
-  const children = tasks.filter((t) => t.parent === task?.id)
+export function PomodoroFields({ task, hasChildren }: { task?: Task; hasChildren: boolean }) {
   const [enabled, enable] = useState(!!task?.pomodoro)
   const [rows, setRows] = useState(() => task?.pomodoro?.steps.map(draft) ?? [])
 
   function toggle() {
     enable(!enabled)
     if (rows.length) return
-    const preset = children.length
-      ? children.map(fromChild)
-      : [
-          { title: 'Рабочий блок', minMinutes: 15, minutes: 45 },
-          { title: 'Отдых', minutes: 5 },
-        ]
+    const preset = [
+      { title: 'Рабочий блок', minMinutes: 15, minutes: 45 },
+      { title: 'Отдых', minutes: 5 },
+    ]
     setRows(preset.map(draft))
   }
 
@@ -57,9 +50,20 @@ export function PomodoroFields({ task, tasks }: { task?: Task; tasks: Task[] }) 
   return (
     <div className="stack">
       <label className="choice self-start font-semibold">
-        <input type="checkbox" name="usePomodoro" checked={enabled} onChange={toggle} />
+        <input
+          type="checkbox"
+          name="usePomodoro"
+          disabled={hasChildren && !enabled}
+          checked={enabled}
+          onChange={toggle}
+        />
         <Timer size={17} className="text-accent" /> Помодоро
       </label>
+      {hasChildren && (
+        <small>
+          Задача с подзадачами служит для навигации. Помодоро доступно только у задач без подзадач.
+        </small>
+      )}
       <fieldset hidden={enabled} disabled={enabled}>
         <TimeFields initial={task} />
       </fieldset>
@@ -153,26 +157,6 @@ export function PomodoroFields({ task, tasks }: { task?: Task; tasks: Task[] }) 
             >
               <Plus size={16} /> Добавить шаг
             </button>
-            {children.length > 0 && (
-              <select
-                aria-label="Добавить подзадачу"
-                className="flex-1 basis-48"
-                value=""
-                onChange={(e) => {
-                  const child = children.find((t) => t.id === e.target.value)
-                  if (child) setRows([...rows, draft(fromChild(child))])
-                }}
-              >
-                <option value="" disabled>
-                  Добавить подзадачу
-                </option>
-                {children.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
           <small>
             Собственные шаги сохраняются только в этой задаче. Один шаг можно повторять с разным

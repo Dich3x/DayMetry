@@ -1,14 +1,11 @@
-import { visibility } from './visibility'
+import { timerTasks, type TimerTask } from './tasks'
 import { type Activity, type Journal } from './schema'
 import { minutesOfDay } from './activities'
 import { hasOpenDay, today } from './day'
 import { latest } from './survey'
 import { positionAt } from './pomodoro'
-export type Timer = NonNullable<Journal['timer']>
-
-export function unfinished(data: Journal) {
-  return data.timer ? [data.timer, ...data.pausedTimers] : data.pausedTimers
-}
+import { intervalTime, unfinished, type Timer } from './intervals'
+export { intervalTime, unfinished, type Timer } from './intervals'
 
 export function sameActivity(a: Activity, b: Activity) {
   return a.taskId || b.taskId
@@ -24,10 +21,6 @@ export function matchesTimer(t: Timer, target: Activity | string) {
 
 export function timerStart(t: Timer) {
   return t.carry?.startedAt ?? t.intervals[0][0]
-}
-
-export function intervalTime(intervals: Timer['intervals'], now: number) {
-  return intervals.reduce((sum, [start, end]) => sum + Math.max(0, (end ?? now) - start), 0)
 }
 
 export function elapsed(t: Timer, now: number) {
@@ -56,13 +49,16 @@ export function timerClock(seconds: number) {
 }
 
 export function begin(d: Journal, a: Activity, now: number) {
-  if (!hasOpenDay(d) || d.timer || d.pending || visibility(d).hidden(a)) return
-  const task = a.taskId && d.tasks.find((t) => t.id === a.taskId)
-  if (task && task.status === 'Готово') return
-  if (task && task.status === 'В планах') task.status = 'В работе'
+  if (!hasOpenDay(d) || d.timer || d.pending || !a.taskId) return
+  const option = timerTasks(d).get(a.taskId)
+  if (option && !d.pausedTimers.some((t) => matchesTimer(t, a))) startTask(d, option, now)
+}
+
+function startTask(d: Journal, { task, item }: TimerTask, now: number) {
+  if (task.status === 'В планах') task.status = 'В работе'
   d.timer = {
     id: crypto.randomUUID(),
-    activity: structuredClone(a),
+    activity: structuredClone(item),
     intervals: [[now, null]],
     notified: false,
   }
@@ -96,37 +92,48 @@ export function togglePause(d: Journal, now: number) {
   if (!t) return
   const last = t.intervals.at(-1)!
   if (last[1] === null) last[1] = Math.max(last[0], now)
-  else if (hasOpenDay(d) && !d.pending) t.intervals.push([now, null])
+  else if (hasOpenDay(d) && !d.pending && timerTasks(d).has(t.activity.taskId ?? ''))
+    t.intervals.push([now, null])
 }
 
-// An explicit timer ID resumes that exact session, even if its catalog item was deleted.
+// Validate against the live hierarchy before pausing or displacing another timer.
 export function switchTimer(d: Journal, target: Activity | string, now: number) {
-  if (!hasOpenDay(d) || (typeof target !== 'string' && visibility(d).hidden(target))) return
-  if (
-    typeof target !== 'string' &&
-    target.taskId &&
-    d.tasks.some((t) => t.id === target.taskId && t.status === 'Готово')
-  )
-    return
+  if (!hasOpenDay(d) || d.pending) return
+  const session = unfinished(d).find((t) => matchesTimer(t, target))
+  const id = typeof target === 'string' ? session?.activity.taskId : target.taskId
+  const option = id && timerTasks(d).get(id)
+  if (!option) return
   syncPomodoro(d, now)
   if (d.pending) return
-  if (d.timer && matchesTimer(d.timer, target)) {
-    if (d.timer.intervals.at(-1)![1] !== null) togglePause(d, now)
+  if (session && session === d.timer) {
+    if (session.intervals.at(-1)![1] !== null) togglePause(d, now)
     return
   }
-  const index = d.pausedTimers.findIndex((t) => matchesTimer(t, target))
-  if (index < 0 && typeof target === 'string') return
-  const paused = index < 0 ? undefined : d.pausedTimers.splice(index, 1)[0]
-  if (d.timer) {
-    const last = d.timer.intervals.at(-1)!
-    if (last[1] === null) last[1] = now
-    d.pausedTimers.unshift(d.timer)
-    delete d.timer
-  }
-  if (paused) {
-    paused.intervals.push([now, null])
-    d.timer = paused
-  } else if (typeof target !== 'string') begin(d, target, now)
+  if (session && !d.pausedTimers.includes(session)) return
+  parkCurrent(d, now)
+  if (session) {
+    d.pausedTimers.splice(d.pausedTimers.indexOf(session), 1)
+    session.intervals.push([now, null])
+    d.timer = session
+  } else startTask(d, option, now)
+}
+
+// Older journals and edits to the task tree can leave a timer without a runnable task.
+// Preserve its intervals and survey for an explicit stop in the unfinished list.
+export function parkUnavailableTimer(d: Journal, now: number) {
+  const t = d.timer
+  if (!t || timerTasks(d).has(t.activity.taskId ?? '')) return
+  syncPomodoro(d, now)
+  parkCurrent(d, now)
+}
+
+function parkCurrent(d: Journal, now: number) {
+  const t = d.timer
+  if (!t) return
+  const last = t.intervals.at(-1)!
+  if (last[1] === null) last[1] = Math.max(last[0], now)
+  d.pausedTimers.unshift(t)
+  delete d.timer
 }
 
 export function ask(d: Journal, id: string, a: Activity) {

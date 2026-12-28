@@ -1,8 +1,8 @@
 import { test, expect, openDay } from './day-setup'
-import { createActivity, createMetricSet, recordSession } from './sessions'
+import { createTimerTask, createActivity, createMetricSet, recordSession } from './sessions'
 
 test('в чтении можно начать и завершить день, но нельзя править его в календаре', async ({ page }) => {
-  await createActivity(page, 'Прогулка')
+  await createTimerTask(page, 'Прогулка')
   await page.goto('./')
   await page.getByRole('button', { name: 'Чтение', exact: true }).click()
   await page.getByRole('button', { name: 'Начать день' }).click()
@@ -13,7 +13,7 @@ test('в чтении можно начать и завершить день, н
 
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
   await page.getByLabel('Пауза').click()
-  await expect(page.getByRole('button', { name: 'Сначала остановите таймер' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Завершить день' })).toBeEnabled()
   await page.getByLabel('Остановить', { exact: true }).click()
   await page.getByRole('button', { name: 'Завершить день' }).click()
   await save.click()
@@ -29,6 +29,7 @@ test('чтение сохраняется, защищает прямые ссы�
   await openDay(page)
   await createMetricSet(page)
   await createActivity(page, 'Прогулка', 'Самооценка')
+  await createTimerTask(page, 'Прогулка', 'Прогулка')
   await page.getByRole('button', { name: 'Чтение', exact: true }).click()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Чтение', exact: true })).toHaveAttribute(
@@ -36,10 +37,11 @@ test('чтение сохраняется, защищает прямые ссы�
     'true',
   )
   await page.goto('./#/activities?new=1')
-  await expect(page.getByLabel('Начать Прогулка')).toBeVisible()
+  await expect(page.getByLabel('Начать Прогулка')).toHaveCount(0)
   await expect(page.getByLabel('Изменить Прогулка')).toHaveCount(0)
   await expect(page.getByText('Сохранить занятие')).toHaveCount(0)
   await expect(page.getByText('+ Группа')).toHaveCount(0)
+  await page.goto('./#/tasks')
   await page.getByLabel('Начать Прогулка').click()
   await page.getByLabel('Пауза').click()
   await page.getByLabel('Продолжить', { exact: true }).click()

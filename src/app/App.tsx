@@ -1,5 +1,5 @@
 import {
-  Switcher,
+  TaskPicker,
   EarlyFinish,
   FinishForm,
   SessionForm,
@@ -14,7 +14,6 @@ import { EditingContext } from '@/shared/lib/editing'
 import { Plus } from 'lucide-react'
 import { SyncPanel, useSync } from '@/features/sync'
 import { useMemo, lazy, Suspense, useState, useEffect } from 'react'
-import { Preferences } from '@/features/recommendations'
 import { Tasks } from '@/pages/tasks'
 import { DayForm, DayPrompt, DayStrip, Schedule, useDaySchedule } from '@/widgets/day'
 import {
@@ -76,8 +75,7 @@ function JournalApp({ data: full }: { data: Journal }) {
   const prompt = offerStart && !modal
   const timer = useTimer(data)
   const { active, start } = timer
-  const showDay =
-    path === '/' || (timer.locked && ['/activities', '/projects', '/tasks', '/calendar'].includes(path))
+  const showDay = path === '/' || (timer.locked && ['/projects', '/tasks', '/calendar'].includes(path))
   useEffect(() => {
     window.scrollTo(0, 0)
     document.title = (page?.[1] || 'Сегодня') + ' · DayMetry'
@@ -154,7 +152,6 @@ function JournalApp({ data: full }: { data: Journal }) {
             </small>
           </section>
           <Schedule data={data} permission={permission} refresh={refresh} />
-          <Preferences data={data} />
         </>
       ) : (
         <p>Включите редактирование, чтобы изменить настройки дневника или восстановить копию.</p>
@@ -208,7 +205,7 @@ function JournalApp({ data: full }: { data: Journal }) {
           <Calendar date={calendar} set={setCalendar} data={data} start={start} edit={edit} />
         )}
         {path === '/activities' && <Timeline entries={entries} edit={edit} />}
-        {path === '/activities' && <Catalog data={data} start={start} />}
+        {path === '/activities' && <Catalog data={data} />}
         {path === '/analytics' && (
           <Suspense fallback={<p>Расчёт…</p>}>
             <label className="choice mb-4">
@@ -273,8 +270,11 @@ function JournalApp({ data: full }: { data: Journal }) {
         </Modal>
       )}
       {timer.switching && (
-        <Modal title="Сменить занятие" close={() => timer.select(false)}>
-          <Switcher data={data} start={start} />
+        <Modal title="Сменить задачу" close={() => timer.select(false)}>
+          <div className="stack">
+            <small>Текущий таймер встанет на паузу, когда вы запустите другую задачу.</small>
+            <TaskPicker data={data} {...timer} />
+          </div>
         </Modal>
       )}
       <EarlyFinish timer={timer} />

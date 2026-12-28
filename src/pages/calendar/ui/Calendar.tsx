@@ -3,7 +3,7 @@ import { readAppearance } from '@/shared/lib/appearance'
 import { useEditing } from '@/shared/lib/editing'
 import { Modal } from '@/shared/ui/Modal'
 import { DayForm } from '@/widgets/day'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, CalendarDays, Clock3 } from 'lucide-react'
 import {
   today,
@@ -29,8 +29,7 @@ import {
   lanes,
   type Plan,
   type Goal,
-  activityFor,
-  blocked,
+  timerTasks,
 } from '@/entities/journal'
 import { Timeline } from '@/widgets/dashboard'
 
@@ -417,6 +416,7 @@ export default function Calendar({
   edit: (e: Entry) => void
   start: (a: Activity) => void
 }) {
+  const options = useMemo(() => timerTasks(data), [data])
   const [draft, show] = useState<Plan | 'new'>()
   const editing = useEditing()
   const [editDay, setEditDay] = useState(false)
@@ -550,10 +550,7 @@ export default function Calendar({
         <section className="panel box">
           <h2>Задачи и привычки</h2>
           {plans.map((p) => {
-            const t = data.tasks.find((t) => t.id === p.task)
-            const a = t
-              ? activityFor(data, t)
-              : !p.habit && data.catalog.find((a) => a.title === p.name)
+            const a = options.get(p.task)?.item
             return (
               <div key={p.id} className="entry">
                 <input
@@ -575,7 +572,7 @@ export default function Calendar({
                   {hhmm(p.start)} · {p.name}
                   <small>{p.repeat}</small>
                 </button>
-                {a && (!t || !blocked(data, t)) && (
+                {a && (
                   <button className="link" disabled={!hasOpenDay(data)} onClick={() => start(a)}>
                     {unfinished(data).some((timer) => sameActivity(timer.activity, a))
                       ? 'Продолжить'

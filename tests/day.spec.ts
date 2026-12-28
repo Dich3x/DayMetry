@@ -1,5 +1,5 @@
 import { test, expect } from './day-setup'
-import { createActivity, createMetricSet } from './sessions'
+import { createTimerTask, switchTask, createActivity, createMetricSet } from './sessions'
 import { readFile } from 'node:fs/promises'
 
 test('после обновления дневник пуст, а новые данные сохраняются при перезагрузке', async ({ page }) => {
@@ -65,11 +65,13 @@ test('после обновления дневник пуст, а новые д�
   await expect(page.getByText('Самооценка · Бодрость · из 10')).toBeVisible()
 })
 
-test('личный дневник, офлайн-перезапуск, смена занятия и резервная копия', async ({ page, context }) => {
+test('личный дневник, офлайн-перезапуск, смена задачи и резервная копия', async ({ page, context }) => {
   page.on('dialog', (d) => d.accept())
   await createMetricSet(page)
   await createActivity(page, 'Работа', 'Самооценка')
   await createActivity(page, 'Прогулка', 'Самооценка')
+  await createTimerTask(page, 'Работа', 'Работа')
+  await createTimerTask(page, 'Прогулка', 'Прогулка')
   await page.goto('./')
   await page.getByText('Начать день', { exact: true }).click()
   await page.getByRole('dialog').getByRole('combobox').selectOption({ label: 'Самооценка' })
@@ -79,6 +81,7 @@ test('личный дневник, офлайн-перезапуск, смена
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(page.getByText('Завершить день', { exact: true })).toBeVisible()
   await expect(page.locator('.metric b').first()).toHaveText('0')
+  await page.getByText('Выбрать', { exact: true }).click()
   await page.getByText('Начать', { exact: true }).click()
   await page.getByLabel('Пауза').click()
   await expect(page.getByLabel('Продолжить', { exact: true })).toBeVisible()
@@ -89,15 +92,14 @@ test('личный дневник, офлайн-перезапуск, смена
   await page.reload()
   await expect(page.getByLabel('Продолжить', { exact: true })).toBeVisible()
   await page.getByLabel('Продолжить', { exact: true }).click()
-  await page.getByText('Сменить занятие').click()
-  await page.getByRole('dialog').getByText('Прогулка', { exact: true }).click()
+  await switchTask(page, 'Прогулка', 'Прогулка')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.hero h2')).toHaveText('Прогулка')
   const started = page.getByRole('region', { name: 'Начатые сегодня' })
   await expect(started.getByRole('listitem')).toHaveCount(2)
   await expect(page.getByText('Нет записей за этот день')).toBeVisible()
   await page.reload()
-  await started.getByRole('button', { name: 'Завершить Работа' }).click()
+  await started.getByRole('button', { name: 'Остановить таймер Работа' }).click()
   await expect(page.getByRole('dialog')).toContainText('Работа · Время сохранено')
   await page.reload()
   await page.getByText('Пропустить опрос').click()

@@ -1,5 +1,5 @@
 import { test, expect } from './day-setup'
-import { recordSession, createActivity } from './sessions'
+import { createTimerTask, recordSession, createActivity } from './sessions'
 
 for (const width of [1440, 390]) {
   test('Экран ' + width, async ({ page }) => {
@@ -17,7 +17,9 @@ for (const width of [1440, 390]) {
     await page.getByText('Начать день', { exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Сохранить' }).click()
     await expect(page.getByText('Завершить день', { exact: true })).toBeVisible()
-    await page.getByRole('link', { name: 'Добавить занятие' }).click()
+    await page.getByRole('link', { name: 'К задачам' }).click()
+    await expect(page.getByText('+ Задача')).toBeVisible()
+    await page.goto('./#/activities?new=1')
     await page.getByLabel('Название', { exact: true }).fill('Прогулка')
     await expect(page.getByLabel('Основная группа').locator('option')).toHaveCount(1)
     await expect(page.getByLabel('Опрос после занятия').locator('option')).toHaveCount(1)
@@ -25,7 +27,12 @@ for (const width of [1440, 390]) {
     await expect(page.getByLabel('Изменить Прогулка')).toBeVisible()
     await createActivity(page, 'Чтение')
     await page.goto('./')
-    await page.getByLabel('Следующая рекомендация').click()
+    await expect(page.locator('.hero h2')).toHaveText('Чем займётесь?')
+    await createTimerTask(page, 'Первая')
+    await createTimerTask(page, 'Вторая')
+    await page.goto('./')
+    await page.getByLabel('Следующий вариант').click()
+    await expect(page.locator('.hero h2')).toHaveText('Вторая')
     await page.getByText('Начать', { exact: true }).click()
     await page.getByLabel('Пауза').click()
     await expect(page.getByLabel('Продолжить', { exact: true })).toBeVisible()

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './day-setup'
 import { readFile } from 'node:fs/promises'
-import { createActivity, createMetricSet } from './sessions'
+import { createTimerTask, switchTask, createActivity, createMetricSet } from './sessions'
 
 async function setTime(page: Page, hours: number, minutes: number, date = 4) {
   await page.clock.setFixedTime(new Date(2026, 6, date, hours, minutes))
@@ -91,30 +91,27 @@ test('отбой из календаря учитывает выбранную �
   await expect(page.locator('button.entry')).toContainText('18 мин')
 })
 
-test('пропущенный автоотбой завершает занятие и переносит помодоро с текущим шагом', async ({
-  page,
-}) => {
+test('пропущенный автоотбой переносит задачу и помодоро с текущим шагом', async ({ page }) => {
   await setTime(page, 21, 0)
-  await createActivity(page, 'Прогулка')
+  await createTask(page, 'Прогулка')
   await createTask(page, 'Тренировка', true)
   await page.goto('./#/settings')
   await page.getByLabel('Автоматическое завершение дня', { exact: true }).fill('22:00')
   await page.getByRole('button', { name: 'Сохранить расписание' }).click()
   await expect(page.getByText('Расписание сохранено')).toBeVisible()
   await startDay(page)
-  await page.goto('./#/activities')
+  await page.goto('./#/tasks')
   await page.getByLabel('Начать Прогулка').click()
   await expect(page.locator('.hero h2')).toHaveText('Прогулка')
   await setTime(page, 21, 13)
-  await page.getByText('Сменить занятие').click()
-  await page.getByRole('dialog').getByText('Тренировка', { exact: true }).click()
+  await switchTask(page, 'Тренировка')
   const hero = page.getByRole('region', { name: 'Помодоро' })
   await expect(hero).toContainText('Рабочий блок')
-  await expect(page.getByText('Сначала завершите начатые занятия')).toBeDisabled()
+  await expect(page.getByText('Завершить день', { exact: true })).toBeEnabled()
   await setTime(page, 8, 0, 5)
   await page.reload()
   const previous = page.getByRole('region', { name: 'Начатые ранее' })
-  await expect(previous.getByRole('listitem')).toHaveCount(1)
+  await expect(previous.getByRole('listitem')).toHaveCount(2)
   await expect(previous).toContainText('Отдых · Круг 1/3')
   await expect(previous).toContainText('00:47:00')
   await page.reload()
@@ -130,19 +127,18 @@ test('пропущенный автоотбой завершает заняти�
 
 test('смена, продолжение и завершение из ленты сохраняют интервалы без пауз', async ({ page }) => {
   await setTime(page, 10, 0)
-  await createActivity(page, 'Разработка')
-  await createActivity(page, 'Прогулка')
+  await createTask(page, 'Разработка')
+  await createTask(page, 'Прогулка')
   await startDay(page)
   await page.getByRole('button', { name: 'Чтение', exact: true }).click()
-  await page.goto('./#/activities')
+  await page.goto('./#/tasks')
   await page.getByLabel('Начать Разработка').click()
   await expect(page.locator('.hero h2')).toHaveText('Разработка')
   await setTime(page, 10, 10)
   await page.getByLabel('Пауза', { exact: true }).click()
   await expect(page.getByLabel('Продолжить', { exact: true })).toBeVisible()
   await setTime(page, 10, 15)
-  await page.getByRole('button', { name: 'Сменить занятие' }).click()
-  await page.getByRole('dialog').getByText('Прогулка', { exact: true }).click()
+  await switchTask(page, 'Прогулка')
   await expect(page.locator('.hero h2')).toHaveText('Прогулка')
   await setTime(page, 10, 25)
   await page.reload()
@@ -160,16 +156,16 @@ test('смена, продолжение и завершение из ленты
   await expect(page.locator('.hero strong')).toHaveText('00:17:00')
   await page.getByLabel('Остановить', { exact: true }).click()
   await expect(feed.getByRole('listitem')).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Сначала завершите начатые занятия' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Завершить день' })).toBeEnabled()
   await page.getByLabel('Включить режим редактирования').click()
   await page.goto('./#/calendar')
   await page.getByText('Изменить запись дня').click()
   await page.getByLabel('Завершение дня').fill('2026-07-04T22:00')
-  await expect(page.getByRole('alert')).toContainText('включая те, что на паузе')
-  await expect(page.getByRole('dialog').getByText('Сохранить')).toBeDisabled()
+  await expect(page.getByRole('dialog')).toContainText('Таймеры задач встанут на паузу')
+  await expect(page.getByRole('dialog').getByText('Сохранить')).toBeEnabled()
   await page.getByLabel('Закрыть').click()
   await page.goto('./')
-  await feed.getByLabel('Завершить Прогулка').click()
+  await feed.getByLabel('Остановить таймер Прогулка').click()
   await expect(feed).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Завершить день' })).toBeEnabled()
   await expect(page.locator('button.entry').filter({ hasText: 'Разработка' })).toContainText('17 мин')
@@ -184,26 +180,25 @@ test('смена, продолжение и завершение из ленты
   expect(data.pausedTimers).toHaveLength(0)
 })
 
-test('возврат через каталог и меню смены продолжает одну сессию даже после полуночи', async ({
+test('возврат через список задач и меню смены продолжает одну сессию даже после полуночи', async ({
   page,
 }) => {
   await setTime(page, 23, 40)
   await startDay(page)
-  await createActivity(page, 'Книга')
-  await createActivity(page, 'Отдых')
+  await createTask(page, 'Книга')
+  await createTask(page, 'Отдых')
   await page.getByLabel('Начать Книга').click()
   await expect(page.locator('.hero h2')).toHaveText('Книга')
   await setTime(page, 0, 0, 5)
-  await page.goto('./#/activities')
-  await page.getByLabel('Начать Отдых').click()
+  await page.goto('./#/tasks')
+  await page.getByLabel('Переключиться на Отдых').click()
   const previous = page.getByRole('region', { name: 'Начатые ранее' })
   await expect(previous).toContainText('00:20:00')
-  await page.goto('./#/activities')
+  await page.goto('./#/tasks')
   await page.getByLabel('Продолжить Книга').click()
   await expect(page.locator('.hero h2')).toHaveText('Книга')
   await setTime(page, 0, 5, 5)
-  await page.getByText('Сменить занятие').click()
-  await page.getByRole('dialog').getByText('Отдых', { exact: true }).click()
+  await switchTask(page, 'Отдых')
   await expect(previous).toContainText('00:25:00')
   await expect(page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem')).toHaveCount(
     1,
@@ -211,33 +206,37 @@ test('возврат через каталог и меню смены продо
   await expect(page.getByText('Нет записей за этот день')).toBeVisible()
 })
 
-test('автоотбой завершает всю ленту, восстанавливает очередь опросов после перезапуска', async ({
-  page,
-}) => {
+test('автоотбой переносит обе задачи, опросы доступны при явной остановке', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   await setTime(page, 21, 0)
   await createMetricSet(page)
   await createActivity(page, 'Работа', 'Самооценка')
   await createActivity(page, 'Прогулка', 'Самооценка')
+  await createTimerTask(page, 'Работа', 'Работа')
+  await createTimerTask(page, 'Прогулка', 'Прогулка')
   await page.goto('./#/settings')
   await page.getByLabel('Автоматическое завершение дня', { exact: true }).fill('22:00')
   await page.getByRole('button', { name: 'Сохранить расписание' }).click()
   await expect(page.getByText('Расписание сохранено')).toBeVisible()
   await startDay(page)
-  await page.goto('./#/activities')
+  await page.goto('./#/tasks')
   await page.getByLabel('Начать Работа').click()
   await expect(page.locator('.hero h2')).toHaveText('Работа')
   await setTime(page, 21, 40)
-  await page.getByText('Сменить занятие').click()
-  await page.getByRole('dialog').getByText('Прогулка', { exact: true }).click()
+  await switchTask(page, 'Прогулка', 'Прогулка')
   await expect(page.locator('.hero h2')).toHaveText('Прогулка')
   await setTime(page, 22, 30)
   await page.reload()
+  await expect(page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem')).toHaveCount(
+    2,
+  )
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByLabel('Остановить таймер Прогулка').click()
   const dialog = page.getByRole('dialog', { name: 'После занятия' })
   await expect(dialog).toContainText('Прогулка · Время сохранено')
-  await expect(dialog).toContainText('Опросов после этого — 1')
   await page.getByLabel('Бодрость', { exact: true }).fill('8')
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await page.getByLabel('Остановить таймер Работа').click()
   await expect(dialog).toContainText('Работа · Время сохранено')
   await expect(page.getByLabel('Бодрость', { exact: true })).toHaveValue('')
   await page.reload()

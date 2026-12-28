@@ -2,7 +2,7 @@ import { visibility } from './visibility'
 import { today } from './day'
 import { nextDay, repeatDateLabel, repeatDates } from './recurrence'
 import type { Journal } from './schema'
-import { newTaskInstance, nextPriority, type Task } from './tasks'
+import { parentRestriction, newTaskInstance, nextPriority, type Task } from './tasks'
 
 // Completing the source never ends the series. A repeat belongs to the same parent and projects.
 export function repeatBlock(data: Journal, source: Task, graph = visibility(data)): string | undefined {
@@ -14,6 +14,10 @@ export function repeatBlock(data: Journal, source: Task, graph = visibility(data
     seen.add(node.id)
     if (node !== source && node.status === 'Готово')
       return 'Родительская задача «' + node.title + '» завершена.'
+    if (node.id === source.parent) {
+      const reason = parentRestriction(data, node)
+      if (reason) return 'Родительская задача «' + node.title + '» — ' + reason + '.'
+    }
     if (node.project) {
       const id: string = node.project
       const project = data.projects.find((p) => p.id === id)

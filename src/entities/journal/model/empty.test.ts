@@ -1,9 +1,10 @@
+import { addTimerTask, testTask } from './testTask'
 import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { schema, validate } from './schema'
 import { makeField, measurements } from './survey'
 import { begin, finish, switchTimer } from './timer'
-import { activityFor, type Task } from './tasks'
+import { activityFor } from './tasks'
 
 test('новый дневник и его копия не содержат заготовок', () => {
   const data = schema.parse({ entries: [] })
@@ -28,9 +29,11 @@ test('новый дневник и его копия не содержат за�
 test('можно переключиться между задачами без каталога и опросников', () => {
   const data = schema.parse({ entries: [] })
   data.days.push({ ...testDay })
-  const task = { id: 'one', title: 'Проверить', minutes: 15 } as Task
+  const task = { ...testTask('one'), title: 'Проверить', minutes: 15 }
+  const other = { ...task, id: 'two', title: 'Записать' }
+  data.tasks.push(task, other)
   const a = activityFor(data, task)
-  const b = activityFor(data, { ...task, id: 'two', title: 'Записать' })
+  const b = activityFor(data, other)
   begin(data, a, 0)
   switchTimer(data, b, 60000)
   expect(data.pending).toBeUndefined()
@@ -58,10 +61,12 @@ test('только назначенный шаблон запускает опр
     templates: [form, { ...form, version: 'v2' }],
   })
   const a = { title: 'Книга', subject: '', group: '', minutes: 20, icon: 'BookOpen' as const }
-  begin(data, a, 0)
+  const choice = addTimerTask(data, a)
+  begin(data, choice, 0)
   finish(data, 60000)
   expect(data.pending).toBeUndefined()
-  begin(data, { ...a, template: 't' }, 60000)
+  data.catalog[0].template = 't'
+  begin(data, activityFor(data, data.tasks[0]), 60000)
   finish(data, 120000)
   expect(data.timer).toBeUndefined()
   expect(data.pending?.version).toBe('v2')

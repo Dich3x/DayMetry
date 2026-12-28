@@ -1,3 +1,4 @@
+import { addTimerTask } from './testTask'
 import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { pomodoro, positionAt } from './pomodoro'
@@ -26,7 +27,7 @@ test('нельзя сохранить пустую последовательн�
   for (const steps of [[], [{ ...work, title: '  ' }], [{ ...work, minutes: 5 }]])
     expect(pomodoro.safeParse({ ...plan, steps }).success).toBe(false)
   const data = schema.parse({ days: [testDay], entries: [] })
-  switchTimer(data, item, 0)
+  switchTimer(data, addTimerTask(data, item), 0)
   data.timer!.step = { index: 6, startMs: 0 }
   expect(() => validate(data)).toThrow()
 })
@@ -51,7 +52,7 @@ test('переходы по времени останавливаются на �
     { title: 'Разминка', minutes: null, minMinutes: 5 },
     { title: 'Бег', minutes: null },
   ]
-  switchTimer(data, { ...item, pomodoro: { steps, repeats: 1 } }, 0)
+  switchTimer(data, addTimerTask(data, { ...item, pomodoro: { steps, repeats: 1 } }), 0)
   const timer = data.timer!
   expect(syncPomodoro(data, 7 * minute)).toContain('Разминка')
   expect(syncPomodoro(data, 7 * minute)).toBeUndefined()
@@ -77,7 +78,7 @@ test('поздний запуск после паузы закрывает се�
     fields: [makeField('Фокус')],
   }
   const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
-  switchTimer(data, { ...item, template: form.id }, 0)
+  switchTimer(data, addTimerTask(data, { ...item, template: form.id }), 0)
   const id = data.timer!.id
   advanceStep(data, id, 0, 20 * minute)
   togglePause(data, 22 * minute)
@@ -112,7 +113,7 @@ test('остановка на ночь учитывает более ранню�
         { date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' },
       ],
     })
-    switchTimer(data, { ...item, pomodoro: { ...plan, repeats } }, now)
+    switchTimer(data, addTimerTask(data, { ...item, pomodoro: { ...plan, repeats } }), now)
     autoEndDay(data, now + 300 * minute)
     expect(data.entries[0].duration).toBe(duration)
     expect(data.days[0].end).toBe('2026-03-05T23:00')

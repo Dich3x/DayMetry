@@ -37,6 +37,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
             const current = t.id === data.timer?.id
             const step = current ? timer.step : currentStep(t, Date.now())
             const running = current && !timer.paused
+            const available = timer.options.has(a.taskId ?? '')
             const start = new Date(timerStart(t))
             const seconds = current ? timer.seconds : Math.floor(elapsed(t, Date.now()) / 1000)
             const action = running ? 'Приостановить' : 'Продолжить'
@@ -61,22 +62,25 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                     {start.toTimeString().slice(0, 5)}
                     {a.subject && ' · ' + a.subject}
                   </small>
+                  {!available && <small>Запуск недоступен. Можно сохранить время.</small>}
                 </div>
                 <span className="text-[13px] font-medium tabular-nums sm:text-sm">
                   {step && <small>Всего</small>}
                   {timerClock(seconds)}
                 </span>
                 <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-                  <button
-                    className="link size-10 sm:w-32"
-                    title={action}
-                    aria-label={action + ' ' + a.title}
-                    disabled={timer.locked && !running}
-                    onClick={() => (running ? timer.pause() : timer.start(t.id))}
-                  >
-                    {running ? <Pause size={17} /> : <Play size={17} />}
-                    <span className="hidden sm:inline">{action}</span>
-                  </button>
+                  {(running || available) && (
+                    <button
+                      className="link size-10 sm:w-32"
+                      title={action}
+                      aria-label={action + ' ' + a.title}
+                      disabled={timer.locked && !running}
+                      onClick={() => (running ? timer.pause() : timer.start(t.id))}
+                    >
+                      {running ? <Pause size={17} /> : <Play size={17} />}
+                      <span className="hidden sm:inline">{action}</span>
+                    </button>
+                  )}
                   <button
                     className="link size-10 sm:w-auto"
                     title={stop}

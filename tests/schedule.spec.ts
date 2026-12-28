@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './day-setup'
 import { readFile } from 'node:fs/promises'
-import { createActivity } from './sessions'
+import { createTimerTask } from './sessions'
 
 async function saveSchedule(page: Page) {
   await page.getByRole('button', { name: 'Сохранить расписание' }).click()
@@ -21,7 +21,7 @@ test.describe('Часовой пояс расписания', () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.clock.setFixedTime(new Date('2026-05-08T21:15Z'))
-    await createActivity(page, 'Книга')
+    await createTimerTask(page, 'Книга')
     await page.goto('./#/settings')
     const zone = page.getByLabel('Часовой пояс', { exact: true })
     await expect(zone).toHaveValue('')
@@ -144,7 +144,7 @@ test('расписание напоминает в любой вкладке и 
 
 test('при открытии после отбоя таймер сохраняет только время до расписания', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 4, 8, 23, 55))
-  await createActivity(page, 'Книга')
+  await createTimerTask(page, 'Книга')
   await page.goto('./#/settings')
   await page.getByLabel('Автоматическое завершение дня', { exact: true }).fill('00:05')
   await saveSchedule(page)

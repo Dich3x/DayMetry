@@ -12,6 +12,7 @@ import {
   type Entry,
   type Journal,
   dueDayEnd,
+  pauseOutsideDay,
   elapsed,
   belowMinimum,
   currentStep,
@@ -26,13 +27,15 @@ import {
   finish,
   hasOpenDay,
   togglePause,
+  timerTasks,
+  parkUnavailableTimer,
   ask,
   hhmm,
   minutesOfDay,
   spans,
 } from '@/entities/journal'
 import { TaskLinks, applyLinks } from '@/features/link-tasks'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Survey, commitSurvey } from '@/features/check-in'
 import { Modal } from '@/shared/ui/Modal'
@@ -45,7 +48,18 @@ export function useTimer(data: Journal) {
   const [pendingAction, setAction] = useState<TimerAction>()
   const [completed, setCompleted] = useState<string>()
   const t = data.timer
+  const options = useMemo(() => timerTasks(data), [data])
   const locked = !hasOpenDay(data)
+  const unavailable = t && !options.has(t.activity.taskId ?? '')
+  useEffect(() => {
+    if (!unavailable) return
+    void update((d) => {
+      const now = Date.now()
+      if (dueDayEnd(d, now) !== undefined || d.timer?.id !== t.id) return
+      if (!hasOpenDay(d)) pauseOutsideDay(d, now)
+      parkUnavailableTimer(d, now)
+    })
+  }, [unavailable, t?.id])
   const seconds = t ? Math.floor(elapsed(t, now) / 1000) : 0
   const step = t && currentStep(t, now)
   const due = step ? step.index !== (t?.step?.index ?? 0) : t && !t.notified && reachedMaximum(t, now)
@@ -56,19 +70,22 @@ export function useTimer(data: Journal) {
     return () => clearInterval(id)
   }, [t])
   useEffect(() => {
-    if (locked || !due || dueDayEnd(data, Date.now()) !== undefined) return
+    if (unavailable || locked || !due || dueDayEnd(data, Date.now()) !== undefined) return
     let message: string | undefined
+    let completedTitle: string | undefined
     void update((d) => {
       const when = Date.now()
       if (!hasOpenDay(d) || !d.timer || d.timer.id !== t?.id || dueDayEnd(d, when) !== undefined) return
       if (d.timer.activity.pomodoro) {
+        const title = d.timer.activity.title
         message = syncPomodoro(d, when)
+        if (!d.timer) completedTitle = title
       } else if (!d.timer.notified && reachedMaximum(d.timer, when)) {
         d.timer.notified = true
         message = 'Пора остановиться. Таймер продолжает идти.'
       }
     }).then(async () => {
-      if (message && step?.complete) setCompleted(t?.activity.title)
+      if (completedTitle) setCompleted(completedTitle)
       if (
         message &&
         'Notification' in window &&
@@ -83,17 +100,18 @@ export function useTimer(data: Journal) {
         }
       }
     })
-  }, [locked, due, step?.index, t?.id])
+  }, [unavailable, locked, due, step?.index, t?.id])
   useEffect(() => {
     if (!t || locked) select(false)
     else setCompleted(undefined)
-  }, [t, locked])
+  }, [t?.id, locked])
   function start(target: Activity | string) {
     if (locked || data.pending) return
     const item =
       unfinished(data).find((s) => matchesTimer(s, target))?.activity ??
       (typeof target === 'string' ? undefined : target)
-    const timed = item?.minutes || item?.pomodoro?.steps.some((s) => s.minutes !== null)
+    if (!item?.taskId || !options.has(item.taskId)) return
+    const timed = item.minutes || item.pomodoro?.steps.some((s) => s.minutes !== null)
     if (timed && 'Notification' in window && Notification.permission === 'default')
       void Notification.requestPermission()
     void update((d) => {
@@ -144,6 +162,7 @@ export function useTimer(data: Journal) {
   const stop = () => t && end(t.id)
   return {
     locked,
+    options,
     seconds,
     step,
     completed,
@@ -218,7 +237,7 @@ export function FinishForm({ data }: { data: Journal }) {
         <small>Таймер «{data.timer.activity.title}» продолжает идти.</small>
       )}
       {!!p.queue?.length && <small>Опросов после этого — {p.queue.length}</small>}
-      {p.next && (
+      {p.next?.taskId && timerTasks(data).has(p.next.taskId) && (
         <div>
           После опроса — {p.next.title}{' '}
           <button

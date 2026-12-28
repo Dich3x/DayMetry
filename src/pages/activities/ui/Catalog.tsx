@@ -1,10 +1,8 @@
 import {
   VisibilityActions,
   completeData,
-  task,
   removeActivity,
   sameActivity,
-  hasOpenDay,
   unfinished,
   memberships,
   matchesGroups,
@@ -23,10 +21,10 @@ import { toggleOption } from '@/shared/ui/MultiSelect'
 import { readAppearance } from '@/shared/lib/appearance'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Pencil, Play } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { SymbolIcon } from '@/widgets/dashboard'
 
-export default function Catalog({ data, start }: { data: Journal; start: (a: Activity) => void }) {
+export default function Catalog({ data }: { data: Journal }) {
   const [params, setParams] = useSearchParams()
   const [draft, set] = useState<Activity>()
   const editing = useEditing()
@@ -90,13 +88,11 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
             extraGroups: additional
               .filter((id) => group && id !== group && groups[id])
               .map((id) => ({ id, name: groups[id].name })),
-            importance: task.shape.importance.parse(fd.get('importance')),
             title,
             group,
             subject: String(fd.get('subject')),
             groupName: groups[group]?.name,
             groupColor: groups[group]?.color,
-            rest: fd.has('rest'),
             ...readTimeLimits(fd),
             template: template || undefined,
           }
@@ -173,18 +169,6 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
           value={{ ...draft, color: draft?.color ?? all[primary]?.color }}
           fallback="Sun"
         />
-        <label className="choice">
-          <input type="checkbox" name="rest" defaultChecked={draft?.rest} />
-          Считать отдыхом при подборе рекомендаций
-        </label>
-        <label>
-          Важность среди всех занятий
-          <select name="importance" defaultValue={draft?.importance ?? 'P1'}>
-            {task.shape.importance.options.map((i) => (
-              <option key={i}>{i}</option>
-            ))}
-          </select>
-        </label>
         <label>
           Направление
           <input name="subject" defaultValue={draft?.subject} />
@@ -312,17 +296,6 @@ export default function Catalog({ data, start }: { data: Journal; start: (a: Act
                 <Pencil />
               </button>
             )}
-            <button
-              className="round"
-              aria-label={
-                (unfinished(data).some((t) => sameActivity(t.activity, a)) ? 'Продолжить ' : 'Начать ') +
-                a.title
-              }
-              onClick={() => start(a)}
-              disabled={!hasOpenDay(data)}
-            >
-              <Play />
-            </button>
           </div>
         ))}
       </div>

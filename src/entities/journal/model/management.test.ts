@@ -10,7 +10,14 @@ import { completeTask, taskSurvey } from './taskCompletion'
 import { completionConflict, requiredWork } from './requiredTasks'
 import { reopenTask, taskHistory } from './taskHistory'
 import { changeProjectState, saveProject } from './projects'
-import { activityFor, removeTask, blocked, draftTaskCopy, recordedTaskTimes, taskError } from './tasks'
+import {
+  activityFor,
+  removeTask,
+  timerTasks,
+  draftTaskCopy,
+  recordedTaskTimes,
+  taskError,
+} from './tasks'
 
 const set = {
   id: 'm',
@@ -107,7 +114,8 @@ function diary() {
 
 test('изменение и удаление групп сохраняет снимки и переносит основную группу', () => {
   const d = diary()
-  begin(d, structuredClone(d.catalog[0]), 1)
+  d.tasks[1].dependencies = []
+  begin(d, activityFor(d, d.tasks[1]), 1)
   saveGroup(d, 'study', { name: 'Курс', color: '#223344' })
   expect(d.catalog[0].extraGroups?.[0].name).toBe('Курс')
   removeGroup(d, 'work')
@@ -117,7 +125,7 @@ test('изменение и удаление групп сохраняет сн�
     groupColor: '#223344',
     extraGroups: [],
   })
-  expect(d.timer?.activity).toEqual(d.catalog[0])
+  expect(d.timer?.activity).toEqual(activityFor(d, d.tasks[1]))
   expect(d.goals.map((g) => g.id)).toEqual(['activity'])
   removeGroup(d, 'study')
   expect(d.catalog[0].group).toBe('')
@@ -135,7 +143,8 @@ test('удаление дополнительной группы не меняе
 test('удалённый набор не возвращается из прежних версий. История и открытый опрос сохраняются', () => {
   const d = diary()
   d.signals.focus = measurements(d)[0].key
-  begin(d, structuredClone(d.catalog[0]), 1)
+  d.tasks[1].dependencies = []
+  begin(d, activityFor(d, d.tasks[1]), 1)
   finish(d, 60001)
   d.pending!.next = structuredClone(d.catalog[0])
   removeTemplate(d, 'm')
@@ -180,15 +189,16 @@ test('удаление занятия затрагивает его планы �
 test('запуск задачи меняет только её статус, а остановка таймера сохраняет его', () => {
   const d = diary()
   const [parent, child] = d.tasks
+  child.parent = ''
   const item = activityFor(d, parent)
   expect(parent.status).toBe('В планах')
   begin(d, d.catalog[0], 0)
-  begin(d, item, 0)
+  begin(d, activityFor(d, child), 0)
   expect(parent.status).toBe('В планах')
   switchTimer(d, item, 60000)
   expect(parent.status).toBe('В работе')
   expect(child.status).toBe('В планах')
-  expect(blocked(d, child)).toBe(true)
+  expect(timerTasks(d).has(child.id)).toBe(false)
   finish(d, 120000)
   expect(parent.status).toBe('В работе')
   expect(validate(JSON.parse(JSON.stringify(d))).tasks[0].status).toBe('В работе')
@@ -199,7 +209,8 @@ test('первая работа переводит проект в работу,
   d.projects[0].state = 'Не начат'
   const [parent, child] = d.tasks
   expect(validate(d).projects[0].state).toBe('Не начат')
-  expect(blocked(d, parent)).toBe(false)
+  child.parent = ''
+  expect(timerTasks(d).has(parent.id)).toBe(true)
   begin(d, activityFor(d, parent), 1000)
   expect(validate(d).projects[0].state).toBe('Активен')
   completeTask(d, parent.id, { at: 61000, timer: d.timer })
@@ -232,13 +243,14 @@ test('ручные записи и вложенные задачи начина�
   const d = diary()
   const p = d.projects[0]
   d.tasks[1].project = ''
+  d.tasks[1].dependencies = []
   d.entries[0].links = { child: 'В работе' }
   p.state = 'Не начат'
   expect(validate(d).projects[0].state).toBe('Активен')
   for (const state of ['Активен', 'Пауза', 'Завершён'] as const) {
     p.state = state
     expect(validate(d).projects[0].state).toBe(state)
-    expect(blocked(d, d.tasks[0])).toBe(state !== 'Активен')
+    expect(timerTasks(d).has('child')).toBe(state === 'Активен')
   }
 })
 
@@ -261,7 +273,7 @@ test('обязательная подзадача внутри опционал�
   const done = { ...d.projects[0], state: 'Завершён' as const }
   expect(saveProject(d, done)).toContain('Источники')
   expect(d.projects[0].state).toBe('Активен')
-  begin(d, activityFor(d, parent), 0)
+  parent.status = 'В работе'
   const before = structuredClone(d)
   const answer = { ...d.observations[0], id: 'result', version: 'v2' }
   expect(completeTask(d, parent.id, { at: 60000, timer: d.timer, answer })).toContain('Источники')
@@ -287,6 +299,7 @@ test('отмена завершения обнуляет все дни, заме
   const d = diary()
   const [task, other] = d.tasks
   const original = structuredClone(d)
+  other.parent = ''
   begin(d, activityFor(d, task), 0)
   closeDayTimers(d, 120000)
   switchTimer(d, d.pausedTimers[0].id, 86400000)
@@ -296,6 +309,7 @@ test('отмена завершения обнуляет все дни, заме
     answer: { ...d.observations[0], id: 'result', version: 'v2' },
   })
   expect(recordedTaskTimes(d.entries).get(task.id)).toBe(180000)
+  other.parent = task.id
   d.observations.push(
     { ...d.observations[0], id: 'old', session: d.entries[1].id },
     { ...d.observations[0], id: 'without-time', taskId: task.id },
@@ -314,7 +328,7 @@ test('отмена завершения обнуляет все дни, заме
   expect(restored.tasks[0]).toEqual(original.tasks[0])
   expect(restored.tasks[1].parent).toBe(task.id)
   expect(restored.timer).toEqual(timer)
-  expect(blocked(restored, restored.tasks[1])).toBe(true)
+  expect(timerTasks(restored).has('child')).toBe(false)
 })
 
 test('отмена сохраняет общие записи, чужие замеры и одноимённые задачи', () => {
@@ -405,6 +419,7 @@ test('копии сохраняют старые статусы, новые ко
 
 test('завершение после отбоя использует прошлую запись ровно один раз и сохраняет метрики', () => {
   const d = diary()
+  d.tasks[1].parent = ''
   begin(d, activityFor(d, d.tasks[0]), 0)
   closeDayTimers(d, 120000)
   const session = d.entries.at(-1)!
@@ -431,6 +446,7 @@ test('завершение после отбоя использует прошл
 
 test('смена интервала или набора во второй вкладке не завершает задачу по старой форме', () => {
   const d = diary()
+  d.tasks[1].parent = ''
   begin(d, activityFor(d, d.tasks[0]), 0)
   const timer = structuredClone(d.timer)
   const answer = { ...d.observations[0], id: 'result', version: 'v2' }
@@ -446,6 +462,29 @@ test('смена интервала или набора во второй вкл
   ])
   expect(d.observations).toHaveLength(1)
   expect(d.entries).toHaveLength(1)
+})
+
+test('унаследованный опрос доступен новой сессии, старый таймер без опроса сохраняет свои настройки', () => {
+  const d = diary()
+  const [parent, child] = d.tasks
+  child.dependencies = []
+  child.activity = ''
+  child.project = ''
+  parent.activity = ''
+  parent.project = ''
+  begin(d, activityFor(d, child), 0)
+  expect(d.timer?.activity.group).toBe('')
+  togglePause(d, 60000)
+  parent.project = 'project'
+  expect(taskSurvey(d, child)?.form.version).toBe('v2')
+  expect(taskSurvey(d, child, d.timer)).toBeUndefined()
+  finish(d, 120000)
+  expect(d.pending).toBeUndefined()
+  expect(d.entries.at(-1)?.activity.group).toBe('')
+  begin(d, activityFor(d, child), 180000)
+  expect(d.timer?.activity.extraGroups).toEqual(activity.extraGroups)
+  finish(d, 240000)
+  expect(d.pending?.version).toBe('v2')
 })
 
 test('опрос берётся из занятия проекта, а посторонние и архивные наборы не включают опрос', () => {
@@ -465,6 +504,7 @@ test('опрос берётся из занятия проекта, а пост�
 
 test('завершение без метрик сохраняет интервалы без паузы и блокирует повторный запуск из плана', () => {
   const d = diary()
+  d.tasks[1].parent = ''
   const item = activityFor(d, d.tasks[0])
   begin(d, item, 0)
   togglePause(d, 60000)
@@ -482,9 +522,9 @@ test('завершение без метрик сохраняет интерва
   expect(d.observations).toHaveLength(1)
   begin(d, item, 601000)
   expect(d.timer).toBeUndefined()
-  begin(d, d.catalog[0], 602000)
+  begin(d, activityFor(d, d.tasks[1]), 602000)
   switchTimer(d, item, 603000)
-  expect(d.timer?.activity.title).toBe('Код')
+  expect(d.timer?.activity.taskId).toBe('child')
   expect(d.pausedTimers).toHaveLength(0)
 })
 
@@ -508,15 +548,20 @@ test('архив учитывает работу по прямой записи 
   expect(validate(d).tasks.map((t) => t.status)).toEqual(['Готово', 'В планах'])
 })
 
-test('удаление задачи не блокирует подзадачи и не прерывает таймер', () => {
+test('удаление задачи освобождает подзадачи и сохраняет время старой сессии', () => {
   const d = diary()
-  begin(d, { ...d.catalog[0], taskId: 't' }, 1)
+  d.timer = {
+    id: 'legacy',
+    activity: activityFor(d, d.tasks[0]),
+    intervals: [[1, null]],
+    notified: false,
+  }
   d.entries[0].links = { t: 'Готово', child: 'В работе' }
   d.entries[0].activity.taskId = 't'
   removeTask(d, 't')
   expect(d.tasks).toHaveLength(1)
   expect(d.tasks[0]).toMatchObject({ id: 'child', parent: '', dependencies: [] })
-  expect(blocked(d, d.tasks[0])).toBe(false)
+  expect(timerTasks(d).has('child')).toBe(true)
   expect(d.plans.map((p) => p.id)).toEqual(['p', 'habit'])
   expect(d.entries[0].links).toEqual({ child: 'В работе' })
   expect(d.entries[0].activity.taskId).toBeUndefined()

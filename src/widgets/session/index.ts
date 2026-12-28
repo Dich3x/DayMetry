@@ -1,3 +1,3 @@
 export * from './ui/Sessions'
-export { Switcher } from './ui/Switcher'
+export { TaskPicker } from './ui/TaskPicker'
 export { Unfinished } from './ui/Unfinished'

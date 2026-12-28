@@ -1,6 +1,6 @@
 import { openDay } from './day-setup'
 import { expect, test, type Page } from '@playwright/test'
-import { createActivity } from './sessions'
+import { createTimerTask, switchTask } from './sessions'
 
 async function at(page: Page, minutes: number) {
   await page.clock.setFixedTime(new Date(2026, 6, 4, 10, minutes))
@@ -21,12 +21,10 @@ async function save(page: Page) {
   await expect(page.getByText('+ Задача')).toBeVisible()
 }
 
-test('рабочий блок, минимум, смена занятия и три круга с автоматическим окончанием', async ({
-  page,
-}) => {
+test('рабочий блок, минимум, смена задачи и три круга с автоматическим окончанием', async ({ page }) => {
   await at(page, 0)
   await openDay(page)
-  await createActivity(page, 'Книга')
+  await createTimerTask(page, 'Книга')
   await newTask(page, 'Разработка')
   await page.getByLabel('Помодоро').check()
   await expect(step(page, 1).getByLabel('Минимум, мин')).toHaveValue('15')
@@ -51,8 +49,7 @@ test('рабочий блок, минимум, смена занятия и тр
   await dialog.getByText('Перейти дальше').click()
   await expect(hero.locator('h2')).toHaveText('Отдых')
   await at(page, 12)
-  await page.getByText('Сменить занятие').click()
-  await dialog.getByText('Книга').click()
+  await switchTask(page, 'Книга')
   await expect(page.locator('.hero h2')).toHaveText('Книга')
   await at(page, 40)
   await page.reload()
@@ -138,38 +135,26 @@ test('разминка, упражнения без времени и два о�
   await expect(page.locator('button.entry').filter({ hasText: 'Тренировка' })).toContainText('28 мин')
 })
 
-test('существующая подзадача в двух шагах, переименование и последний шаг вручную', async ({ page }) => {
-  await at(page, 0)
+test('помодоро и подзадачи исключают друг друга, обычные шаги остаются доступны', async ({ page }) => {
   await openDay(page)
   await newTask(page, 'Учёба')
   await save(page)
-  await newTask(page, 'Задача')
+  await newTask(page, 'Математика')
   await page.getByLabel('Родительская задача').selectOption({ label: 'Учёба' })
-  await page.getByLabel('Режим времени').selectOption({ label: 'Без времени' })
-  await save(page)
-  await page.getByText('Учёба', { exact: true }).click()
   await page.getByLabel('Помодоро').check()
-  await expect(step(page, 1)).toContainText('Задача')
-  await page.getByLabel('Добавить подзадачу').selectOption({ label: 'Задача' })
-  await step(page, 1).getByLabel('Режим времени').selectOption({ label: 'Точное' })
-  await step(page, 1).getByLabel('Длительность, мин').fill('1')
-  await page.getByLabel('Количество повторений').fill('1')
+  await expect(page.getByLabel('Добавить подзадачу')).toHaveCount(0)
   await save(page)
-  await page.locator('.entry b').filter({ hasText: 'Задача' }).click()
-  await page.getByLabel('Название задачи').fill('Математика')
-  await save(page)
-  await page.reload()
-  await page.getByLabel('Начать Учёба').click()
-  const hero = page.locator('.hero')
-  await expect(hero.locator('h2')).toHaveText('Математика')
-  await at(page, 1)
-  await expect(hero).toContainText('Последний шаг')
-  await expect(hero).toContainText('Без времени')
-  await at(page, 7)
-  await hero.getByText('Завершить').click()
-  await expect(page.locator('button.entry').filter({ hasText: 'Учёба' })).toContainText('7 мин')
-  await page.goto('./#/tasks')
-  await expect(page.getByLabel('Завершить досрочно Математика')).toBeEnabled()
+  await expect(page.getByLabel('Начать Учёба')).toHaveCount(0)
+  await page.locator('.entry b').filter({ hasText: 'Учёба' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Помодоро' })).toBeDisabled()
+  await page.getByText('Отмена', { exact: true }).click()
+  await newTask(page, 'Пример')
+  await expect(
+    page.locator('select[name=parent] option').filter({ hasText: 'Математика — включено помодоро' }),
+  ).toBeDisabled()
+  await page.getByText('Отмена', { exact: true }).click()
+  await page.getByLabel('Начать Математика').click()
+  await expect(page.getByRole('region', { name: 'Помодоро' })).toContainText('Рабочий блок')
 })
 
 test('смена шага закрывает старое предупреждение, две вкладки сохраняют один результат', async ({

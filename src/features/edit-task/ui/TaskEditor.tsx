@@ -2,9 +2,13 @@ import { useState } from 'react'
 import {
   VisibilityActions,
   completeData,
+  groupOf,
   task,
+  taskActivity,
   taskRequirement,
   taskError,
+  parentRestriction,
+  parentConflict,
   completionConflict,
   taskStatusLabels,
   today,
@@ -57,7 +61,12 @@ export function TaskEditor({
   project?: string
   close: (saved?: boolean) => void
 }) {
+  const [parentId, setParent] = useState(t?.parent ?? '')
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
+  const [activity, setActivity] = useState(t?.activity ?? '')
+  const inherited = taskActivity(data, { parent: parentId, project: projectId, activity: '' })
+  const source = parentId ? 'От родителя' : projectId ? 'Из проекта' : ''
+  const selected = activity ? data.catalog.find((a) => a.title === activity) : inherited
   const [repeat, setRepeat] = useState(t?.repeat)
   const locked = copy || t?.status === 'Готово'
   const hasWork = t && workedTaskIds(completeData(data)).has(t.id)
@@ -79,6 +88,7 @@ export function TaskEditor({
           return warn('Выберите хотя бы один день недели для повторов.')
         const result = task.safeParse({
           ...fields,
+          parent: parentId,
           private: fd.has('private'),
           ...readAppearance(fd),
           id: t?.id ?? crypto.randomUUID(),
@@ -114,7 +124,7 @@ export function TaskEditor({
           reason = taskError(d.tasks, item)
           if (reason) return
           const tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
-          reason = completionConflict(d, { projects: d.projects, tasks })
+          reason = parentConflict(d, tasks) ?? completionConflict(d, { projects: d.projects, tasks })
           if (reason) return
           d.tasks = tasks
           updateSubtaskSteps(d.tasks, item.id, item)
@@ -149,16 +159,35 @@ export function TaskEditor({
         </select>
       </label>
       <label>
+        Родительская задача
+        <select name="parent" value={parentId} onChange={(e) => setParent(e.target.value)}>
+          <option value="">Без родителя</option>
+          {data.tasks
+            .filter((x) => x.id !== t?.id)
+            .map((x) => {
+              const reason = parentRestriction(data, x)
+              return (
+                <option key={x.id} value={x.id} disabled={!!reason}>
+                  {x.title}
+                  {reason && ' — ' + reason}
+                </option>
+              )
+            })}
+        </select>
+      </label>
+      <label>
         Занятие
-        <select name="activity" defaultValue={t?.activity}>
+        <select name="activity" value={activity} onChange={(e) => setActivity(e.target.value)}>
           <option value="">
-            {data.projects.find((p) => p.id === projectId)?.activity || 'Без занятия'}
+            {source && source + ' · '}
+            {inherited?.title || 'Без занятия'}
           </option>
           {data.catalog.map((a) => (
             <option key={a.title}>{a.title}</option>
           ))}
         </select>
       </label>
+      {selected && <small>Группа · {groupOf(selected).name}</small>}
       <label className="choice">
         <input type="checkbox" name="private" defaultChecked={t ? !!t.private : data.defaultPrivate} />
         Приватная задача
@@ -170,19 +199,6 @@ export function TaskEditor({
         <select name="mode" defaultValue={t?.mode ?? 'S'}>
           <option value="S">S — самостоятельно</option>
           <option value="AI">AI — делегировать нейросети</option>
-        </select>
-      </label>
-      <label>
-        Родительская задача
-        <select name="parent" defaultValue={t?.parent}>
-          <option value="">Без родителя</option>
-          {data.tasks
-            .filter((x) => x.id !== t?.id)
-            .map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.title}
-              </option>
-            ))}
         </select>
       </label>
       <div className="fields">
@@ -213,7 +229,7 @@ export function TaskEditor({
         </label>
         <Select
           name="importance"
-          label="Важность среди всех занятий"
+          label="Важность задачи"
           values={task.shape.importance.options}
           selected={t?.importance || 'P1'}
         />
@@ -248,7 +264,14 @@ export function TaskEditor({
         {data.signals.energy && (
           <label>
             Энергия, 0–10
-            <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
+            <input
+              type="number"
+              required
+              name="energy"
+              min={0}
+              max={10}
+              defaultValue={t?.energy ?? 5}
+            />
           </label>
         )}
         {data.signals.focus && (
@@ -270,7 +293,10 @@ export function TaskEditor({
           warn('')
         }}
       />
-      <PomodoroFields task={t} tasks={data.tasks} />
+      <PomodoroFields
+        task={t}
+        hasChildren={!!t && completeData(data).tasks.some((x) => x.parent === t.id)}
+      />
       <details>
         <summary>Зависимости и поля Notion</summary>
         <div className="stack my-3">

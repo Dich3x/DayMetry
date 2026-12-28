@@ -1,3 +1,4 @@
+import { addTimerTask, testTask } from './testTask'
 import { testDay } from './testDay'
 import { expect, test } from 'vitest'
 import { validate, schema, type Activity } from './schema'
@@ -11,6 +12,7 @@ import {
   hasUnfinishedActivities,
   togglePause,
   reachedMaximum,
+  parkUnavailableTimer,
   switchTimer,
   timerStart,
   unfinished,
@@ -35,25 +37,26 @@ const form = {
 }
 
 test('без открытого дня заблокированы запуск, смена, возобновление и отложенный старт', () => {
-  const task = { ...a, taskId: 'one' }
   const data = schema.parse({ entries: [] })
+  const task = addTimerTask(data, a, 'one')
+  const walk = addTimerTask(data, b)
   expect(hasOpenDay(data)).toBe(false)
   expect(canStartDay(data)).toBe(true)
   begin(data, task, 0)
-  switchTimer(data, a, 0)
+  switchTimer(data, walk, 0)
   expect(unfinished(data)).toHaveLength(0)
   data.days.push({ ...testDay })
   begin(data, task, 0)
-  switchTimer(data, b, minute)
+  switchTimer(data, walk, minute)
   togglePause(data, 2 * minute)
   const id = data.pausedTimers[0].id
   data.days[0].end = '1970-01-01T00:02'
   const before = structuredClone(data)
   togglePause(data, 3 * minute)
-  switchTimer(data, b, 3 * minute)
+  switchTimer(data, walk, 3 * minute)
   switchTimer(data, task, 3 * minute)
   switchTimer(data, id, 3 * minute)
-  data.pending = { id: 'legacy', version: 'v', next: a }
+  data.pending = { id: 'legacy', version: 'v', next: task }
   advanceSurvey(data, 3 * minute)
   expect(data).toEqual(before)
   data.days.push({ ...testDay, date: '1970-01-02', woke: '1970-01-02T00:00' })
@@ -90,7 +93,7 @@ test('таймер старого дневника без дня останав�
 test('перенос задачи сохраняет точное время, минимум и максимум без повторного учёта дней', () => {
   const task = { ...a, taskId: 'one', minMinutes: 10, minutes: 20, template: 'm' }
   const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
-  switchTimer(data, task, 0)
+  switchTimer(data, addTimerTask(data, task), 0)
   const id = data.timer!.id
   togglePause(data, 4 * minute)
   togglePause(data, 9 * minute)
@@ -129,10 +132,16 @@ test('автоотбой закрывает занятие и оставляет
     templates: [form],
     days: [{ date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' }],
   })
-  switchTimer(data, { ...a, taskId: 'one', template: 'm' }, now)
+  switchTimer(data, addTimerTask(data, { ...a, template: 'm' }, 'one'), now)
   const id = data.timer!.id
-  switchTimer(data, b, now + 5 * minute)
-  switchTimer(data, { ...a, taskId: 'two' }, now + 25 * minute)
+  togglePause(data, now + 5 * minute)
+  switchTimer(data, addTimerTask(data, a, 'two'), now + 25 * minute)
+  data.pausedTimers.unshift({
+    id: 'legacy',
+    activity: b,
+    intervals: [[now + 5 * minute, now + 25 * minute]],
+    notified: false,
+  })
   expect(hasUnfinishedActivities(data)).toBe(true)
   autoEndDay(data, now + 15 * 60 * minute)
   expect(hasUnfinishedActivities(data)).toBe(false)
@@ -149,7 +158,7 @@ test('автоотбой закрывает занятие и оставляет
 
 test('отбой сразу после запуска не добавляет минуту, пустые интервалы разрешены только на паузе с переносом', () => {
   const data = schema.parse({ days: [testDay], entries: [] })
-  switchTimer(data, { ...a, taskId: 'one' }, minute)
+  switchTimer(data, addTimerTask(data, a, 'one'), minute)
   closeDayTimers(data, minute)
   const [parked] = validate(data).pausedTimers
   expect(data.entries).toHaveLength(0)
@@ -167,7 +176,7 @@ test('итог задачи учитывает ручные записи, каж
     ],
   })
   const task = { ...a, taskId: 'one' }
-  switchTimer(data, task, 0)
+  switchTimer(data, addTimerTask(data, task), 0)
   finish(data, minute + 500)
   switchTimer(data, task, 30 * minute)
   finish(data, 32 * minute)
@@ -181,12 +190,14 @@ test('итог задачи учитывает ручные записи, каж
 
 test('при переключениях идёт только выбранный таймер, рабочие интервалы суммируются', () => {
   const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
-  switchTimer(data, { ...a, template: 'm' }, 0)
+  const first = addTimerTask(data, { ...a, template: 'm' })
+  const second = addTimerTask(data, b)
+  switchTimer(data, first, 0)
   data.timer!.notified = true
   const key = data.timer!.id
-  switchTimer(data, b, 5 * minute)
+  switchTimer(data, second, 5 * minute)
   const walk = data.timer!.id
-  switchTimer(data, b, 7 * minute)
+  switchTimer(data, second, 7 * minute)
   expect(data.timer!.id).toBe(walk)
   expect(data.pending).toBeUndefined()
   expect(data.entries).toHaveLength(0)
@@ -194,8 +205,8 @@ test('при переключениях идёт только выбранный
   const restored = validate(JSON.parse(JSON.stringify(data)))
   switchTimer(restored, key, 10 * minute)
   expect(restored.timer).toMatchObject({ id: key, notified: true })
-  switchTimer(restored, b, 15 * minute)
-  switchTimer(restored, a, 17 * minute)
+  switchTimer(restored, second, 15 * minute)
+  switchTimer(restored, first, 17 * minute)
   expect(unfinished(restored)).toHaveLength(2)
   finish(restored, 20 * minute, walk)
   finish(restored, 20 * minute, walk)
@@ -210,13 +221,15 @@ test('при переключениях идёт только выбранный
 
 test('уже поставленный на паузу таймер не получает второго интервала при смене', () => {
   const data = schema.parse({ days: [testDay], entries: [] })
-  switchTimer(data, a, 0)
+  const first = addTimerTask(data, a)
+  const second = addTimerTask(data, b)
+  switchTimer(data, first, 0)
   togglePause(data, minute)
-  switchTimer(data, b, 10 * minute)
+  switchTimer(data, second, 10 * minute)
   expect(data.pausedTimers[0].intervals).toEqual([[0, minute]])
   switchTimer(data, 'stale-id', 11 * minute)
   expect(data.timer?.activity.title).toBe(b.title)
-  switchTimer(data, a, 12 * minute)
+  switchTimer(data, first, 12 * minute)
   expect(elapsed(data.timer!, 13 * minute)).toBe(2 * minute)
 })
 
@@ -227,22 +240,23 @@ test('одноимённые задачи и занятие различаютс
     templates: [form],
     customGroups: { home: { name: 'Дом', color: '#123456' } },
   })
-  switchTimer(data, { ...a, taskId: 'one', template: 'm' }, 0)
+  switchTimer(data, addTimerTask(data, { ...a, template: 'm' }, 'one'), 0)
   const key = data.timer!.id
-  switchTimer(data, { ...a, taskId: 'two' }, minute)
+  switchTimer(data, addTimerTask(data, a, 'two'), minute)
   switchTimer(data, { ...a }, 2 * minute)
-  expect(unfinished(data)).toHaveLength(3)
+  expect(unfinished(data)).toHaveLength(2)
   removeTemplate(data, 'm')
   removeTask(data, 'one')
   removeGroup(data, 'home')
   switchTimer(data, key, 10 * minute)
-  expect(data.timer!.activity).toMatchObject({ group: '' })
-  expect(data.timer!.activity.taskId).toBeUndefined()
-  expect(data.timer!.activity.template).toBeUndefined()
-  expect(data.timer!.intervals).toEqual([
-    [0, minute],
-    [10 * minute, null],
-  ])
+  expect(data.timer!.activity.taskId).toBe('two')
+  const detached = data.pausedTimers[0]
+  expect(detached.activity).toMatchObject({ group: '' })
+  expect(detached.activity.taskId).toBeUndefined()
+  expect(detached.activity.template).toBeUndefined()
+  expect(detached.intervals).toEqual([[0, minute]])
+  finish(data, 10 * minute, key)
+  expect(data.entries[0].duration).toBe(1)
 })
 
 test('старый таймер сохраняет идентификатор, копия с открытым интервалом на паузе отклоняется', () => {
@@ -254,18 +268,22 @@ test('старый таймер сохраняет идентификатор, �
   const data = validate(old)
   expect(data.timer?.id).toBe(validate(old).timer?.id)
   expect(data.pausedTimers).toEqual([])
-  switchTimer(data, b, minute)
+  switchTimer(data, addTimerTask(data, b), minute)
   expect(() => validate({ ...data, pausedTimers: [data.timer] })).toThrow()
   expect(() =>
     validate({ ...data, pausedTimers: [...data.pausedTimers, ...data.pausedTimers] }),
   ).toThrow()
 })
 
-test('запланированный в прежней версии запуск после опроса сохраняется', () => {
+test('после опроса доступен отложенный запуск только существующей конечной задачи', () => {
   const data = schema.parse({ days: [testDay], entries: [], templates: [form] })
-  switchTimer(data, { ...a, template: 'm' }, 0)
+  switchTimer(data, addTimerTask(data, { ...a, template: 'm' }), 0)
   finish(data, minute)
-  const legacy = validate({ ...data, pending: { ...data.pending, next: b } })
+  const walk = addTimerTask(data, b)
+  const invalid = validate({ ...data, pending: { ...data.pending, next: b } })
+  advanceSurvey(invalid, 2 * minute)
+  expect(invalid.timer).toBeUndefined()
+  const legacy = validate({ ...data, pending: { ...data.pending, next: walk } })
   advanceSurvey(legacy, 2 * minute)
   expect(legacy.timer?.activity.title).toBe(b.title)
   expect(legacy.timer?.intervals).toEqual([[2 * minute, null]])
@@ -281,9 +299,27 @@ test('автоотбой закрывает все занятия, сохран�
     days: [{ date: '2026-03-05', woke: '2026-03-05T08:30', end: '', bed: '', asleep: '', zone: 'UTC' }],
     templates: [form],
   })
-  switchTimer(data, { ...a, template: 'm' }, now)
-  switchTimer(data, { ...b, minMinutes: 30, minutes: null, template: 'm' }, now + 5 * minute)
-  switchTimer(data, { ...a, title: 'Отдых', minMinutes: 45, template: 'm' }, now + 20 * minute)
+  // Only journals written before task-only timers could store this combination.
+  data.timer = {
+    id: 'rest',
+    activity: { ...a, title: 'Отдых', minMinutes: 45, template: 'm' },
+    intervals: [[now + 20 * minute, null]],
+    notified: false,
+  }
+  data.pausedTimers = [
+    {
+      id: 'walk',
+      activity: { ...b, minMinutes: 30, minutes: null, template: 'm' },
+      intervals: [[now + 5 * minute, now + 20 * minute]],
+      notified: false,
+    },
+    {
+      id: 'book',
+      activity: { ...a, template: 'm' },
+      intervals: [[now, now + 5 * minute]],
+      notified: false,
+    },
+  ]
   finish(data, now + 25 * minute, data.pausedTimers[1].id)
   const first = data.pending!.id
   autoEndDay(data, now + 90 * minute)
@@ -300,4 +336,41 @@ test('автоотбой закрывает все занятия, сохран�
   }
   expect(restored.pending).toBeUndefined()
   expect(restored.timer).toBeUndefined()
+})
+
+test('занятия, удалённые задачи и родители не запускаются и не вытесняют текущий таймер', () => {
+  const d = schema.parse({ entries: [], days: [testDay] })
+  const parent = addTimerTask(d, a, 'parent')
+  const other = addTimerTask(d, b)
+  d.tasks.push({ ...testTask('child'), parent: 'parent', hidden: true, status: 'Готово' })
+  const invalid = [a, parent, { ...b, taskId: 'missing' }]
+  for (const target of invalid) {
+    begin(d, target, 0)
+    switchTimer(d, target, 0)
+    expect(d.timer).toBeUndefined()
+  }
+  begin(d, other, 100)
+  const before = structuredClone(d)
+  for (const target of invalid) switchTimer(d, target, minute)
+  expect(d).toEqual(before)
+})
+
+test('появление подзадачи и старое занятие допускают только сохранение времени', () => {
+  for (const legacy of [true, false]) {
+    const d = schema.parse({ entries: [], days: [testDay] })
+    const target = addTimerTask(d, a, 'parent')
+    begin(d, target, 0)
+    if (legacy) delete d.timer!.activity.taskId
+    else d.tasks.push({ ...testTask('child'), parent: 'parent' })
+    const id = d.timer!.id
+    togglePause(d, minute)
+    togglePause(d, 2 * minute)
+    parkUnavailableTimer(d, 3 * minute)
+    switchTimer(d, id, 4 * minute)
+    expect(d.timer).toBeUndefined()
+    expect(d.pausedTimers[0].intervals).toEqual([[0, minute]])
+    finish(d, 5 * minute, id)
+    expect(d.entries[0].duration).toBe(1)
+    expect(unfinished(d)).toHaveLength(0)
+  }
 })

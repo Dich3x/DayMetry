@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { completionConflict, update, type Journal } from '@/entities/journal'
+import { parentConflict, completionConflict, update, type Journal } from '@/entities/journal'
 import { planSync, applySync, planning, type Preview } from '../api/notion'
 
 export function NotionPanel({ server, data }: { server: string; data: Journal }) {
@@ -21,7 +21,7 @@ export function NotionPanel({ server, data }: { server: string; data: Journal })
         if (!preview.changes.length) message('Проекты и задачи совпадают.')
       } else if (plan && !changed) {
         const result = await applySync(server, plan.token, choices)
-        const reason = completionConflict(data, result)
+        const reason = parentConflict(data, result.tasks) ?? completionConflict(data, result)
         if (reason) {
           set(undefined)
           message('Изменения не применены. ' + reason)
@@ -30,6 +30,7 @@ export function NotionPanel({ server, data }: { server: string; data: Journal })
         let retained = 0
         await update((d) => {
           if (source !== JSON.stringify(planning(d))) throw Error('Данные изменились')
+          if (parentConflict(d, result.tasks)) throw Error('Таймер изменился')
           // Notion only owns planning data. A local notebook still needs its parent project.
           const imported = new Set(result.projects.map((p) => p.id))
           const notebooks = new Set(d.projectPages.map((p) => p.projectId))
