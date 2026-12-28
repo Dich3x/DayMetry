@@ -347,9 +347,11 @@ function TaskRow({
           )}
           {t.project && (
             <small className="task-row-project">
-              <Folder size={14} />{' '}
-              {(!project && data.projects.find((p) => p.id === t.project)?.name) || 'Проект'} · №{' '}
-              {t.rank}
+              <Folder size={14} />
+              <span>
+                {(!project && data.projects.find((p) => p.id === t.project)?.name) || 'Проект'} · №{' '}
+                {t.rank}
+              </span>
             </small>
           )}
           {data.tasks.some((x) => x.id === t.parent) && (
