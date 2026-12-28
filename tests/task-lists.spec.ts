@@ -95,3 +95,24 @@ test('в проекте видны его три списка, фильтр ст
   await expect(list(page, 'Завершены')).toHaveCount(0)
   await expect(list(page, 'В работе').getByLabel('Продолжить Проверить факты')).toBeVisible()
 })
+
+test('длинное название не сжимает значок задачи и не расширяет мобильную страницу', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('./#/tasks')
+  const title = 'Подготовить данные для сравнения моделей и представить результаты команде'
+  await page.getByText('+ Задача').click()
+  const form = page.locator('[data-editor]')
+  for (const section of ['Основное', 'Параметры', 'Планирование', 'Время', 'Связи и дополнительные поля', 'Приватность']) {
+    await expect(form.getByRole('region', { name: section, exact: true })).toBeVisible()
+  }
+  await form.getByLabel('Название задачи').fill(title)
+  await form.locator('select[name=importance]').selectOption('P0')
+  await expect(form.locator('select[name=importance] option:checked')).toHaveText('P0 — Высокая')
+  await form.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const task = list(page, 'Не начаты').locator('.task-row')
+  await expect(task).toContainText(title)
+  await expect(task).toContainText('P0 — Высокая')
+  const icon = await task.locator('.task-row-icon svg').boundingBox()
+  expect(icon?.width).toBeGreaterThanOrEqual(19)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})

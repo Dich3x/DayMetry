@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react'
 import { importanceLabels, executionLabels } from '@/shared/lib/taskLabels'
 import { Link } from 'react-router-dom'
-import { ArrowRightLeft, Flag, LockKeyhole, Play, Square } from 'lucide-react'
+import {
+  ArrowRightLeft,
+  Flag,
+  LockKeyhole,
+  Play,
+  Square,
+  Folder,
+  CirclePause,
+  CirclePlay,
+  Calendar,
+  Clock,
+} from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
 import { MultiSelect, toggleOption } from '@/shared/ui/MultiSelect'
 import { ProgressGrid, ProgressList } from '@/shared/ui/ProgressList'
@@ -34,6 +45,7 @@ import {
 import { TaskCompletion } from './TaskCompletion'
 import { CompletedTaskActions } from './CompletedTaskActions'
 import { TaskRepeats } from './TaskRepeats'
+import './task-list.css'
 
 const lists = [
   {
@@ -317,38 +329,64 @@ function TaskRow({
   // Previous days of a running timer are already in the journal.
   const totalMs = recordedMs + (timer ? intervalTime(timer.intervals, Date.now()) : 0)
   return (
-    <div className="entry">
-      {t.icon !== 'Check' && <Mark item={t} />}
+    <div className="entry task-row">
+      <span className="task-row-icon symbol" style={{ color: t.color || 'var(--accent)' }}>
+        <Mark item={{ ...t, icon: t.icon ?? 'Check' }} size={19} />
+      </span>
       <div className="min-w-0 grow">
         <button className="w-full text-left" onClick={open}>
           <b>{t.title}</b>
           {timer && (
-            <small className={running ? 'text-accent' : ''}>{running ? 'Таймер идёт' : 'На паузе'}</small>
+            <small className={'task-row-timer ' + (running ? 'text-accent' : 'task-row-paused')}>
+              {running ? <CirclePlay size={15} /> : <CirclePause size={15} />}{' '}
+              {running ? 'Таймер идёт' : 'На паузе'}
+            </small>
           )}
           {(timer || totalMs > 0) && (
             <small className="tabular-nums">Всего {timerClock(Math.floor(totalMs / 1000))}</small>
           )}
-          <small>
-            {executionLabels[t.mode]} ·{' '}
-            <span className={`importance-label importance-${t.importance.toLowerCase()}`}>
+          {t.project && (
+            <small className="task-row-project">
+              <Folder size={14} />{' '}
+              {(!project && data.projects.find((p) => p.id === t.project)?.name) || 'Проект'} · №{' '}
+              {t.rank}
+            </small>
+          )}
+          {data.tasks.some((x) => x.id === t.parent) && (
+            <small>Основная задача · {data.tasks.find((x) => x.id === t.parent)?.title}</small>
+          )}
+          <span className="task-row-metadata">
+            <span
+              className={
+                'task-row-importance importance-label importance-' + t.importance.toLowerCase()
+              }
+            >
               {importanceLabels[t.importance]}
-            </span>{' '}
-            ·{' '}
-            {[
-              t.requirement,
-              !project && data.projects.find((p) => p.id === t.project)?.name,
-              t.project ? '№ ' + t.rank : '',
-              data.tasks.find((x) => x.id === t.parent)?.title,
-              timerLabel(t),
-              t.due,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </small>
+            </span>
+            <span>{t.requirement}</span>
+            {timerLabel(t) && (
+              <span>
+                <Clock size={14} />
+                {timerLabel(t)}
+              </span>
+            )}
+            {t.due && (
+              <span>
+                <Calendar size={14} />
+                {t.due}
+              </span>
+            )}
+          </span>
+          <small>{executionLabels[t.mode]}</small>
         </button>
         {t.repeat && <TaskRepeats task={t} data={data} showPlanned={showPlanned} />}
         {t.status === 'Готово' ? (
-          <CompletedTaskActions data={completeData(data)} task={t} copy={copy} returned={showPlanned} />
+          <CompletedTaskActions
+            data={completeData(data)}
+            task={t}
+            copy={copy}
+            returned={showPlanned}
+          />
         ) : (
           <button
             className="link mt-1"
@@ -364,14 +402,20 @@ function TaskRow({
         {t.status !== 'Готово' && reason && <small>{reason}</small>}
       </div>
       {running ? (
-        <button className="round shrink-0 text-accent" aria-label={'Остановить ' + t.title} onClick={stop}>
+        <button
+          className="round shrink-0 text-accent"
+          aria-label={'Остановить ' + t.title}
+          onClick={stop}
+        >
           <Square />
         </button>
       ) : (
         choice && (
           <button
             className="round shrink-0"
-            aria-label={(paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title}
+            aria-label={
+              (paused ? 'Продолжить ' : current ? 'Переключиться на ' : 'Начать ') + t.title
+            }
             disabled={!hasOpenDay(data)}
             onClick={() => start(choice)}
           >
