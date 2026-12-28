@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronLeft, Plus, Pencil } from 'lucide-react'
+import { ChevronLeft, Plus, Pencil, ListChecks, FileText } from 'lucide-react'
 import {
   tasksForCompletion,
   completionReason,
@@ -92,25 +92,38 @@ export default function Projects({ data, start, stop }: TaskListProps) {
                         onClick={() => setQuery({ project: p.id })}
                       >
                         <span className="flex items-center gap-3">
-                          <span className="symbol" style={{ color: p.color ?? 'var(--accent)' }}>
-                            <Mark item={{ ...p, icon: p.icon ?? 'Folder' }} size={20} />
+                          <span
+                            className="symbol project-symbol"
+                            style={{ color: p.color ?? 'var(--accent)' }}
+                          >
+                            <Mark item={{ ...p, icon: p.icon ?? 'Folder' }} size={24} />
                           </span>
-                          <span>
+                          <span className="min-w-0 project-name">
                             <b>{p.name}</b>
-                            {p.state === 'Пауза' && <small>На паузе</small>}
+                            <small className={p.state === 'Пауза' ? 'project-paused' : ''}>
+                              {p.state === 'Пауза' ? 'На паузе' : projectStateLabels[p.state]}
+                            </small>
                           </span>
                         </span>
                         {p.goal && <span className="text-sm line-clamp-2">{p.goal}</span>}
-                        <small>
-                          Задачи · {done} из {tasks.length} · Страниц · {pages}
-                        </small>
+                        <span className="project-card-counts">
+                          <small>
+                            <ListChecks size={16} /> Задачи · {done} из {tasks.length}
+                          </small>
+                          <small>
+                            <FileText size={16} /> Страниц · {pages}
+                          </small>
+                        </span>
                         {tasks.length > 0 && (
-                          <progress
-                            aria-label="Выполнено задач"
-                            style={{ color: p.color }}
-                            value={done}
-                            max={tasks.length}
-                          />
+                          <span className="project-card-progress">
+                            <progress
+                              aria-label="Выполнено задач"
+                              style={{ color: p.color }}
+                              value={done}
+                              max={tasks.length}
+                            />
+                            <b>{Math.round((done / tasks.length) * 100)}%</b>
+                          </span>
                         )}
                       </button>
                       <ProjectActions project={p} reason={completionReason(required.get(p.id))} />
@@ -137,9 +150,14 @@ export default function Projects({ data, start, stop }: TaskListProps) {
           </button>
         )}
       </div>
-      <section className="panel box stack">
+      <section className="panel box stack project-detail">
         <div className="flex items-center gap-3">
-          <Mark item={{ ...current, icon: current.icon ?? 'Folder' }} size={26} />
+          <span
+            className="symbol project-symbol project-symbol-detail"
+            style={{ color: current.color ?? 'var(--accent)' }}
+          >
+            <Mark item={{ ...current, icon: current.icon ?? 'Folder' }} size={26} />
+          </span>
           <h2>{current.name}</h2>
         </div>
         {current.goal && <p>{current.goal}</p>}

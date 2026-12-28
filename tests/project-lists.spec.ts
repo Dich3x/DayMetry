@@ -162,3 +162,19 @@ test('устаревшая форма в другой вкладке не воз
   await page.reload()
   await expect(button(page, 'Вернуть в работу')).toBeVisible()
 })
+
+test('длинное название проекта сохраняет значок и читаемые счётчики на 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await openDay(page)
+  const title = 'Изучение алгоритмов и разработка собственных моделей машинного обучения'
+  await createProject(page, title, 'Провести эксперименты и сравнить результаты.')
+  await addTask(page, 'Собрать данные')
+  await button(page, 'Все проекты').click()
+  const item = card(page, title)
+  await expect(item).toContainText('Задачи · 0 из 1')
+  await expect(item).toContainText('Страниц · 0')
+  await expect(item.getByRole('progressbar', { name: 'Выполнено задач' })).toHaveAttribute('value', '0')
+  const icon = await item.locator('.project-symbol svg').boundingBox()
+  expect(icon?.width).toBeGreaterThanOrEqual(24)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
