@@ -574,7 +574,7 @@ export default function Calendar({
                   {hhmm(p.start)} · {p.name}
                   <small>{p.repeat}</small>
                 </button>
-                {a && (
+                {a && t?.status !== 'Готово' && (
                   <button className="link" disabled={!hasOpenDay(data)} onClick={() => start(a)}>
                     {unfinished(data).some((timer) => sameActivity(timer.activity, a))
                       ? 'Продолжить'

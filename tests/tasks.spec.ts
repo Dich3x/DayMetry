@@ -27,7 +27,7 @@ test('независимые приоритеты, два режима и пау
   await page.reload()
   await expect(page.locator('.hero h2')).toHaveText('Подготовить текст')
   await page.goto('./#/tasks')
-  await expect(page.getByLabel('Готово Сделать макет')).not.toBeChecked()
+  await expect(page.getByLabel('Завершить досрочно Сделать макет')).toBeEnabled()
   await expect(page.getByLabel('Продолжить Сделать макет')).toBeVisible()
   await page.getByLabel('Остановить Подготовить текст').click()
   await expect(page.getByLabel('Начать Подготовить текст')).toBeVisible()

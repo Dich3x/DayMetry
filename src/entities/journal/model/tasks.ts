@@ -109,6 +109,7 @@ export function removeTask(data: Journal, id: string) {
     task.dependencies = task.dependencies.filter((key) => key !== id)
   }
   data.plans = data.plans.filter((p) => p.task !== id)
+  for (const o of data.observations) if (o.taskId === id) delete o.taskId
   for (const entry of data.entries) {
     if (entry.links) delete entry.links[id]
     if (entry.activity.taskId === id) delete entry.activity.taskId

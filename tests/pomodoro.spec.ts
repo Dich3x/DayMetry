@@ -169,7 +169,7 @@ test('существующая подзадача в двух шагах, пер
   await hero.getByText('Завершить').click()
   await expect(page.locator('button.entry').filter({ hasText: 'Учёба' })).toContainText('7 мин')
   await page.goto('./#/tasks')
-  await expect(page.getByLabel('Готово Математика')).not.toBeChecked()
+  await expect(page.getByLabel('Завершить досрочно Математика')).toBeEnabled()
 })
 
 test('смена шага закрывает старое предупреждение, две вкладки сохраняют один результат', async ({

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { latest, measurements, schema, validate } from '@/entities/journal'
+import { latest, measurements } from './survey'
+import { schema, validate } from './schema'
 import { addPreset, presets } from './presets'
 
 test('готовые наборы создают только выбранные поля без замеров и назначений', () => {

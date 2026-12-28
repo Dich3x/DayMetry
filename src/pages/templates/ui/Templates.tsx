@@ -2,9 +2,8 @@ import { ArrowRight, Check, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useEditing } from '@/shared/lib/editing'
 import { Link } from 'react-router-dom'
-import { latest, update, type Journal } from '@/entities/journal'
+import { addPreset, presets, latest, update, type Journal } from '@/entities/journal'
 import { Mark } from '@/shared/ui/AppearancePicker'
-import { addPreset, presets } from '../model/presets'
 import './templates.css'
 
 export function Templates({ data }: { data: Journal }) {

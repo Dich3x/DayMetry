@@ -6,7 +6,9 @@ import {
   CircleCheck,
   CircleDashed,
   CirclePlay,
+  Flag,
   Play,
+  RotateCcw,
   Square,
 } from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
@@ -31,6 +33,7 @@ import {
   taskStatusLabels,
   unfinished,
 } from '@/entities/journal'
+import { TaskCompletion } from './TaskCompletion'
 
 const lists = [
   {
@@ -67,6 +70,8 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [editing, edit] = useState<Task | 'new'>()
   const canEdit = useEditing()
   const [selected, select] = useState('')
+  const [finishing, setFinishing] = useState('')
+  const target = data.tasks.find((t) => t.id === finishing && t.status !== 'Готово')
   const details = data.tasks.find((t) => t.id === selected)
   const [projects, filterProjects] = useState<string[]>([])
   const [modes, filterModes] = useState<string[]>([])
@@ -211,6 +216,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                     task={t}
                     timer={timers.get(t.id)}
                     recordedMs={totals.get(t.id) ?? 0}
+                    complete={() => setFinishing(t.id)}
                     open={() => (canEdit ? edit(t) : select(t.id))}
                   />
                 ))}
@@ -218,6 +224,14 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
           )
         })}
       </div>
+      {canEdit && target && (
+        <TaskCompletion
+          data={data}
+          task={target}
+          timer={timers.get(target.id)}
+          close={() => setFinishing('')}
+        />
+      )}
       {details && (
         <Modal title={details.title} close={() => select('')}>
           <div className="stack">
@@ -278,7 +292,14 @@ function TaskRow({
   timer,
   recordedMs,
   open,
-}: TaskListProps & { task: Task; timer?: Timer; recordedMs: number; open: () => void }) {
+  complete,
+}: TaskListProps & {
+  task: Task
+  timer?: Timer
+  recordedMs: number
+  open: () => void
+  complete: () => void
+}) {
   const canEdit = useEditing()
   const current = data.timer?.activity
   const paused = timer && timer.intervals.at(-1)?.[1] !== null
@@ -287,41 +308,58 @@ function TaskRow({
   const totalMs = recordedMs + (timer ? intervalTime(timer.intervals, Date.now()) : 0)
   return (
     <div className="entry">
-      <input
-        type="checkbox"
-        disabled={!canEdit}
-        checked={t.status === 'Готово'}
-        aria-label={'Готово ' + t.title}
-        onChange={() =>
-          update((d) => {
-            const row = d.tasks.find((x) => x.id === t.id)
-            if (row) row.status = row.status === 'Готово' ? 'В планах' : 'Готово'
-          })
-        }
-      />
       {t.icon !== 'Check' && <Mark item={t} />}
-      <button className="min-w-0 grow text-left" onClick={open}>
-        <b>{t.title}</b>
-        {timer && (
-          <small className={running ? 'text-accent' : ''}>{running ? 'Таймер идёт' : 'На паузе'}</small>
+      <div className="min-w-0 grow">
+        <button className="w-full text-left" onClick={open}>
+          <b>{t.title}</b>
+          {timer && (
+            <small className={running ? 'text-accent' : ''}>
+              {running ? 'Таймер идёт' : 'На паузе'}
+            </small>
+          )}
+          {(timer || totalMs > 0) && (
+            <small className="tabular-nums">Всего {timerClock(Math.floor(totalMs / 1000))}</small>
+          )}
+          <small>
+            {[
+              t.mode,
+              t.importance,
+              !project && data.projects.find((p) => p.id === t.project)?.name,
+              t.project ? '№ ' + t.rank : '',
+              data.tasks.find((x) => x.id === t.parent)?.title,
+              timerLabel(t),
+              t.due,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        </button>
+        {t.status === 'Готово' ? (
+          <button
+            className="link mt-1"
+            disabled={!canEdit}
+            aria-label={'Вернуть ' + t.title}
+            onClick={() =>
+              update((d) => {
+                const row = d.tasks.find((x) => x.id === t.id)
+                if (row?.status === 'Готово') row.status = 'В планах'
+              })
+            }
+          >
+            <RotateCcw size={14} /> Вернуть
+          </button>
+        ) : (
+          <button
+            className="link mt-1"
+            disabled={!canEdit}
+            aria-label={'Завершить досрочно ' + t.title}
+            aria-haspopup="dialog"
+            onClick={complete}
+          >
+            <Flag size={14} /> Завершить досрочно
+          </button>
         )}
-        {(timer || totalMs > 0) && (
-          <small className="tabular-nums">Всего {timerClock(Math.floor(totalMs / 1000))}</small>
-        )}
-        <small>
-          {[
-            t.mode,
-            t.importance,
-            !project && data.projects.find((p) => p.id === t.project)?.name,
-            t.project ? '№ ' + t.rank : '',
-            data.tasks.find((x) => x.id === t.parent)?.title,
-            timerLabel(t),
-            t.due,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </small>
-      </button>
+      </div>
       {running ? (
         <button
           className="round shrink-0 text-accent"

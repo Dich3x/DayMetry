@@ -79,6 +79,10 @@ export function TaskEditor({
         const item = result.data
         let reason: string | undefined
         await update((d) => {
+          if (t && d.tasks.find((x) => x.id === t.id)?.status !== t.status) {
+            reason = 'Задача изменилась. Откройте её заново.'
+            return
+          }
           reason = taskError(d.tasks, item)
           if (reason) return
           d.tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
@@ -142,7 +146,13 @@ export function TaskEditor({
           Статус
           <select name="status" defaultValue={t?.status}>
             {task.shape.status.options.map((status) => (
-              <option key={status} value={status} disabled={hasWork && status === 'В планах'}>
+              <option
+                key={status}
+                value={status}
+                disabled={
+                  (hasWork && status === 'В планах') || (status === 'Готово' && t?.status !== 'Готово')
+                }
+              >
                 {taskStatusLabels[status]}
               </option>
             ))}

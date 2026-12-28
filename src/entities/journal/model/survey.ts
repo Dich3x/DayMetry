@@ -47,6 +47,7 @@ export const observation = z.object({
   answers: z.record(z.string(), z.string()),
   results: z.record(z.string(), z.union([z.number(), z.string()])),
   session: z.string().optional(),
+  taskId: z.string().optional(),
 })
 export type Observation = z.infer<typeof observation>
 export function score(qs: Field['questions'], indices: number[]) {

@@ -5,7 +5,8 @@ import { savePlan } from './plans'
 import { removeGroup, saveGroup, removeActivity } from './activities'
 import { schema, validate } from './schema'
 import { latest, makeField, measurements, publishTemplate, removeTemplate } from './survey'
-import { begin, finish, switchTimer } from './timer'
+import { begin, closeDayTimers, finish, switchTimer, togglePause } from './timer'
+import { completeTask } from './taskCompletion'
 import { activityFor, removeTask, blocked } from './tasks'
 
 const set = {
@@ -185,6 +186,76 @@ test('запуск задачи меняет только её статус, а 
   finish(d, 120000)
   expect(parent.status).toBe('В работе')
   expect(validate(JSON.parse(JSON.stringify(d))).tasks[0].status).toBe('В работе')
+})
+
+test('завершение после отбоя использует прошлую запись ровно один раз и сохраняет метрики', () => {
+  const d = diary()
+  begin(d, activityFor(d, d.tasks[0]), 0)
+  closeDayTimers(d, 120000)
+  const session = d.entries.at(-1)!
+  const answer = { ...d.observations[0], id: 'result', version: 'v2' }
+  const draft = { at: 540000, timer: d.pausedTimers[0], metrics: { answer } }
+  completeTask(d, 't', draft)
+  completeTask(d, 't', draft)
+  expect(d.entries).toHaveLength(2)
+  expect(session.duration).toBe(2)
+  expect(d.pausedTimers).toHaveLength(0)
+  expect(d.pending).toBeUndefined()
+  expect(d.tasks[0].status).toBe('Готово')
+  expect(d.observations).toHaveLength(2)
+  expect(validate(d).observations[1]).toMatchObject({
+    taskId: 't',
+    event: 'Задача',
+    session: session.id,
+    at: draft.at,
+  })
+  removeTask(d, 't')
+  expect(d.observations[1].taskId).toBeUndefined()
+  expect(d.observations[1].results).toEqual(answer.results)
+})
+
+test('смена интервала или набора во второй вкладке не завершает задачу по старой форме', () => {
+  const d = diary()
+  begin(d, activityFor(d, d.tasks[0]), 0)
+  const timer = structuredClone(d.timer)
+  const metrics = { answer: { ...d.observations[0], id: 'result', version: 'v2' } }
+  togglePause(d, 2000)
+  togglePause(d, 3000)
+  expect(completeTask(d, 't', { at: 1000, timer, metrics })).toContain('Таймер изменился')
+  removeTemplate(d, 'm')
+  expect(completeTask(d, 't', { at: 4000, timer: d.timer, metrics })).toContain('Набор метрик изменился')
+  expect(d.tasks[0].status).toBe('В работе')
+  expect(d.timer?.intervals).toEqual([
+    [0, 2000],
+    [3000, null],
+  ])
+  expect(d.observations).toHaveLength(1)
+  expect(d.entries).toHaveLength(1)
+})
+
+test('завершение без метрик сохраняет интервалы без паузы и блокирует повторный запуск из плана', () => {
+  const d = diary()
+  const item = activityFor(d, d.tasks[0])
+  begin(d, item, 0)
+  togglePause(d, 60000)
+  togglePause(d, 480000)
+  completeTask(d, 't', { at: 600000, timer: d.timer })
+  expect(d.entries.at(-1)).toMatchObject({
+    duration: 3,
+    intervals: [
+      [0, 60000],
+      [480000, 600000],
+    ],
+    links: { t: 'Готово' },
+  })
+  expect(d.pending).toBeUndefined()
+  expect(d.observations).toHaveLength(1)
+  begin(d, item, 601000)
+  expect(d.timer).toBeUndefined()
+  begin(d, d.catalog[0], 602000)
+  switchTimer(d, item, 603000)
+  expect(d.timer?.activity.title).toBe('Код')
+  expect(d.pausedTimers).toHaveLength(0)
 })
 
 test('старые открытые и отложенные таймеры восстанавливают список по идентификаторам задач', () => {

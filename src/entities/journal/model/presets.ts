@@ -1,4 +1,5 @@
-import { field, latest, template, type Field, type Journal, type Template } from '@/entities/journal'
+import { field, latest, template, type Field, type Template } from './survey'
+import type { Journal } from './schema'
 
 type Preset = Pick<Template, 'name' | 'icon' | 'color' | 'fields'> & {
   id: string
@@ -98,18 +99,20 @@ export function addPreset(data: Journal, preset: Preset) {
   const names = new Set(sets.map((t) => t.name.trim().toLowerCase()))
   let name = preset.name
   for (let n = 2; names.has(name.toLowerCase()); n++) name = preset.name + ' (' + n + ')'
+  data.templates.push(presetTemplate(preset, name))
+}
+
+export function presetTemplate(preset: Preset, name = preset.name) {
   const { id, color, icon, fields } = preset
-  data.templates.push(
-    template.parse({
-      id: crypto.randomUUID(),
-      version: crypto.randomUUID(),
-      presetId: id,
-      name,
-      icon,
-      color,
-      fields: fields.map((f) => ({ ...f, color })),
-      date: Date.now(),
-      comment: 'Из шаблона «' + preset.name + '»',
-    }),
-  )
+  return template.parse({
+    id: crypto.randomUUID(),
+    version: crypto.randomUUID(),
+    presetId: id,
+    name,
+    icon,
+    color,
+    fields: fields.map((f) => ({ ...f, color })),
+    date: Date.now(),
+    comment: 'Из шаблона «' + preset.name + '»',
+  })
 }

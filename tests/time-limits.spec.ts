@@ -76,7 +76,7 @@ test('точное время задачи и подтверждение из с
   await expect(page.getByRole('dialog')).toContainText('00:02:59')
   await page.getByText('Всё равно завершить').click()
   await expect(page.getByLabel('Начать Подтягивания')).toBeVisible()
-  await expect(page.getByLabel('Готово Подтягивания')).not.toBeChecked()
+  await expect(page.getByLabel('Завершить досрочно Подтягивания')).toBeEnabled()
   await page.getByText('Подтягивания', { exact: true }).click()
   await expect(page.getByLabel('Режим времени')).toHaveValue('exact')
   await page.getByLabel('Режим времени').selectOption({ label: 'Без времени' })

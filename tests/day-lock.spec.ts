@@ -107,7 +107,7 @@ test('после отбоя возобновление заблокирован�
   await expect(page.getByRole('region', { name: 'Начатые ранее' })).toContainText('00:12:00')
   await page.goto('./#/tasks')
   await expect(resume).toBeDisabled()
-  await expect(page.getByLabel('Готово Реферат')).toBeDisabled()
+  await expect(page.getByLabel('Завершить досрочно Реферат')).toBeDisabled()
   await page.reload()
   await expect(prompt(page)).toBeVisible()
   await start(page)

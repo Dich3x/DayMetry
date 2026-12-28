@@ -148,7 +148,7 @@ test('запись с паузой на шкале времени и добав�
   await expect(page.getByLabel('Проверить графики 14:00 – 14:20')).toHaveCount(1)
   await expect(page.getByLabel('Проверить графики 14:30 – 15:00')).toHaveCount(1)
   await page.goto('./#/tasks')
-  await expect(page.getByRole('checkbox', { name: /Проверить графики/ })).toBeChecked()
+  await expect(page.getByRole('region', { name: 'Завершены' })).toContainText('Проверить графики')
 })
 test('собственный тест с отрицательным ответом, оценка и восстановление версии', async ({ page }) => {
   await page.goto('./#/metrics?view=manage')

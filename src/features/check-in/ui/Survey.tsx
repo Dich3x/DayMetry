@@ -19,12 +19,16 @@ export function Survey({
   done,
   quick = false,
   initial,
+  cancel,
+  submitLabel,
 }: {
   form: Template
   event: string
   done: (answer: Observation) => void
   quick?: boolean
   initial?: Observation
+  cancel?: () => void
+  submitLabel?: string
 }) {
   const [fast, toggle] = useState(initial ? initial.method === 'Быстро' : quick)
   const originalTime = initial && local(new Date(initial.at))
@@ -63,7 +67,9 @@ export function Survey({
           }
         })
       if (data && !Object.keys(o.results).length)
-        return warn('Укажите хотя бы одну оценку или пропустите опрос.')
+        return warn(
+          cancel ? 'Укажите хотя бы одну оценку.' : 'Укажите хотя бы одну оценку или пропустите опрос.',
+        )
       done(o)
     } catch {
       warn('Ответьте на все вопросы теста.')
@@ -191,11 +197,14 @@ export function Survey({
         )
       })}
       {error && <p role="alert">{error}</p>}
-      <button className="primary">{initial ? 'Сохранить изменения' : 'Сохранить'}</button>
+      <button className="primary">
+        {submitLabel ?? (initial ? 'Сохранить изменения' : 'Сохранить')}
+      </button>
       <button
         type="button"
         className="link"
         onClick={() => {
+          if (cancel) return cancel()
           if (
             confirm(
               initial
@@ -206,7 +215,7 @@ export function Survey({
             submit()
         }}
       >
-        Пропустить опрос
+        {cancel ? 'Отмена' : 'Пропустить опрос'}
       </button>
     </form>
   )
