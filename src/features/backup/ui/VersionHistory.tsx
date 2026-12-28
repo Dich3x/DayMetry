@@ -252,7 +252,7 @@ export function VersionHistory({ data }: { data: Journal }) {
             <h2>Текущие изменения</h2>
             {editing && (
               <button className="primary" onClick={() => compose(true)}>
-                <GitCommitHorizontal size={18} /> Создать коммит
+                <GitCommitHorizontal size={18} /> Сохранить версию
               </button>
             )}
           </div>
@@ -286,7 +286,7 @@ export function VersionHistory({ data }: { data: Journal }) {
       </section>
       <Backup data={data} advanced />
       {manual && (
-        <Modal title="Создать коммит" close={close}>
+        <Modal title="Сохранить версию" close={close}>
           <form
             className="stack"
             onSubmit={(e) => {

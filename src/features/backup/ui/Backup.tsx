@@ -18,7 +18,7 @@ import { Modal } from '@/shared/ui/Modal'
 const labels = {
   full: 'Резервная копия',
   configuration: 'Конфигурация',
-  public: 'Публичная конфигурация',
+  public: 'Экспорт общедоступных данных',
 }
 function summary(d: Journal) {
   return [

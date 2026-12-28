@@ -33,7 +33,7 @@ export function Metrics(props: Props) {
           to={manage ? '/metrics?' + params.toString() : '/metrics?view=manage'}
           aria-current={manage ? 'page' : undefined}
         >
-          <SlidersHorizontal size={17} /> Управление метриками
+          <SlidersHorizontal size={17} /> Настройка метрик
         </Link>
       </div>
       {manage ? <Builder key={params.toString()} {...props} /> : <Measurements {...props} />}

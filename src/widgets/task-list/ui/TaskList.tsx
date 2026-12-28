@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { importanceLabels, executionLabels } from '@/shared/lib/taskLabels'
 import { Link } from 'react-router-dom'
 import { ArrowRightLeft, Flag, LockKeyhole, Play, Square } from 'lucide-react'
 import { TaskEditor } from '@/features/edit-task'
@@ -144,10 +145,10 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
               />
             )}
             <MultiSelect
-              label="Исполнение"
+              label="Способ выполнения"
               options={Array.from(new Set(data.tasks.map((t) => t.mode)), (id) => ({
                 id,
-                label: id === 'S' ? 'S — самостоятельно' : 'AI — делегировать нейросети',
+                label: executionLabels[id] ?? id,
               }))}
               values={modes}
               change={filterModes}
@@ -156,7 +157,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
               label="Важность"
               options={Array.from(new Set(data.tasks.map((t) => t.importance)), (id) => ({
                 id,
-                label: id,
+                label: importanceLabels[id] ?? id,
               }))}
               values={importance}
               change={filterImportance}
@@ -169,7 +170,10 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
             />
             <MultiSelect
               label="Статус"
-              options={lists.map((list) => ({ id: list.status, label: list.title }))}
+              options={lists.map((list) => ({
+                id: list.status,
+                label: list.title,
+              }))}
               values={status}
               change={filterStatus}
             />
@@ -206,7 +210,12 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                   reason={completionReason(required.parents.get(t.id))}
                   complete={() => setFinishing(t.id)}
                   open={() => (canEdit ? edit({ task: t }) : select(t.id))}
-                  copy={() => edit({ task: draftTaskCopy(completeData(data).tasks, t), copy: true })}
+                  copy={() =>
+                    edit({
+                      task: draftTaskCopy(completeData(data).tasks, t),
+                      copy: true,
+                    })
+                  }
                   showPlanned={showPlanned}
                 />
               ))}
@@ -231,8 +240,8 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                 details.code,
                 taskStatusLabels[details.status],
                 details.requirement,
-                details.importance,
-                details.mode,
+                importanceLabels[details.importance],
+                executionLabels[details.mode],
                 timerLabel(details),
               ]
                 .filter(Boolean)
@@ -314,17 +323,18 @@ function TaskRow({
         <button className="w-full text-left" onClick={open}>
           <b>{t.title}</b>
           {timer && (
-            <small className={running ? 'text-accent' : ''}>
-              {running ? 'Таймер идёт' : 'На паузе'}
-            </small>
+            <small className={running ? 'text-accent' : ''}>{running ? 'Таймер идёт' : 'На паузе'}</small>
           )}
           {(timer || totalMs > 0) && (
             <small className="tabular-nums">Всего {timerClock(Math.floor(totalMs / 1000))}</small>
           )}
           <small>
+            {executionLabels[t.mode]} ·{' '}
+            <span className={`importance-label importance-${t.importance.toLowerCase()}`}>
+              {importanceLabels[t.importance]}
+            </span>{' '}
+            ·{' '}
             {[
-              t.mode,
-              t.importance,
               t.requirement,
               !project && data.projects.find((p) => p.id === t.project)?.name,
               t.project ? '№ ' + t.rank : '',
@@ -354,11 +364,7 @@ function TaskRow({
         {t.status !== 'Готово' && reason && <small>{reason}</small>}
       </div>
       {running ? (
-        <button
-          className="round shrink-0 text-accent"
-          aria-label={'Остановить ' + t.title}
-          onClick={stop}
-        >
+        <button className="round shrink-0 text-accent" aria-label={'Остановить ' + t.title} onClick={stop}>
           <Square />
         </button>
       ) : (

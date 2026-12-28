@@ -48,7 +48,7 @@ test('после обновления дневник пуст, а новые д�
   expect(files).toEqual([])
   await page.goto('./#/metrics')
   await expect(page.getByText('Пока нет метрик')).toBeVisible()
-  await page.getByRole('link', { name: 'Управление метриками' }).click()
+  await page.getByRole('link', { name: 'Настройка метрик' }).click()
   await expect(page.getByText('Пока нет наборов метрик')).toBeVisible()
   await createMetricSet(page)
   await page.goto('./')

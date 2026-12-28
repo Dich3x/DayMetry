@@ -1017,3 +1017,126 @@ fieldset.stack {
 .empty-state > div {
   margin-top: 6px;
 }
+
+/* Common interface hierarchy; user-selected project/activity colours stay independent. */
+:root {
+  --muted: light-dark(#525b71, #b7bfd3);
+  --success: light-dark(#18754a, #7be0ad);
+  --warning: light-dark(#946000, #ffc66a);
+  --danger: light-dark(#b82750, #ffa2a2);
+  --info: light-dark(#1765a6, #8fcaff);
+}
+body {
+  font-size: 15px;
+  line-height: 1.5;
+}
+h2 {
+  font-size: 21px;
+  line-height: 1.35;
+}
+small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+p {
+  line-height: 1.55;
+}
+.box p,
+dialog p {
+  max-width: 70ch;
+}
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+.primary,
+.secondary {
+  min-height: 44px;
+  height: auto;
+  padding-block: 9px;
+}
+.round {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.round svg,
+.entry > svg,
+nav svg {
+  flex-shrink: 0;
+}
+.link {
+  font-size: 14px;
+  min-height: 34px;
+}
+.entry {
+  font-size: 14px;
+  min-width: 0;
+}
+.entry b {
+  font-size: 16px;
+}
+.metric {
+  font-size: 15px;
+}
+.nav-groups {
+  gap: 16px;
+}
+.nav-group {
+  display: grid;
+  gap: 3px;
+}
+.nav-group-label {
+  padding: 0 15px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+.nav-settings {
+  padding-top: 16px;
+}
+[role='alert'] {
+  color: var(--danger);
+}
+@media (max-width: 630px) {
+  h1 {
+    font-size: 25px;
+  }
+  h2 {
+    font-size: 19px;
+  }
+  .entry b {
+    font-size: 15px;
+  }
+  .page-title span,
+  .meta,
+  .metric > div + div,
+  .legend {
+    font-size: 13px;
+  }
+  .metric {
+    font-size: 14px;
+  }
+  .mobile a,
+  .mobile button {
+    font-size: 12px;
+    min-height: 44px;
+  }
+  .secondary {
+    font-size: 14px;
+  }
+}
+.importance-label {
+  font-weight: 600;
+}
+.importance-p0 {
+  color: var(--danger);
+}
+.importance-p1 {
+  color: var(--warning);
+}
+.importance-p2 {
+  color: var(--info);
+}

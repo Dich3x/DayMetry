@@ -54,7 +54,7 @@ test('чтение сохраняется, защищает прямые ссы�
   await expect(page.getByText('Удалить из истории')).toHaveCount(0)
   await page.getByLabel('Закрыть').click()
   await page.goto('./#/metrics?view=manage&new=1')
-  await expect(page.getByText('Управление метриками')).toHaveCount(0)
+  await expect(page.getByText('Настройка метрик')).toHaveCount(0)
   await expect(page.getByLabel('Название набора')).toHaveCount(0)
   await page.getByText('Пройти опрос').click()
   await page.getByLabel('Бодрость', { exact: true }).fill('7')

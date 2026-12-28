@@ -20,7 +20,7 @@ test('старое время остаётся максимумом, а один
   expect(timeLabel({ minutes: 30, minMinutes: 30 })).toBe('30 мин')
   expect(timeLabel({ minutes: null, minMinutes: 5 })).toBe('от 5 мин')
   expect(timeLabel({ minutes: 45, minMinutes: 15 })).toBe('15–45 мин')
-  expect(timeLabel({ minutes: null })).toBe('Без времени')
+  expect(timeLabel({ minutes: null })).toBe('Без ограничения')
 })
 
 test('проверка границ при загрузке дневника', () => {

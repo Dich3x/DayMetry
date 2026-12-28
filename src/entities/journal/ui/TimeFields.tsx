@@ -6,7 +6,7 @@ const modes = {
   minimum: 'Минимальное',
   exact: 'Точное',
   range: 'Диапазон',
-  none: 'Без времени',
+  none: 'Без ограничения',
 }
 const hints = {
   maximum: 'Когда время выйдет, таймер напомнит об этом и продолжит отсчёт.',
@@ -47,7 +47,7 @@ export function TimeFields({
     <div>
       <div className="fields">
         <label>
-          Режим времени
+          Ограничение времени
           <select
             name={prefix + 'timeMode'}
             value={mode}

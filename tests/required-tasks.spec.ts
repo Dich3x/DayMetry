@@ -10,7 +10,7 @@ async function addTask(page: Page, name: string, parent?: string, optional = fal
   const type = page.getByRole('combobox', { name: 'Тип задачи', exact: true })
   await expect(type).toHaveValue('Обязательная')
   if (optional) await type.selectOption('Опциональная')
-  if (parent) await page.getByLabel('Родительская задача').selectOption({ label: parent })
+  if (parent) await page.getByLabel('Основная задача').selectOption({ label: parent })
   await button(page, 'Сохранить').click()
   await expect(finish(page, name)).toBeVisible()
 }
@@ -83,7 +83,7 @@ test('обязательная копия в проекте получает н�
   await expect(button(page, 'Вернуть в работу')).toBeVisible()
   const copy = button(page, 'Копировать Подготовить выпуск')
   await copy.click()
-  await expect(page.getByLabel('Приоритет в проекте')).toHaveValue('2')
+  await expect(page.getByLabel('Порядок в проекте')).toHaveValue('2')
   await expect(page.getByLabel('Количество повторений')).toHaveValue('3')
   await page.getByText('Зависимости и поля Notion').click()
   await expect(page.getByLabel('Код задачи')).toHaveValue('')

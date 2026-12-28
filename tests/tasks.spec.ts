@@ -12,7 +12,7 @@ test('независимые приоритеты, два режима и пау
     await page.getByText('Сохранить проект').click()
     await page.getByText('+ Задача').click()
     await page.getByLabel('Название задачи').fill(title)
-    await expect(page.getByLabel('Приоритет в проекте')).toHaveValue('1')
+    await expect(page.getByLabel('Порядок в проекте')).toHaveValue('1')
     await page.locator('select[name=mode]').selectOption(i ? 'AI' : 'S')
     await page.locator('select[name=importance]').selectOption(i ? 'P0' : 'P2')
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click()

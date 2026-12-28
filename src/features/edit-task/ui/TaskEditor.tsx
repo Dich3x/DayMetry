@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { importanceLabels } from '@/shared/lib/taskLabels'
 import {
   VisibilityActions,
   completeData,
@@ -30,18 +31,22 @@ function Select({
   label,
   values,
   selected,
+  labels,
 }: {
   name: string
   label: string
   values: string[]
   selected?: string
+  labels?: Record<string, string>
 }) {
   return (
     <label>
       {label}
       <select name={name} defaultValue={selected}>
         {values.map((v) => (
-          <option key={v}>{v}</option>
+          <option key={v} value={v}>
+            {labels?.[v] ?? v}
+          </option>
         ))}
       </select>
     </label>
@@ -64,8 +69,12 @@ export function TaskEditor({
   const [parentId, setParent] = useState(t?.parent ?? '')
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
   const [activity, setActivity] = useState(t?.activity ?? '')
-  const inherited = taskActivity(data, { parent: parentId, project: projectId, activity: '' })
-  const source = parentId ? 'От родителя' : projectId ? 'Из проекта' : ''
+  const inherited = taskActivity(data, {
+    parent: parentId,
+    project: projectId,
+    activity: '',
+  })
+  const source = parentId ? 'Из основной задачи' : projectId ? 'Из проекта' : ''
   const selected = activity ? data.catalog.find((a) => a.title === activity) : inherited
   const [repeat, setRepeat] = useState(t?.repeat)
   const locked = copy || t?.status === 'Готово'
@@ -80,11 +89,7 @@ export function TaskEditor({
         const fd = new FormData(e.currentTarget)
         const fields = Object.fromEntries(fd)
         const pomodoro = readPomodoro(fd)
-        if (
-          repeat?.mode === 'auto' &&
-          repeat.frequency.kind === 'weekdays' &&
-          !repeat.frequency.days.length
-        )
+        if (repeat?.mode === 'auto' && repeat.frequency.kind === 'weekdays' && !repeat.frequency.days.length)
           return warn('Выберите хотя бы один день недели для повторов.')
         const result = task.safeParse({
           ...fields,
@@ -95,9 +100,7 @@ export function TaskEditor({
           status: locked ? t?.status : fields.status,
           title: String(fields.title).trim(),
           rank: Number(fields.rank ?? 1),
-          ...(pomodoro
-            ? { minutes: t ? t.minutes : null, minMinutes: t?.minMinutes }
-            : readTimeLimits(fd)),
+          ...(pomodoro ? { minutes: t ? t.minutes : null, minMinutes: t?.minMinutes } : readTimeLimits(fd)),
           pomodoro,
           repeat,
           energy: Number(fields.energy ?? t?.energy ?? 5),
@@ -115,8 +118,7 @@ export function TaskEditor({
           if (
             copy
               ? !!current
-              : current?.status !== t?.status ||
-                JSON.stringify(current?.repeat) !== JSON.stringify(t?.repeat)
+              : current?.status !== t?.status || JSON.stringify(current?.repeat) !== JSON.stringify(t?.repeat)
           ) {
             reason = 'Задача изменилась. Откройте её заново.'
             return
@@ -159,9 +161,9 @@ export function TaskEditor({
         </select>
       </label>
       <label>
-        Родительская задача
+        Основная задача
         <select name="parent" value={parentId} onChange={(e) => setParent(e.target.value)}>
-          <option value="">Без родителя</option>
+          <option value="">Без основной задачи</option>
           {data.tasks
             .filter((x) => x.id !== t?.id)
             .map((x) => {
@@ -192,13 +194,13 @@ export function TaskEditor({
         <input type="checkbox" name="private" defaultChecked={t ? !!t.private : data.defaultPrivate} />
         Приватная задача
       </label>
-      <small>Приватность проекта или родительской задачи действует на все подзадачи.</small>
+      <small>Приватность проекта или основной задачи действует на все подзадачи.</small>
       <AppearancePicker value={t} fallback="Check" />
       <label>
-        Исполнение
+        Способ выполнения
         <select name="mode" defaultValue={t?.mode ?? 'S'}>
-          <option value="S">S — самостоятельно</option>
-          <option value="AI">AI — делегировать нейросети</option>
+          <option value="S">Самостоятельно</option>
+          <option value="AI">Делегировать ИИ</option>
         </select>
       </label>
       <div className="fields">
@@ -223,19 +225,18 @@ export function TaskEditor({
               </option>
             ))}
           </select>
-          {t?.status === 'Готово' && (
-            <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>
-          )}
+          {t?.status === 'Готово' && <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>}
         </label>
         <Select
           name="importance"
           label="Важность задачи"
           values={task.shape.importance.options}
+          labels={importanceLabels}
           selected={t?.importance || 'P1'}
         />
         {projectId && (
           <label>
-            Приоритет в проекте
+            Порядок в проекте
             <input
               required
               type="number"
@@ -253,7 +254,7 @@ export function TaskEditor({
           <input type="date" name="due" defaultValue={t?.due} />
         </label>
         <label>
-          Горизонт
+          Горизонт планирования
           <input name="horizon" list="task-horizons" defaultValue={t?.horizon} />
           <datalist id="task-horizons">
             {Array.from(new Set(data.tasks.map((x) => x.horizon).filter(Boolean)), (v) => (
@@ -264,14 +265,7 @@ export function TaskEditor({
         {data.signals.energy && (
           <label>
             Энергия, 0–10
-            <input
-              type="number"
-              required
-              name="energy"
-              min={0}
-              max={10}
-              defaultValue={t?.energy ?? 5}
-            />
+            <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
           </label>
         )}
         {data.signals.focus && (
@@ -293,10 +287,7 @@ export function TaskEditor({
           warn('')
         }}
       />
-      <PomodoroFields
-        task={t}
-        hasChildren={!!t && completeData(data).tasks.some((x) => x.parent === t.id)}
-      />
+      <PomodoroFields task={t} hasChildren={!!t && completeData(data).tasks.some((x) => x.parent === t.id)} />
       <details>
         <summary>Зависимости и поля Notion</summary>
         <div className="stack my-3">
@@ -355,9 +346,7 @@ export function TaskEditor({
                 'Удалить задачу «' +
                   t.title +
                   '» и её блоки плана? ' +
-                  (t.repeat
-                    ? 'Новые повторы создаваться не будут. Уже созданные задачи останутся. '
-                    : '') +
+                  (t.repeat ? 'Новые повторы создаваться не будут. Уже созданные задачи останутся. ' : '') +
                   'Подзадачи и история сохранятся. Связи с удалённой задачей будут сняты.',
               )
             )

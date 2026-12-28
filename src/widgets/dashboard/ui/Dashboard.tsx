@@ -163,7 +163,7 @@ export function StateCards({ data, run }: { data: Journal; run: (t: Template) =>
         ) : editing ? (
           <Link className="link" to="/metrics?view=manage">
             <Plus size={15} />
-            Управление метриками
+            Настройка метрик
           </Link>
         ) : (
           <Link className="link" to="/metrics">

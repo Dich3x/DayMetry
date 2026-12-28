@@ -34,7 +34,7 @@ export function Templates({ data }: { data: Journal }) {
         </p>
         {editing && (
           <Link className="link" to="/metrics?view=manage">
-            Управление метриками <ArrowRight size={16} />
+            Настройка метрик <ArrowRight size={16} />
           </Link>
         )}
       </div>

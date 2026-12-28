@@ -62,7 +62,7 @@ function JournalApp({ data: full }: { data: Journal }) {
   const path = useLocation().pathname
   const subpages: Record<string, string> = {
     '/settings/hidden': 'Скрытые данные',
-    '/settings/history': 'Журнал изменений',
+    '/settings/history': 'История изменений',
   }
   const page = pages.find((p) => p[0] === path) ?? (subpages[path] ? [path, subpages[path]] : undefined)
   const [modal, open] = useState('')
@@ -91,7 +91,7 @@ function JournalApp({ data: full }: { data: Journal }) {
   }
   const edit = (e?: Entry) => {
     select(e && full.entries.find((x) => x.id === e.id))
-    open(editing ? 'Записать результат' : 'Запись занятия')
+    open(editing ? 'Добавить запись' : 'Запись занятия')
   }
   function changeMode(next: boolean) {
     if (editing === next) return
@@ -114,7 +114,7 @@ function JournalApp({ data: full }: { data: Journal }) {
       <section className="panel box stack">
         <h2>Данные дневника</h2>
         <Link className="settings-link" to="/settings/history">
-          <b>Журнал изменений</b>
+          <b>История изменений</b>
           <small>Коммиты, восстановление и перенос данных</small>
         </Link>
         <Link className="settings-link" to="/settings/hidden">
@@ -259,7 +259,7 @@ function JournalApp({ data: full }: { data: Journal }) {
           {!editing && !form && entry && modal === 'Запись занятия' && (
             <SessionDetails data={data} entry={entry} />
           )}
-          {editing && !form && modal === 'Записать результат' && (
+          {editing && !form && modal === 'Добавить запись' && (
             <SessionForm
               defaultDate={path === '/calendar' ? calendar : today()}
               data={data}
