@@ -25,9 +25,15 @@ import {
   total,
 } from '../model/report'
 import { Breakdown } from '@/widgets/dashboard'
+import { Hint } from '@/shared/ui/Hint'
+import './analytics.css'
 
 const format = (ms: number) =>
-  new Date(ms).toLocaleDateString('ru', { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(ms).toLocaleDateString('ru', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 export default function Analytics({ data }: { data: Journal }) {
   const [period, choose] = useState('Неделя')
   const [date, set] = useState(today())
@@ -46,7 +52,8 @@ export default function Analytics({ data }: { data: Journal }) {
     (ids) => ids.length > 0,
   )
   const controls = (
-    <section className="panel box stack">
+    <section className="panel box stack analytics-controls" aria-label="Период и фильтры">
+      <h2>Период и фильтры</h2>
       <div className="tabs">
         {['День', 'Неделя', 'Месяц', 'Диапазон'].map((x) => (
           <button key={x} aria-pressed={x === period} onClick={() => choose(x)}>
@@ -57,7 +64,8 @@ export default function Analytics({ data }: { data: Journal }) {
       {custom ? (
         <div className="fields">
           <label>
-            С<input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
+            С
+            <input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
           <label>
             До (не включая)
@@ -65,7 +73,7 @@ export default function Analytics({ data }: { data: Journal }) {
           </label>
         </div>
       ) : (
-        <div className="flex gap-2 items-center flex-wrap">
+        <div className="flex gap-2 items-center flex-wrap analytics-date-switch">
           <button
             className="round"
             aria-label="Предыдущий период"
@@ -102,6 +110,10 @@ export default function Analytics({ data }: { data: Journal }) {
           <input type="checkbox" checked={compare} onChange={() => toggle(!compare)} />
           Сравнить с предыдущим периодом
         </label>
+        <Hint
+          short="Сравнение с предыдущим интервалом того же типа."
+          detailed="Сравнение показывает время занятий в выбранном и предыдущем интервалах: например, этой и прошлой недели. Для произвольного диапазона берётся предыдущий интервал той же длины."
+        />
       </details>
     </section>
   )
@@ -144,7 +156,9 @@ export default function Analytics({ data }: { data: Journal }) {
       name: p.name,
       minutes: total(
         rows.filter((e) =>
-          data.tasks.some((t) => t.project === p.id && (e.links?.[t.id] || t.id === e.activity.taskId)),
+          data.tasks.some(
+            (t) => t.project === p.id && (e.links?.[t.id] || t.id === e.activity.taskId),
+          ),
         ),
       ),
     }))
@@ -152,24 +166,25 @@ export default function Analytics({ data }: { data: Journal }) {
   return (
     <div className="stack">
       {controls}
-      <section className="panel box stack">
-        <div className="heading">
+      <section className="panel box stack analytics-duration">
+        <div className="analytics-summary">
           <div>
             <small>Время занятий · {rows.length} записей</small>
-            <h2 className="text-2xl">{duration(minutes)}</h2>
+            <h2 className="analytics-total">{duration(minutes)}</h2>
           </div>
           {compare && (
-            <div className="text-right">
+            <div className="analytics-previous">
               <small>Предыдущий период</small>
               <b>{duration(previous)}</b>
             </div>
           )}
         </div>
+        {!minutes && <p className="analytics-empty">Нет времени занятий за выбранный период.</p>}
         <div className="bar-scroll">
           <div className="bars">
             {buckets.map((bucket, i) => (
               <div key={i} title={bucket.label + ' · ' + duration(bucket.minutes)}>
-                <b>{bucket.minutes || ''}</b>
+                <b>{bucket.minutes}</b>
                 <span style={{ height: Math.max(2, (118 * bucket.minutes) / max) }} />
                 <small>{bucket.label}</small>
               </div>
@@ -179,7 +194,12 @@ export default function Analytics({ data }: { data: Journal }) {
         <small>Длительность в минутах · Паузы исключены</small>
       </section>
       <div className="columns">
-        <Breakdown entries={rows.map((e) => ({ ...e, duration: Math.round(e.duration) }))} />
+        <Breakdown
+          entries={rows.map((e) => ({
+            ...e,
+            duration: Math.round(e.duration),
+          }))}
+        />
         <section className="panel box stack">
           <h2>Метрики</h2>
           {changes.length ? (
@@ -188,14 +208,14 @@ export default function Analytics({ data }: { data: Journal }) {
             <p>Пока нет числовых замеров за этот период.</p>
           )}
           {changes.map((x) => (
-            <div key={x.key} className="heading">
+            <div key={x.key} className="heading analytics-metric">
               <span>
                 {x.label}
                 <small>
                   {x.count} оценок · {x.pairs} пар
                 </small>
               </span>
-              <b>
+              <b className="analytics-metric-number">
                 {x.mean ?? '—'} · {x.change !== null && x.change > 0 ? '+' : ''}
                 {x.change ?? '—'}
               </b>
@@ -350,7 +370,9 @@ export default function Analytics({ data }: { data: Journal }) {
                     sessions,
                     observations: obs,
                     days,
-                    templates: data.templates.filter((t) => obs.some((o) => o.version === t.version)),
+                    templates: data.templates.filter((t) =>
+                      obs.some((o) => o.version === t.version),
+                    ),
                   },
                   null,
                   2,

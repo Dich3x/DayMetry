@@ -1,0 +1,80 @@
+.analytics-controls {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+}
+.analytics-controls .tabs button {
+  font-size: 14px;
+  min-height: 42px;
+}
+.analytics-controls details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.analytics-duration {
+  border-top: 3px solid var(--accent);
+}
+.analytics-summary {
+  display: flex;
+  align-items: start;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.analytics-total {
+  font-size: clamp(26px, 5vw, 36px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  margin-top: 5px;
+}
+.analytics-previous {
+  text-align: right;
+  background: var(--bg);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.analytics-previous b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  display: block;
+}
+.analytics-duration .bars {
+  height: 184px;
+}
+.analytics-duration .bars b,
+.analytics-duration .bars small {
+  font-size: 13px;
+}
+.analytics-empty {
+  color: var(--muted);
+  background: var(--bg);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.analytics-metric {
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+  align-items: center;
+}
+.analytics-metric > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analytics-metric-number {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+@media (max-width: 420px) {
+  .analytics-previous {
+    text-align: left;
+  }
+  .analytics-controls .tabs button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .analytics-controls .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .analytics-date-switch input { width: 138px !important; min-width: 0; }
+  .analytics-date-switch .round { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+  .analytics-date-switch > span { flex-basis: 100%; }
+}
