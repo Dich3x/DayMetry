@@ -1,7 +1,9 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useState } from 'react'
 import {
   autoEndDay,
   canStartDay,
+  createDueRepeats,
+  repeatsDue,
   today,
   dayReminder,
   dueDayEnd,
@@ -59,6 +61,11 @@ export function useDaySchedule(data: Journal) {
   }, [tick])
 
   const now = Date.now()
+  const date = today(new Date(now), data.timeZone)
+  const generate = useMemo(() => repeatsDue(data, date), [data, date])
+  useEffect(() => {
+    if (generate) void update((d) => createDueRepeats(d, Date.now()))
+  }, [generate, date, tick])
   const due = dueDayEnd(data, now)
   const outsideDay = !hasOpenDay(data) && data.timer?.intervals.at(-1)?.[1] === null
   const reminder = dayReminder(data, now)

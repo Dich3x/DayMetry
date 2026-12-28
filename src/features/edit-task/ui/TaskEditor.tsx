@@ -5,6 +5,7 @@ import {
   taskError,
   completionConflict,
   taskStatusLabels,
+  today,
   workedTaskIds,
   nextPriority,
   update,
@@ -17,6 +18,7 @@ import {
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { PomodoroFields, readPomodoro } from './PomodoroFields'
+import { RepeatFields } from './RepeatFields'
 function Select({
   name,
   label,
@@ -54,6 +56,7 @@ export function TaskEditor({
   close: (saved?: boolean) => void
 }) {
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
+  const [repeat, setRepeat] = useState(t?.repeat)
   const locked = copy || t?.status === 'Готово'
   const hasWork = t && workedTaskIds(data).has(t.id)
   const [error, warn] = useState('')
@@ -66,6 +69,12 @@ export function TaskEditor({
         const fd = new FormData(e.currentTarget)
         const fields = Object.fromEntries(fd)
         const pomodoro = readPomodoro(fd)
+        if (
+          repeat?.mode === 'auto' &&
+          repeat.frequency.kind === 'weekdays' &&
+          !repeat.frequency.days.length
+        )
+          return warn('Выберите хотя бы один день недели для повторов.')
         const result = task.safeParse({
           ...fields,
           ...readAppearance(fd),
@@ -77,6 +86,7 @@ export function TaskEditor({
             ? { minutes: t ? t.minutes : null, minMinutes: t?.minMinutes }
             : readTimeLimits(fd)),
           pomodoro,
+          repeat,
           energy: Number(fields.energy ?? t?.energy ?? 5),
           focus: Number(fields.focus ?? t?.focus ?? 5),
           dependencies: fd.getAll('dependencies'),
@@ -86,7 +96,12 @@ export function TaskEditor({
         let reason: string | undefined
         await update((d) => {
           const current = d.tasks.find((x) => x.id === item.id)
-          if (copy ? !!current : current?.status !== t?.status) {
+          if (
+            copy
+              ? !!current
+              : current?.status !== t?.status ||
+                JSON.stringify(current?.repeat) !== JSON.stringify(t?.repeat)
+          ) {
             reason = 'Задача изменилась. Откройте её заново.'
             return
           }
@@ -178,7 +193,9 @@ export function TaskEditor({
               </option>
             ))}
           </select>
-          {t?.status === 'Готово' && <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>}
+          {t?.status === 'Готово' && (
+            <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>
+          )}
         </label>
         <Select
           name="importance"
@@ -215,14 +232,7 @@ export function TaskEditor({
         {data.signals.energy && (
           <label>
             Энергия, 0–10
-            <input
-              type="number"
-              required
-              name="energy"
-              min={0}
-              max={10}
-              defaultValue={t?.energy ?? 5}
-            />
+            <input type="number" required name="energy" min={0} max={10} defaultValue={t?.energy ?? 5} />
           </label>
         )}
         {data.signals.focus && (
@@ -232,7 +242,18 @@ export function TaskEditor({
           </label>
         )}
       </div>
-      <small>Чтобы завершить родительскую задачу или проект, выполните все обязательные задачи внутри них.</small>
+      <small>
+        Чтобы завершить родительскую задачу или проект, выполните все обязательные задачи внутри них.
+      </small>
+      <RepeatFields
+        date={today(new Date(), data.timeZone)}
+        initial={t?.repeat}
+        value={repeat}
+        change={(value) => {
+          setRepeat(value)
+          warn('')
+        }}
+      />
       <PomodoroFields task={t} tasks={data.tasks} />
       <details>
         <summary>Зависимости и поля Notion</summary>
@@ -291,7 +312,11 @@ export function TaskEditor({
               !confirm(
                 'Удалить задачу «' +
                   t.title +
-                  '» и её блоки плана? Подзадачи и история сохранятся. Связи с удалённой задачей будут сняты.',
+                  '» и её блоки плана? ' +
+                  (t.repeat
+                    ? 'Новые повторы создаваться не будут. Уже созданные задачи останутся. '
+                    : '') +
+                  'Подзадачи и история сохранятся. Связи с удалённой задачей будут сняты.',
               )
             )
               return

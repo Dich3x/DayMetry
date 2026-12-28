@@ -16,6 +16,7 @@ import {
   requiredWork,
   completionReason,
   draftTaskCopy,
+  repeatLabel,
   blocked,
   activityFor,
   timeLabel,
@@ -29,6 +30,7 @@ import {
 } from '@/entities/journal'
 import { TaskCompletion } from './TaskCompletion'
 import { CompletedTaskActions } from './CompletedTaskActions'
+import { TaskRepeats } from './TaskRepeats'
 
 const lists = [
   {
@@ -201,7 +203,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                   complete={() => setFinishing(t.id)}
                   open={() => (canEdit ? edit({ task: t }) : select(t.id))}
                   copy={() => edit({ task: draftTaskCopy(data.tasks, t), copy: true })}
-                  returned={showPlanned}
+                  showPlanned={showPlanned}
                 />
               ))}
             </ProgressList>
@@ -244,6 +246,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {details.repeat && <p>{repeatLabel(details.repeat)}</p>}
             {details.pomodoro && (
               <ol className="list-decimal pl-5">
                 {details.pomodoro.steps.map((s, i) => (
@@ -281,7 +284,7 @@ function TaskRow({
   open,
   complete,
   copy,
-  returned,
+  showPlanned,
 }: TaskListProps & {
   task: Task
   reason?: string
@@ -290,7 +293,7 @@ function TaskRow({
   open: () => void
   complete: () => void
   copy: () => void
-  returned: () => void
+  showPlanned: () => void
 }) {
   const canEdit = useEditing()
   const current = data.timer?.activity
@@ -327,8 +330,9 @@ function TaskRow({
               .join(' · ')}
           </small>
         </button>
+        {t.repeat && <TaskRepeats task={t} data={data} showPlanned={showPlanned} />}
         {t.status === 'Готово' ? (
-          <CompletedTaskActions data={data} task={t} copy={copy} returned={returned} />
+          <CompletedTaskActions data={data} task={t} copy={copy} returned={showPlanned} />
         ) : (
           <button
             className="link mt-1"
