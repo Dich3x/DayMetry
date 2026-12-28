@@ -31,7 +31,7 @@ import { Metrics } from '@/pages/metrics'
 import { Templates } from '@/pages/templates'
 import { Survey, commitSurvey } from '@/features/check-in'
 import { Link, useLocation, Navigate } from 'react-router-dom'
-import { Backup } from '@/features/backup'
+import { Backup, ErasePanel, VersionHistory } from '@/features/backup'
 import { Timeline } from '@/widgets/dashboard'
 const Analytics = lazy(() => import('@/pages/analytics'))
 
@@ -41,16 +41,21 @@ const Catalog = lazy(() => import('@/pages/activities'))
 
 declare const __BUILD_SHA__: string
 export default function App() {
-  const data = useJournal()
-  return data ? (
+  const journal = useJournal()
+  return journal ? (
     <Suspense fallback={<p>Открываем…</p>}>
-      <JournalApp data={data} />
+      <JournalApp key={journal.generation} data={journal.data} />
     </Suspense>
   ) : (
     <p className="p-8">Открываем дневник…</p>
   )
 }
 function JournalApp({ data: full }: { data: Journal }) {
+  useEffect(() => {
+    const theme = full.theme ?? 'system'
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('theme', theme)
+  }, [full.theme])
   const data = useMemo(() => visibleJournal(full), [full])
   const [includeHidden, toggleHidden] = useState(false)
   useSync()
@@ -109,11 +114,19 @@ function JournalApp({ data: full }: { data: Journal }) {
   const settings = (
     <div className="stack">
       <section className="panel box stack">
-        <Link className="link" to="/settings/hidden">
-          Скрытые данные →
+        <h2>Данные дневника</h2>
+        <Link className="settings-link" to="/settings/history">
+          <b>Журнал изменений</b>
+          <small>Коммиты, восстановление и перенос данных</small>
         </Link>
+        <Link className="settings-link" to="/settings/hidden">
+          <b>Скрытые данные</b>
+          <small>Просмотр связей и возврат объектов в списки</small>
+        </Link>
+      </section>
+      <section className="panel box stack">
         <h2>Оформление</h2>
-        <Theme />
+        <Theme theme={full.theme} />
         <small>Сборка {__BUILD_SHA__}</small>
       </section>
       {editing ? (
@@ -148,6 +161,7 @@ function JournalApp({ data: full }: { data: Journal }) {
       )}
       <Backup data={full} />
       {editing && <SyncPanel data={full} />}
+      {editing && <ErasePanel data={full} />}
     </div>
   )
   return (
@@ -218,6 +232,7 @@ function JournalApp({ data: full }: { data: Journal }) {
             ← Настройки
           </Link>
         )}
+        {path === '/settings/history' && <VersionHistory data={full} />}
         {path === '/settings/hidden' && <HiddenItems data={full} />}
       </main>
       {prompt && (

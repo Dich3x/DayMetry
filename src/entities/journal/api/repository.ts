@@ -5,7 +5,14 @@ import { db } from './database'
 
 import { read, stores, prepare, record } from './versions'
 export function useJournal() {
-  return useLiveQuery(read, [], undefined)
+  return useLiveQuery(
+    () =>
+      db.transaction('r', db.journal, db.clock, async () => ({
+        data: await read(),
+        generation: (await db.clock.get('current'))?.generation,
+      })),
+    [],
+  )
 }
 export async function update(change: (data: Journal) => void) {
   await commit(change)

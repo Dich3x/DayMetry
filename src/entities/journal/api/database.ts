@@ -6,7 +6,7 @@ import type { Meta } from './sync'
 export const db = new Dexie('daymetry-journal') as Dexie & {
   journal: EntityTable<{ id: string; data: Journal }, 'id'>
   files: EntityTable<{ id: string; blob: Blob; hash?: string }, 'id'>
-  clock: EntityTable<{ id: string; date: string; generation?: string }, 'id'>
+  clock: EntityTable<{ id: string; date: string; generation?: string; reset?: boolean }, 'id'>
   revisions: EntityTable<Revision, 'seq'>
   objects: EntityTable<{ id: string; blob: Blob }, 'id'>
   sync: EntityTable<Meta & { id: string }, 'id'>

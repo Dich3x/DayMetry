@@ -33,6 +33,9 @@ export * from './model/pageTree'
 export * from './model/branches'
 export * from './model/revisions'
 export {
+  clearDiary,
+  eraseText,
+  useRevisionCount,
   dailySnapshot,
   previewRestore,
   restoreVersion,

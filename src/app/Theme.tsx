@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
-import { useState } from 'react'
+import { update, type Journal } from '@/entities/journal'
 
 const themes = [
   ['light', 'Светлая', Sun],
@@ -7,13 +7,11 @@ const themes = [
   ['dark', 'Тёмная', Moon],
 ] as const
 
-export function Theme() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme)
-
+export function Theme({ theme }: { theme: Journal['theme'] }) {
   function select(key: (typeof themes)[number][0]) {
-    localStorage.setItem('theme', key)
-    document.documentElement.dataset.theme = key
-    setTheme(key)
+    void update((d) => {
+      d.theme = key
+    })
   }
 
   return (

@@ -74,15 +74,20 @@ export async function record(
     })
   }
 }
-export async function prepare(d: Journal) {
+export async function prepare(d: Journal, editing = true) {
   const date = today(new Date(), d.timeZone)
   const clock = await db.clock.get('current')
+  if (clock?.reset && editing) {
+    if (!(await db.revisions.count())) await record(d, 'Начальный снимок')
+    else await record(d, 'Начальный снимок', '', ['journal'])
+    await db.clock.update('current', { reset: false })
+  }
   if (clock?.date === date) return
   await record(d, clock ? 'Итоги дня' : 'Начальный снимок')
-  await db.clock.put({ ...clock, id: 'current', date })
+  await db.clock.put({ ...clock, id: 'current', date, reset: false })
 }
 export function dailySnapshot() {
-  return db.transaction('rw', stores, async () => prepare(await read()))
+  return db.transaction('rw', stores, async () => prepare(await read(), false))
 }
 export function createCommit(title: string, description: string, selected: Branch[]) {
   if (!title.trim()) throw Error('Укажите название коммита.')
@@ -93,6 +98,55 @@ export function createCommit(title: string, description: string, selected: Branc
 export function useRevisions() {
   return useLiveQuery(() => db.revisions.toArray(), [])
 }
+export function useRevisionCount() {
+  return useLiveQuery(
+    async () => ({
+      journal: await db.revisions.where('branch').equals('journal').count(),
+      total: await db.revisions.count(),
+    }),
+    [],
+  )
+}
+export const eraseText = { journal: 'УДАЛИТЬ ДНЕВНИК', all: 'УДАЛИТЬ ВСЕ ДАННЫЕ' }
+export async function clearDiary(
+  expected: Journal,
+  mode: keyof typeof eraseText,
+  text: string,
+  count: number,
+) {
+  if (text !== eraseText[mode]) throw Error('Введите фразу подтверждения полностью.')
+  await db.transaction('rw', stores, async () => {
+    const current = await read()
+    ensureSame(current, expected)
+    if (count !== (await db.revisions.count()))
+      throw Error('История изменилась. Откройте подтверждение заново.')
+    await db.sync.clear()
+    const data =
+      mode === 'all'
+        ? schema.parse({ entries: [], theme: 'system' })
+        : resumeSnapshot(configuration(current), 0)
+    if (mode === 'all') {
+      await db.revisions.clear()
+      await db.objects.clear()
+      await db.files.clear()
+    } else await db.revisions.where('branch').equals('journal').delete()
+    await db.journal.clear()
+    await db.journal.put({ id: 'current', data })
+    await db.clock.put({
+      id: 'current',
+      date: today(new Date(), data.timeZone),
+      reset: true,
+      generation: crypto.randomUUID(),
+    })
+  })
+  for (const key of ['daymetry-dismissed', 'daymetry-morning-notified', 'daymetry-evening-notified'])
+    localStorage.removeItem(key)
+  if (mode === 'all') {
+    localStorage.removeItem('daymetry-mode')
+    localStorage.removeItem('theme')
+  }
+}
+
 export async function writeCurrent(data: Journal) {
   await db.journal.put({ id: 'current', data: validate(data) })
   await db.sync.update('state', { pending: crypto.randomUUID() })
