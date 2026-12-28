@@ -3,10 +3,7 @@ import { exchange } from './sync'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './database'
 
-async function read() {
-  const row = await db.journal.get('current')
-  return schema.parse(row ? row.data : { entries: [] })
-}
+import { read, stores, prepare, record } from './versions'
 export function useJournal() {
   return useLiveQuery(read, [], undefined)
 }
@@ -19,13 +16,15 @@ export async function commit(
   files?: { put?: StoredFile[]; remove?: string[] },
 ) {
   try {
-    const stores = files ? [db.journal, db.sync, db.files] : [db.journal, db.sync]
     await db.transaction('rw', stores, async () => {
       const data = await read()
+      await prepare(data)
+      const open = data.days.at(-1)?.end === ''
       change(data)
       await db.journal.put({ id: 'current', data: schema.parse(data) })
       if (files?.remove?.length) await db.files.bulkDelete(files.remove)
       if (files?.put?.length) await db.files.bulkPut(files.put)
+      if (open && data.days.at(-1)?.end) await record(schema.parse(data), 'Итоги дня')
       const meta = await db.sync.get('state')
       if (meta) await db.sync.update('state', { pending: crypto.randomUUID() })
     })
@@ -47,10 +46,13 @@ export async function connect(endpoint?: string) {
   await db.sync.put({ id: 'state', endpoint, base: null, pending: crypto.randomUUID() })
 }
 export async function resolveConflict(remote: boolean) {
-  await db.transaction('rw', db.sync, db.journal, async () => {
+  await db.transaction('rw', stores, async () => {
     const state = await db.sync.get('state')
     if (!state?.conflict) return
-    if (remote) await db.journal.put({ id: 'current', data: validate(state.conflict.data) })
+    if (remote) {
+      await record(await read(), 'Перед заменой с сервера')
+      await db.journal.put({ id: 'current', data: validate(state.conflict.data) })
+    }
     await db.sync.update('state', {
       base: state.conflict.revision,
       pending: remote ? undefined : crypto.randomUUID(),
@@ -71,7 +73,7 @@ export async function synchronize() {
     try {
       const result = await exchange(meta, data)
       const remote = validate(result.data)
-      await db.transaction('rw', db.sync, db.journal, async () => {
+      await db.transaction('rw', stores, async () => {
         const current = await db.sync.get('state')
         if (
           !current ||
@@ -86,8 +88,10 @@ export async function synchronize() {
         }
         const changed = current.pending !== meta.pending
         if (changed && !meta.pending) return
-        if (!changed && result.revision !== meta.base)
+        if (!changed && result.revision !== meta.base) {
+          if (!meta.pending) await record(await read(), 'Перед заменой с сервера')
           await db.journal.put({ id: 'current', data: remote })
+        }
         await db.sync.update('state', {
           base: result.revision,
           at: Date.now(),

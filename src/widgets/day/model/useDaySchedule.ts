@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import {
+  dailySnapshot,
   autoEndDay,
   canStartDay,
   createDueRepeats,
@@ -62,6 +63,9 @@ export function useDaySchedule(data: Journal) {
 
   const now = Date.now()
   const date = today(new Date(now), data.timeZone)
+  useEffect(() => {
+    void dailySnapshot().catch(() => alert('Не удалось записать историю. Проверьте свободное место.'))
+  }, [date])
   const generate = useMemo(() => repeatsDue(data, date), [data, date])
   useEffect(() => {
     if (generate) void update((d) => createDueRepeats(d, Date.now()))

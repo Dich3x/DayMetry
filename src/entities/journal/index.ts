@@ -31,3 +31,11 @@ export * from './api/documents'
 export * from './api/archive'
 export * from './model/pageTree'
 export * from './model/branches'
+export * from './model/revisions'
+export {
+  dailySnapshot,
+  previewRestore,
+  restoreVersion,
+  createCommit,
+  useRevisions,
+} from './api/versions'
