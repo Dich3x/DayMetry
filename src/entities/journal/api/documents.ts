@@ -38,8 +38,13 @@ export async function deleteProject(id: string) {
       const pages = data.projectPages.filter((p) => p.projectId === id)
       remove.push(...attachments(pages).map((file) => file.id))
       data.projectPages = data.projectPages.filter((p) => p.projectId !== id)
+      const secret = data.projects.find((p) => p.id === id)?.private
       data.projects = data.projects.filter((p) => p.id !== id)
-      for (const task of data.tasks) if (task.project === id) task.project = ''
+      for (const task of data.tasks)
+        if (task.project === id) {
+          if (secret) task.private = true
+          task.project = ''
+        }
     },
     { remove },
   )

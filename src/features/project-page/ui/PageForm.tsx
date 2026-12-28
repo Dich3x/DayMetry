@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { deletePage, savePage, update, type BlockPosition, type PageTree } from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
@@ -12,6 +13,13 @@ type FormProps = {
 }
 
 export function PageForm({ projectId, tree, draft, open, cancel }: FormProps) {
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const initial = tree.byId.get(draft.id ?? '')
   const options = tree.outline.filter(
     ({ page }) => !initial || (page !== initial && !tree.ancestors(page.id).includes(initial)),
@@ -28,7 +36,7 @@ export function PageForm({ projectId, tree, draft, open, cancel }: FormProps) {
     )
       return
     await deletePage(initial.id)
-    open(tree.parents.get(initial.id)?.id)
+    if (mounted.current) open(tree.parents.get(initial.id)?.id)
   }
   return (
     <form
@@ -48,7 +56,7 @@ export function PageForm({ projectId, tree, draft, open, cancel }: FormProps) {
             draft.position,
           )
         })
-        open(id)
+        if (mounted.current) open(id)
       }}
     >
       <label>

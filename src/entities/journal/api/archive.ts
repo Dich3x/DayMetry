@@ -135,14 +135,17 @@ export async function readArchive(text: string) {
   const states = new Map<Branch, State>()
   let last = 0
   const needed = new Set<string>()
+  const keys = new Set<string>()
   for (const r of m.history) {
     if (
+      keys.has(r.branch + r.batch) ||
       !r.seq ||
       r.seq <= last ||
       m.exportType === 'public' ||
       (m.exportType === 'configuration' && r.branch === 'journal')
     )
       throw Error('Неверная последовательность версий.')
+    keys.add(r.branch + r.batch)
     last = r.seq
     const old = states.get(r.branch)
     const state = r.snapshot ? structuredClone(r.snapshot) : old && applyPatches(old, r.changes)
@@ -170,7 +173,10 @@ export function importPreview(current: Journal, copy: Copy, mode: ImportMode, se
   }
   const { data, fileIds } = mergeConfig(current, copy.data, mode === 'select' ? selected : undefined)
   const files = copy.files.flatMap((f) => (fileIds.has(f.id) ? [{ ...f, id: fileIds.get(f.id)! }] : []))
-  return { data: resumeSnapshot(data, copy.at, false), files }
+  const existing = new Set(current.tasks.map((t) => t.id))
+  const incomingTasks = data.tasks.filter((t) => !existing.has(t.id))
+  resumeSnapshot({ ...data, tasks: incomingTasks }, copy.at, false)
+  return { data, files }
 }
 
 async function appendHistory(copy: Copy) {
@@ -180,16 +186,18 @@ async function appendHistory(copy: Copy) {
     configuration: await db.revisions.where('branch').equals('configuration').count(),
   }
   const known = new Set((await db.revisions.toArray()).map((r) => r.branch + r.batch))
-  const batches = new Map<string, string>()
+
   const written = new Set<Branch>()
   for (const row of copy.history) {
     const prev = states.get(row.branch)
     const state = row.snapshot ? structuredClone(row.snapshot) : applyPatches(prev!, row.changes)
     states.set(row.branch, state)
-    if (known.has(row.branch + row.batch)) continue
-    if (!batches.has(row.batch)) batches.set(row.batch, crypto.randomUUID())
+    if (known.has(row.branch + row.batch)) {
+      written.delete(row.branch)
+      continue
+    }
     const first = counts[row.branch]++ % 50 === 0
-    const r = { ...row, batch: batches.get(row.batch)! }
+    const r = { ...row }
     delete r.seq
     if (first || !prev || row.snapshot || !written.has(row.branch)) r.snapshot = structuredClone(state)
     await db.revisions.add(r)

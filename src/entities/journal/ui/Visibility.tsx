@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { EyeOff, Network, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Modal } from '@/shared/ui/Modal'
@@ -23,6 +23,13 @@ export function VisibilityActions({
   target: Identity
   done?: () => void
 }) {
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const d = completeData(data)
   const [view, show] = useState<Identity>()
   const [preview, set] = useState<ReturnType<typeof setHidden>>()
@@ -59,7 +66,7 @@ export function VisibilityActions({
       return
     }
     close()
-    done?.()
+    if (mounted.current) done?.()
   }
   return (
     <div className="flex flex-wrap gap-3">

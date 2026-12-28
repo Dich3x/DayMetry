@@ -12,6 +12,7 @@ import {
   type Activity,
   type Task,
   type Timer,
+  tasksForCompletion,
   completeData,
   taskRequirement,
   requiredWork,
@@ -74,7 +75,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
   const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
   const totals = useMemo(() => recordedTaskTimes(data.entries), [data.entries])
-  const required = useMemo(() => requiredWork(completeData(data).tasks), [data])
+  const required = useMemo(() => requiredWork(tasksForCompletion(data)), [data])
   const eligible = data.tasks.filter(
     (t) =>
       (!project || t.project === project) &&

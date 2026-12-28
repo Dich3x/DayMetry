@@ -35,8 +35,13 @@ export function NotionPanel({ server, data }: { server: string; data: Journal })
           const notebooks = new Set(d.projectPages.map((p) => p.projectId))
           const local = d.projects.filter((p) => notebooks.has(p.id) && !imported.has(p.id))
           retained = local.length
-          d.projects = [...result.projects, ...local]
-          d.tasks = result.tasks
+          // Older Notion bridges may omit DayMetry-only visibility fields.
+          const keep = (id: string, items: Journal['tasks'] | Journal['projects']) => {
+            const item = items.find((x) => x.id === id)
+            return { private: item ? item.private : d.defaultPrivate, hidden: item?.hidden }
+          }
+          d.projects = [...result.projects.map((p) => ({ ...p, ...keep(p.id, d.projects) })), ...local]
+          d.tasks = result.tasks.map((t) => ({ ...t, ...keep(t.id, d.tasks) }))
         })
         message(
           retained

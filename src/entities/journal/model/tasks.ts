@@ -1,3 +1,4 @@
+import { privateTasks } from './privacy'
 import { completeData } from './visibility'
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
@@ -7,7 +8,11 @@ import { liveActivities } from './activities'
 import { timeLimits } from './timeLimits'
 import { pomodoro } from './pomodoro'
 import { taskRepeat } from './recurrence'
-const visibility = { hidden: z.boolean().optional(), private: z.boolean().optional() }
+const visibility = {
+  activityId: z.string().optional(),
+  hidden: z.boolean().optional(),
+  private: z.boolean().optional(),
+}
 export const project = z.object({
   ...visibility,
   ...appearance,
@@ -111,9 +116,13 @@ export function updateSubtaskSteps(tasks: Task[], id: string, child?: Task) {
 
 export function removeTask(data: Journal, id: string) {
   updateSubtaskSteps(data.tasks, id)
+  const secret = privateTasks(data).has(id)
   data.tasks = data.tasks.filter((t) => t.id !== id)
   for (const task of data.tasks) {
-    if (task.parent === id) task.parent = ''
+    if (task.parent === id) {
+      if (secret) task.private = true
+      task.parent = ''
+    }
     task.dependencies = task.dependencies.filter((key) => key !== id)
   }
   data.plans = data.plans.filter((p) => p.task !== id)
@@ -134,7 +143,10 @@ export function blocked(d: Journal, t: Task) {
 }
 export function activityFor(d: Journal, t: Task): Activity {
   const project = d.projects.find((p) => p.id === t.project)
-  const a = d.catalog.find((a) => a.title === (t.activity || project?.activity))
+  const source = t.activity ? t : project
+  const a = d.catalog.find((a) =>
+    source?.activityId ? a.id === source.activityId : a.title === source?.activity,
+  )
   return {
     ...a,
     group: a?.group ?? '',

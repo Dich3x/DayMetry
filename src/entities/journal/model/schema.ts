@@ -130,6 +130,20 @@ export type Journal = z.infer<typeof journal>
 export const schema = journal.transform((data) => {
   // Legacy catalog rows have no ID. A deterministic migration keeps old tabs in agreement.
   const catalog = new Map(data.catalog.map((a) => [a.title, (a.id ??= 'legacy:' + a.title)]))
+  // Forms and the existing server still accept activity names. Persist the resolved key for lookups.
+  for (const row of [...data.projects, ...data.tasks, ...data.plans, ...data.goals]) {
+    const title =
+      'activity' in row
+        ? row.activity
+        : 'target' in row
+          ? row.target
+          : row.task || row.habit
+            ? ''
+            : row.name
+    const id = catalog.get(title)
+    if (id) row.activityId = id
+    else delete row.activityId
+  }
   const tasks = new Map(data.tasks.map((t) => [t.id, t]))
   const projects = new Map(data.projects.map((p) => [p.id, p.name]))
   for (const row of [...data.pausedTimers, ...(data.timer ? [data.timer] : [])]) {
@@ -163,6 +177,19 @@ export const schema = journal.transform((data) => {
 
 export function validate(raw: unknown) {
   const data = schema.parse(raw)
+  for (const ids of [
+    data.projects.map((p) => p.id),
+    data.tasks.map((t) => t.id),
+    data.catalog.map((a) => a.id!),
+    data.plans.map((p) => p.id),
+    data.goals.map((g) => g.id),
+    data.entries.map((e) => e.id),
+    data.observations.map((o) => o.id),
+    data.templates.map((t) => t.version),
+  ]) {
+    if (ids.some((id) => !id) || new Set(ids).size !== ids.length)
+      throw Error('Пустой или повторяющийся идентификатор.')
+  }
   const projects = new Set(data.projects.map((p) => p.id))
   if (data.projectPages.some((p) => !projects.has(p.projectId)))
     throw Error('Для страницы не найден проект.')

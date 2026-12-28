@@ -33,7 +33,7 @@ export function Modal({
         <div className="heading mb-5">
           <h2>{title}</h2>
           {!required && (
-            <button aria-label="Закрыть" onClick={close}>
+            <button type="button" aria-label="Закрыть" onClick={close}>
               <X size={21} />
             </button>
           )}

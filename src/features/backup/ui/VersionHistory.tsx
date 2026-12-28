@@ -83,11 +83,19 @@ function label(value: unknown): string {
   }
   return value == null ? '—' : String(value).slice(0, 120)
 }
-function Changes({ changes, old }: { changes: Patch[]; old?: State }) {
+function Changes({
+  changes,
+  old,
+  expanded = false,
+}: {
+  changes: Patch[]
+  old?: State
+  expanded?: boolean
+}) {
   const [limit, more] = useState(30)
   if (!changes.length) return <small>Новых изменений нет</small>
   return (
-    <details className="version-changes">
+    <details className="version-changes" open={expanded || undefined}>
       <summary>{describe(changes)}</summary>
       {changes.slice(0, limit).map(({ path, op, value }, i) => {
         const previous = path.reduce<unknown>(
@@ -137,7 +145,7 @@ function RevisionRow({ row, rows, open }: { row: Revision; rows: Revision[]; ope
       {row.description && <p className="whitespace-pre-wrap">{row.description}</p>}
       {row.changes.length > 0 &&
         (expanded ? (
-          <Changes changes={row.changes} old={replay(rows, row.branch, row.seq! - 1)} />
+          <Changes expanded changes={row.changes} old={replay(rows, row.branch, row.seq! - 1)} />
         ) : (
           <button className="link text-xs" onClick={() => toggle(true)}>
             {describe(row.changes)} →
@@ -181,7 +189,7 @@ export function VersionHistory({ data }: { data: Journal }) {
     [note, info] = useState('')
   const editing = useEditing()
   const pending = useMemo(() => {
-    const old = replay(rows ?? [], branch) ?? {}
+    const old = replay(rows ?? [], branch) ?? projectState(data, branch)
     const state = projectState(data, branch)
     // File metadata is already represented by blocks. Digests live only in saved snapshots.
     delete old.files

@@ -73,6 +73,10 @@
   flex-wrap: wrap;
 }
 .space-info progress {
+  appearance: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
   height: 7px;
   min-width: 100px;
   flex: 1;
@@ -101,4 +105,10 @@ button.erase-confirm:hover {
   .revision {
     padding-left: 16px;
   }
+}
+.space-info progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.space-info progress::-webkit-progress-value {
+  background: var(--accent);
 }

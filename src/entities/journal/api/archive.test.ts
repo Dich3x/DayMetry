@@ -57,3 +57,13 @@ test('восстановление не оставляет страницы бе
     importJournal(JSON.stringify({ version: 2, data: snapshot, unavailable: [file.id] })),
   ).toThrow('Для страницы не найден проект.')
 })
+test('старый архив с неоднозначными идентификаторами отклоняется', () => {
+  expect(() =>
+    importJournal(
+      JSON.stringify({
+        version: 1,
+        data: { ...journal, projects: [project, { ...project, private: true }] },
+      }),
+    ),
+  ).toThrow('идентификатор')
+})

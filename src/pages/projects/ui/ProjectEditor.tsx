@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   VisibilityActions,
+  tasksForCompletion,
   completeData,
   project,
   projectStateLabels,
@@ -30,7 +31,7 @@ export function ProjectEditor({
   const started = initial && workedProjectIds(completeData(data).tasks).has(initial.id)
   const reason =
     initial && initial.state !== 'Завершён'
-      ? completionReason(requiredWork(completeData(data).tasks).projects.get(initial.id))
+      ? completionReason(requiredWork(tasksForCompletion(data)).projects.get(initial.id))
       : undefined
   return (
     <form

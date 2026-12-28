@@ -65,14 +65,49 @@ export function journalPart(d: Journal): LogData {
 }
 
 export function configuration(d: Journal): Journal {
-  const c = structuredClone(d)
-  delete c.detached
-  delete c.pending
-  delete c.timer
-  c.days = []
-  c.entries = []
-  c.observations = []
-  c.pausedTimers = []
+  // Only explicitly transferable fields belong in a configuration, including public exports.
+  const {
+    theme,
+    defaultPrivate,
+    available,
+    weights,
+    plans,
+    goals,
+    tasks,
+    projects,
+    projectPages,
+    catalog,
+    customGroups,
+    timeZone,
+    morning,
+    evening,
+    autoEnd,
+    templates,
+    signals,
+  } = d
+  const c: Journal = structuredClone({
+    theme,
+    defaultPrivate,
+    available,
+    weights,
+    plans,
+    goals,
+    tasks,
+    projects,
+    projectPages,
+    catalog,
+    customGroups,
+    timeZone,
+    morning,
+    evening,
+    autoEnd,
+    templates,
+    signals,
+    days: [],
+    entries: [],
+    observations: [],
+    pausedTimers: [],
+  })
   for (const t of c.tasks) {
     t.status = 'В планах'
     if (t.repeat) {

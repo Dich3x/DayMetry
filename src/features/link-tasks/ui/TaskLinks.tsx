@@ -1,5 +1,5 @@
 import {
-  completeData,
+  tasksForCompletion,
   completionReason,
   requiredWork,
   unfinished,
@@ -7,7 +7,7 @@ import {
 } from '@/entities/journal'
 
 function linkRestrictions(data: Journal) {
-  const { parents } = requiredWork(completeData(data).tasks)
+  const { parents } = requiredWork(tasksForCompletion(data))
   const timed = new Set(unfinished(data).map((timer) => timer.activity.taskId))
   return (id: string) =>
     timed.has(id)

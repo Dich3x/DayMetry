@@ -43,11 +43,11 @@ export function visibility(d: Journal) {
     for (const id of keys) link(item, get('group', id), all)
   }
   for (const p of d.projects)
-    link(get('project', p.id)!, get('activity', activities.get(p.activity)), true)
+    link(get('project', p.id)!, get('activity', p.activityId ?? activities.get(p.activity)), true)
   const children = new Map<string, Entity[]>()
   for (const t of d.tasks) {
     const item = get('task', t.id)!
-    link(item, get('activity', activities.get(t.activity)), true)
+    link(item, get('activity', t.activityId ?? activities.get(t.activity)), true)
     link(item, get('project', t.project), true)
     link(item, get('task', t.parent))
     for (const id of t.dependencies) link(item, get('task', id))
@@ -80,16 +80,26 @@ export function visibility(d: Journal) {
     )
   }
   const plans = d.plans.filter((p) =>
-    p.task ? !get('task', p.task)?.reason : p.habit || !get('activity', activities.get(p.name))?.reason,
+    p.task
+      ? !get('task', p.task)?.reason
+      : p.habit || !get('activity', p.activityId ?? activities.get(p.name))?.reason,
   )
   const goals = d.goals.filter(
-    (g) => !get('group', g.target)?.reason && !get('activity', activities.get(g.target))?.reason,
+    (g) =>
+      !get('group', g.target)?.reason &&
+      !get('activity', g.activityId ?? activities.get(g.target))?.reason,
   )
   return { items, get, hidden, entryHidden, plans, goals }
 }
 const sources = new WeakMap<Journal, Journal>()
 export function completeData(d: Journal) {
   return sources.get(d) ?? d
+}
+export function tasksForCompletion(d: Journal) {
+  const all = completeData(d)
+  if (d === all) return d.tasks
+  const visible = new Set(d.tasks.map((t) => t.id))
+  return all.tasks.map((t) => (visible.has(t.id) ? t : { ...t, hidden: true }))
 }
 export function visibleJournal(d: Journal): Journal {
   const v = visibility(d)

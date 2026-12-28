@@ -76,6 +76,7 @@ export function Backup({ data, advanced = false }: { data: Journal; advanced?: b
     info('Импорт завершён. Предыдущая версия доступна в журнале.')
   }
   const options = { pages, files }
+  const outgoing = kind && forExport(data, kind, options)
   const alert = error && <p role="alert">{error}</p>
   return (
     <section className="panel box stack">
@@ -175,7 +176,27 @@ export function Backup({ data, advanced = false }: { data: Journal; advanced?: b
                 файл другим людям.
               </p>
             )}
-            <p>{summary(forExport(data, kind, options))}</p>
+            {outgoing && (
+              <>
+                <p>{summary(outgoing)}</p>
+                {kind === 'public' && (
+                  <details>
+                    <summary>Посмотреть состав файла</summary>
+                    <div className="max-h-52 overflow-auto">
+                      {importOptions(outgoing).map((item) => (
+                        <p key={item.id}>{item.label}</p>
+                      ))}
+                      {outgoing.projectPages.map((p) => (
+                        <p key={p.id}>Страница · {p.title}</p>
+                      ))}
+                      {attachments(outgoing.projectPages).map((f) => (
+                        <p key={f.id}>Файл · {f.name}</p>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </>
+            )}
             {alert}
             <button
               className="primary"

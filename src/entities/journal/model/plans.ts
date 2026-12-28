@@ -6,6 +6,7 @@ import { today } from './day'
 export const plan = z.object({
   ...appearance,
   id: z.string(),
+  activityId: z.string().optional(),
   date: z.string(),
   start: z.number(),
   minutes: z.number().positive(),
@@ -19,6 +20,7 @@ export const plan = z.object({
 export const goal = z.object({
   ...appearance,
   id: z.string(),
+  activityId: z.string().optional(),
   target: z.string(),
   period: z.enum(['День', 'Неделя', 'Месяц']),
   unit: z.enum(['мин', 'раз']),
@@ -91,7 +93,9 @@ export function progress(data: Journal, g: Goal, date: string) {
       e.date &&
       e.date >= first &&
       e.date <= last &&
-      (e.activity.title === g.target || matchesGroups(e.activity, [g.target])),
+      (g.activityId && e.activity.id
+        ? e.activity.id === g.activityId
+        : e.activity.title === g.target || matchesGroups(e.activity, [g.target])),
   )
   return entries.reduce((s, e) => s + (g.unit === 'мин' ? e.duration : 1), 0)
 }

@@ -1,9 +1,11 @@
 import { test, expect } from 'vitest'
 import { configuration, journalPart, joinBranches, resumeSnapshot } from './branches'
 import { validate } from './schema'
-
-import { visibility, visibleJournal, setHidden, connections } from './visibility'
+import { forExport, mergeConfig } from './transfer'
+import { visibility, visibleJournal, setHidden, connections, tasksForCompletion } from './visibility'
 import { repeatsDue } from './taskRepeats'
+import { removeTask } from './tasks'
+import { completionReason, requiredWork } from './requiredTasks'
 function example() {
   return validate({
     projects: [
@@ -61,7 +63,6 @@ test('при восстановлении таймер останавливае�
   expect(resumeSnapshot(d, 150).timer?.intervals).toEqual([[100, 150]])
 })
 
-import { forExport, mergeConfig } from './transfer'
 test('публичный файл исключает иерархию, ссылки, шаги, планы и файлы приватных объектов, оставляя скрытые', () => {
   const d = example()
   const t = d.tasks[0]
@@ -148,4 +149,23 @@ test('нельзя скрыть таймер на паузе, скрытие п�
   expect(repeatsDue(d, '2026-01-02')).toBe(true)
   setHidden(d, target, true)
   expect(repeatsDue(d, '2026-01-02')).toBe(false)
+})
+test('удаление приватного родителя не раскрывает оставшиеся подзадачи', () => {
+  const d = example()
+  d.tasks[0].private = true
+  d.tasks.push({ ...d.tasks[0], private: false, id: 'sub', parent: 't', title: 'Личная' })
+  removeTask(d, 't')
+  expect(d.tasks[0].private).toBe(true)
+  expect(forExport(d, 'public').tasks).toEqual([])
+})
+test('скрытые по связи обязательные задачи по-прежнему объясняют блокировку завершения', () => {
+  const d = example()
+  d.catalog = [
+    { id: 'one', title: 'Чтение', hidden: true, minutes: 10, group: '', subject: '', icon: 'Sun' },
+  ]
+  d.tasks[0].activity = 'Чтение'
+  d.tasks[0].status = 'В работе'
+  const view = visibleJournal(d)
+  expect(view.tasks).toHaveLength(0)
+  expect(completionReason(requiredWork(tasksForCompletion(view)).projects.get('p'))).toContain('скрытая')
 })
