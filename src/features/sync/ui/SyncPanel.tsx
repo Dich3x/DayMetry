@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { download } from '@/shared/lib/download'
 import { NotionPanel } from './NotionPanel'
 import { useEffect, useState } from 'react'
@@ -57,6 +58,7 @@ export function SyncPanel({ data }: { data: Journal }) {
             остаются на устройстве.
           </small>
           <input type="url" required name="server" placeholder="https://…" aria-label="Адрес API" />
+          <Hint short="Введите HTTPS-адрес вашего сервера." detailed="Введите HTTPS-адрес сервера DayMetry, который вы настроили для своего дневника. После подключения обмен будет происходить через этот сервер." />
           {error && <p role="alert">{error}</p>}
           <button className="secondary">Подключить сервер</button>
         </form>

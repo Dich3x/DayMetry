@@ -1,3 +1,4 @@
+import './session-ui.css'
 import { Pause, Play, Square } from 'lucide-react'
 import {
   currentStep,
@@ -24,7 +25,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
     const items = rows.filter((t) => (today(new Date(timerStart(t))) !== date) === earlier)
     if (!items.length) return null
     return (
-      <section key={title} aria-label={title} className="panel box mt-4">
+      <section key={title} aria-label={title} className="panel box unfinished-list mt-4">
         <h2 className="flex items-center gap-2">
           {title}
           <span className="rounded-full bg-[var(--tint)] px-2 py-0.5 text-xs text-accent">
@@ -43,7 +44,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
             const action = running ? 'Приостановить' : 'Продолжить'
             const stop = a.taskId ? 'Остановить таймер' : 'Завершить'
             return (
-              <li key={t.id} className="flex items-center gap-2 py-3 last:pb-0 sm:gap-4">
+              <li key={t.id} className={`unfinished-row ${running ? "is-running" : "is-paused"} flex items-center gap-2 py-3 last:pb-0 sm:gap-4`}>
                 <span className="symbol" style={{ color: a.color ?? groupOf(a).color }}>
                   <Mark item={a} />
                 </span>
@@ -56,7 +57,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                   )}
                   <small>
                     {a.taskId && 'Задача · '}
-                    <span className={running ? 'text-accent' : ''}>{running ? 'Идёт' : 'На паузе'}</span>
+                    <span className="unfinished-status">{running ? 'Идёт' : 'На паузе'}</span>
                     {' · '}
                     {earlier && start.toLocaleDateString('ru', { day: 'numeric', month: 'short' }) + ' '}
                     {start.toTimeString().slice(0, 5)}
@@ -64,7 +65,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                   </small>
                   {!available && <small>Запуск недоступен. Можно сохранить время.</small>}
                 </div>
-                <span className="text-[13px] font-medium tabular-nums sm:text-sm">
+                <span className="unfinished-clock font-medium tabular-nums">
                   {step && <small>Всего</small>}
                   {timerClock(seconds)}
                 </span>

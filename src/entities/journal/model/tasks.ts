@@ -151,7 +151,7 @@ export function parentConflict(d: Journal, next: Task[]) {
         return 'Нельзя включить помодоро у задачи с подзадачами.'
       continue
     }
-    if (!parent) return 'Родительская задача удалена. Выберите другую.'
+    if (!parent) return 'Основная задача удалена. Выберите другую.'
     const reason = parentRestriction(d, parent)
     if (reason) return 'Нельзя добавить подзадачу к «' + parent.title + '» — ' + reason + '.'
   }

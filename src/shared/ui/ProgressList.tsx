@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 const headings = {
   'Не начаты': { icon: CircleDashed, color: 'text-[var(--muted)]' },
   'В работе': { icon: CirclePlay, color: 'text-accent' },
-  Завершены: { icon: CircleCheck, color: 'text-emerald-600' },
+  Завершены: { icon: CircleCheck, color: 'text-[var(--success)]' },
 }
 
 export function ProgressGrid({ count, children }: { count: number; children: ReactNode }) {
@@ -34,15 +34,15 @@ export function ProgressList({
         <button
           type="button"
           aria-expanded={expanded}
-          className="flex w-full items-center gap-2 pt-4 text-left"
+          className="progress-toggle flex w-full items-center gap-2 pt-4 text-left"
           onClick={toggle}
         >
-          <Icon size={18} className={color} />
+          <Icon size={18} className={color + ' shrink-0'} />
           {title}
-          <span className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-xs tabular-nums">{count}</span>
+          <span className="progress-count tabular-nums">{count}</span>
           <ChevronDown
             size={16}
-            className={'ml-auto text-[var(--muted)] ' + (expanded ? '' : '-rotate-90')}
+            className={'ml-auto shrink-0 text-[var(--muted)] ' + (expanded ? '' : '-rotate-90')}
           />
         </button>
       </h3>

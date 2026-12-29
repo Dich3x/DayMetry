@@ -25,6 +25,7 @@ export function Theme({ theme }: { theme: Journal['theme'] }) {
           onClick={() => select(key)}
         >
           <Icon size={17} />
+          <span>{name}</span>
         </button>
       ))}
     </div>

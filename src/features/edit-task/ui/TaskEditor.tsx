@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { importanceLabels } from '@/shared/lib/taskLabels'
 import {
   VisibilityActions,
   completeData,
@@ -25,23 +26,29 @@ import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { PomodoroFields, readPomodoro } from './PomodoroFields'
 import { RepeatFields } from './RepeatFields'
+import { Hint } from '@/shared/ui/Hint'
+import './task-editor.css'
 function Select({
   name,
   label,
   values,
   selected,
+  labels,
 }: {
   name: string
   label: string
   values: string[]
   selected?: string
+  labels?: Record<string, string>
 }) {
   return (
     <label>
       {label}
       <select name={name} defaultValue={selected}>
         {values.map((v) => (
-          <option key={v}>{v}</option>
+          <option key={v} value={v}>
+            {labels?.[v] ?? v}
+          </option>
         ))}
       </select>
     </label>
@@ -64,8 +71,12 @@ export function TaskEditor({
   const [parentId, setParent] = useState(t?.parent ?? '')
   const [projectId, setProject] = useState(t?.project ?? project ?? '')
   const [activity, setActivity] = useState(t?.activity ?? '')
-  const inherited = taskActivity(data, { parent: parentId, project: projectId, activity: '' })
-  const source = parentId ? 'От родителя' : projectId ? 'Из проекта' : ''
+  const inherited = taskActivity(data, {
+    parent: parentId,
+    project: projectId,
+    activity: '',
+  })
+  const source = parentId ? 'Из основной задачи' : projectId ? 'Из проекта' : ''
   const selected = activity ? data.catalog.find((a) => a.title === activity) : inherited
   const [repeat, setRepeat] = useState(t?.repeat)
   const locked = copy || t?.status === 'Готово'
@@ -74,7 +85,7 @@ export function TaskEditor({
   return (
     <form
       data-editor
-      className="panel box stack"
+      className="panel box stack task-editor"
       onSubmit={async (e) => {
         e.preventDefault()
         const fd = new FormData(e.currentTarget)
@@ -124,7 +135,8 @@ export function TaskEditor({
           reason = taskError(d.tasks, item)
           if (reason) return
           const tasks = [...d.tasks.filter((x) => x.id !== item.id), item]
-          reason = parentConflict(d, tasks) ?? completionConflict(d, { projects: d.projects, tasks })
+          reason =
+            parentConflict(d, tasks) ?? completionConflict(d, { projects: d.projects, tasks })
           if (reason) return
           d.tasks = tasks
           updateSubtaskSteps(d.tasks, item.id, item)
@@ -143,208 +155,262 @@ export function TaskEditor({
           Копия появится в списке «Не начаты». Время, замеры и подзадачи останутся у оригинала.
         </p>
       )}
-      <label>
-        Название задачи
-        <input required name="title" defaultValue={t?.title} />
-      </label>
-      <label>
-        Проект
-        <select name="project" value={projectId} onChange={(e) => setProject(e.target.value)}>
-          <option value="">Без проекта</option>
-          {data.projects.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Родительская задача
-        <select name="parent" value={parentId} onChange={(e) => setParent(e.target.value)}>
-          <option value="">Без родителя</option>
-          {data.tasks
-            .filter((x) => x.id !== t?.id)
-            .map((x) => {
-              const reason = parentRestriction(data, x)
-              return (
-                <option key={x.id} value={x.id} disabled={!!reason}>
-                  {x.title}
-                  {reason && ' — ' + reason}
+      <section className="task-editor-section stack" aria-label="Основное">
+        <h3>Основное</h3>
+        <label>
+          Название задачи
+          <input required name="title" defaultValue={t?.title} />
+        </label>
+        <AppearancePicker value={t} fallback="Check" />
+        <div className="fields task-editor-grid">
+          <label>
+            Проект
+            <select name="project" value={projectId} onChange={(e) => setProject(e.target.value)}>
+              <option value="">Без проекта</option>
+              {data.projects.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
                 </option>
-              )
-            })}
-        </select>
-      </label>
-      <label>
-        Занятие
-        <select name="activity" value={activity} onChange={(e) => setActivity(e.target.value)}>
-          <option value="">
-            {source && source + ' · '}
-            {inherited?.title || 'Без занятия'}
-          </option>
-          {data.catalog.map((a) => (
-            <option key={a.title}>{a.title}</option>
-          ))}
-        </select>
-      </label>
-      {selected && <small>Группа · {groupOf(selected).name}</small>}
-      <label className="choice">
-        <input type="checkbox" name="private" defaultChecked={t ? !!t.private : data.defaultPrivate} />
-        Приватная задача
-      </label>
-      <small>Приватность проекта или родительской задачи действует на все подзадачи.</small>
-      <AppearancePicker value={t} fallback="Check" />
-      <label>
-        Исполнение
-        <select name="mode" defaultValue={t?.mode ?? 'S'}>
-          <option value="S">S — самостоятельно</option>
-          <option value="AI">AI — делегировать нейросети</option>
-        </select>
-      </label>
-      <div className="fields">
-        <Select
-          name="requirement"
-          label="Тип задачи"
-          values={taskRequirement.options}
-          selected={t?.requirement}
-        />
-        <label>
-          Статус
-          <select name="status" disabled={locked} defaultValue={t?.status}>
-            {task.shape.status.options.map((status) => (
-              <option
-                key={status}
-                value={status}
-                disabled={
-                  (hasWork && status === 'В планах') || (status === 'Готово' && t?.status !== 'Готово')
-                }
-              >
-                {taskStatusLabels[status]}
-              </option>
-            ))}
-          </select>
-          {t?.status === 'Готово' && (
-            <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>
-          )}
-        </label>
-        <Select
-          name="importance"
-          label="Важность задачи"
-          values={task.shape.importance.options}
-          selected={t?.importance || 'P1'}
-        />
-        {projectId && (
-          <label>
-            Приоритет в проекте
-            <input
-              required
-              type="number"
-              min={1}
-              name="rank"
-              key={projectId}
-              defaultValue={
-                t?.project === projectId ? t.rank : nextPriority(completeData(data).tasks, projectId)
-              }
-            />
-          </label>
-        )}
-        <label>
-          Срок
-          <input type="date" name="due" defaultValue={t?.due} />
-        </label>
-        <label>
-          Горизонт
-          <input name="horizon" list="task-horizons" defaultValue={t?.horizon} />
-          <datalist id="task-horizons">
-            {Array.from(new Set(data.tasks.map((x) => x.horizon).filter(Boolean)), (v) => (
-              <option key={v} value={v} />
-            ))}
-          </datalist>
-        </label>
-        {data.signals.energy && (
-          <label>
-            Энергия, 0–10
-            <input
-              type="number"
-              required
-              name="energy"
-              min={0}
-              max={10}
-              defaultValue={t?.energy ?? 5}
-            />
-          </label>
-        )}
-        {data.signals.focus && (
-          <label>
-            Концентрация, 0–10
-            <input type="number" required name="focus" min={0} max={10} defaultValue={t?.focus ?? 5} />
-          </label>
-        )}
-      </div>
-      <small>
-        Чтобы завершить родительскую задачу или проект, выполните все обязательные задачи внутри них.
-      </small>
-      <RepeatFields
-        date={today(new Date(), data.timeZone)}
-        initial={t?.repeat}
-        value={repeat}
-        change={(value) => {
-          setRepeat(value)
-          warn('')
-        }}
-      />
-      <PomodoroFields
-        task={t}
-        hasChildren={!!t && completeData(data).tasks.some((x) => x.parent === t.id)}
-      />
-      <details>
-        <summary>Зависимости и поля Notion</summary>
-        <div className="stack my-3">
-          <fieldset>
-            <legend>Сначала завершить</legend>
-            {data.tasks
-              .filter((x) => x.id !== t?.id)
-              .map((x) => (
-                <label className="choice" key={x.id}>
-                  <input
-                    type="checkbox"
-                    name="dependencies"
-                    value={x.id}
-                    defaultChecked={t?.dependencies.includes(x.id)}
-                  />
-                  {x.title}
-                </label>
               ))}
-          </fieldset>
-          <label>
-            Код задачи
-            <input name="code" defaultValue={t?.code} />
+            </select>
           </label>
           <label>
-            Направление
-            <input name="area" defaultValue={t?.area} />
+            Основная задача
+            <select name="parent" value={parentId} onChange={(e) => setParent(e.target.value)}>
+              <option value="">Без основной задачи</option>
+              {data.tasks
+                .filter((x) => x.id !== t?.id)
+                .map((x) => {
+                  const reason = parentRestriction(data, x)
+                  return (
+                    <option key={x.id} value={x.id} disabled={!!reason}>
+                      {x.title}
+                      {reason && ' — ' + reason}
+                    </option>
+                  )
+                })}
+            </select>
+          </label>
+
+          <label>
+            Занятие
+            <select name="activity" value={activity} onChange={(e) => setActivity(e.target.value)}>
+              <option value="">
+                {source && source + ' · '}
+                {inherited?.title || 'Без занятия'}
+              </option>
+              {data.catalog.map((a) => (
+                <option key={a.title}>{a.title}</option>
+              ))}
+            </select>
+          </label>
+          {selected && <small>Группа · {groupOf(selected).name}</small>}
+        </div>
+        <Hint
+          short="Выберите задачу, частью которой является текущая."
+          detailed="Если вы разбиваете большую задачу на несколько небольших, укажите её здесь. Например, задача «Подготовить данные» может быть частью задачи «Обучить модель». Таймер можно запускать у задач без подзадач."
+        />
+      </section>
+      <section className="task-editor-section stack" aria-label="Параметры">
+        <h3>Параметры</h3>
+        <label>
+          Способ выполнения
+          <select name="mode" defaultValue={t?.mode ?? 'S'}>
+            <option value="S">Самостоятельно</option>
+            <option value="AI">Делегировать ИИ</option>
+          </select>
+        </label>
+        <div className="fields task-editor-grid">
+          <Select
+            name="requirement"
+            label="Тип задачи"
+            values={taskRequirement.options}
+            selected={t?.requirement}
+          />
+          <label>
+            Статус
+            <select name="status" disabled={locked} defaultValue={t?.status}>
+              {task.shape.status.options.map((status) => (
+                <option
+                  key={status}
+                  value={status}
+                  disabled={
+                    (hasWork && status === 'В планах') ||
+                    (status === 'Готово' && t?.status !== 'Готово')
+                  }
+                >
+                  {taskStatusLabels[status]}
+                </option>
+              ))}
+            </select>
+            {t?.status === 'Готово' && (
+              <small>Для отмены завершения нажмите «Вернуть» в списке задач.</small>
+            )}
+          </label>
+          <Select
+            name="importance"
+            label="Важность задачи"
+            values={task.shape.importance.options}
+            labels={importanceLabels}
+            selected={t?.importance || 'P1'}
+          />
+          {projectId && (
+            <label>
+              Порядок в проекте
+              <input
+                required
+                type="number"
+                min={1}
+                name="rank"
+                key={projectId}
+                defaultValue={
+                  t?.project === projectId
+                    ? t.rank
+                    : nextPriority(completeData(data).tasks, projectId)
+                }
+              />
+            </label>
+          )}
+        </div>
+        <small>
+          Чтобы завершить основную задачу или проект, выполните все обязательные задачи внутри них.
+        </small>
+        <Hint
+          short="Важность влияет на рекомендации при выборе задачи."
+          detailed="Важность определяет, насколько задача приоритетна относительно других задач и занятий. P0 — высокая, P1 — средняя, P2 — низкая. Этот параметр учитывается при подборе следующей задачи."
+        />
+      </section>
+      <section className="task-editor-section stack" aria-label="Планирование">
+        <h3>Планирование</h3>
+        <div className="fields task-editor-grid">
+          <label>
+            Срок
+            <input type="date" name="due" defaultValue={t?.due} />
           </label>
           <label>
-            Исполнитель
-            <input name="assignee" defaultValue={t?.assignee} />
-          </label>
-          <label>
-            Тип работы
-            <input name="kind" list="task-kinds" defaultValue={t?.kind} />
-            <datalist id="task-kinds">
-              {Array.from(new Set(data.tasks.map((x) => x.kind).filter(Boolean)), (v) => (
+            Горизонт планирования
+            <input name="horizon" list="task-horizons" defaultValue={t?.horizon} />
+            <datalist id="task-horizons">
+              {Array.from(new Set(data.tasks.map((x) => x.horizon).filter(Boolean)), (v) => (
                 <option key={v} value={v} />
               ))}
             </datalist>
           </label>
         </div>
-      </details>
-
+        <RepeatFields
+          date={today(new Date(), data.timeZone)}
+          initial={t?.repeat}
+          value={repeat}
+          change={(value) => {
+            setRepeat(value)
+            warn('')
+          }}
+        />
+      </section>
+      <section className="task-editor-section stack" aria-label="Время">
+        <h3>Время</h3>
+        <PomodoroFields
+          task={t}
+          hasChildren={!!t && completeData(data).tasks.some((x) => x.parent === t.id)}
+        />
+      </section>
+      {(data.signals.energy || data.signals.focus) && (
+        <section className="task-editor-section stack" aria-label="Требования к состоянию">
+          <h3>Требования к состоянию</h3>
+          <div className="fields task-editor-grid">
+            {data.signals.energy && (
+              <label>
+                Энергия, 0–10
+                <input
+                  type="number"
+                  required
+                  name="energy"
+                  min={0}
+                  max={10}
+                  defaultValue={t?.energy ?? 5}
+                />
+              </label>
+            )}
+            {data.signals.focus && (
+              <label>
+                Концентрация, 0–10
+                <input
+                  type="number"
+                  required
+                  name="focus"
+                  min={0}
+                  max={10}
+                  defaultValue={t?.focus ?? 5}
+                />
+              </label>
+            )}
+          </div>
+        </section>
+      )}
+      <section className="task-editor-section stack" aria-label="Связи и дополнительные поля">
+        <h3>Связи и дополнительные поля</h3>
+        <details>
+          <summary>Зависимости и поля Notion</summary>
+          <div className="stack my-3">
+            <fieldset>
+              <legend>Сначала завершить</legend>
+              {data.tasks
+                .filter((x) => x.id !== t?.id)
+                .map((x) => (
+                  <label className="choice" key={x.id}>
+                    <input
+                      type="checkbox"
+                      name="dependencies"
+                      value={x.id}
+                      defaultChecked={t?.dependencies.includes(x.id)}
+                    />
+                    {x.title}
+                  </label>
+                ))}
+            </fieldset>
+            <label>
+              Код задачи
+              <input name="code" defaultValue={t?.code} />
+            </label>
+            <label>
+              Направление
+              <input name="area" defaultValue={t?.area} />
+            </label>
+            <label>
+              Исполнитель
+              <input name="assignee" defaultValue={t?.assignee} />
+            </label>
+            <label>
+              Тип работы
+              <input name="kind" list="task-kinds" defaultValue={t?.kind} />
+              <datalist id="task-kinds">
+                {Array.from(new Set(data.tasks.map((x) => x.kind).filter(Boolean)), (v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            </label>
+          </div>
+        </details>
+      </section>
+      <section className="task-editor-section stack" aria-label="Приватность">
+        <h3>Приватность</h3>
+        <label className="choice">
+          <input
+            type="checkbox"
+            name="private"
+            defaultChecked={t ? !!t.private : data.defaultPrivate}
+          />
+          Приватная задача
+        </label>
+        <small>Приватность проекта или основной задачи действует на все подзадачи.</small>
+      </section>
       {error && <p role="alert">{error}</p>}
-      <button className="primary">{copy ? 'Создать копию' : 'Сохранить'}</button>
-      <button type="button" onClick={() => close()}>
-        Отмена
-      </button>
+      <div className="task-editor-actions">
+        <button className="primary">{copy ? 'Создать копию' : 'Сохранить'}</button>
+        <button type="button" onClick={() => close()}>
+          Отмена
+        </button>
+      </div>
       {t && !copy && (
         <button
           className="danger"

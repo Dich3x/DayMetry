@@ -1,0 +1,88 @@
+.calendar-date-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.calendar-date-switch,
+.calendar-date-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.calendar-date-switch input {
+  max-width: 100%;
+}
+.calendar-date-switch .round {
+  flex-shrink: 0;
+}
+.calendar-ruler .calendar-plan-label,
+.calendar-ruler .calendar-plan-track,
+.calendar-plan-total {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+.calendar-ruler .calendar-fact-label,
+.calendar-ruler .calendar-fact-track,
+.calendar-fact-total {
+  background: light-dark(#edf8f3, #19312a);
+}
+.calendar-ruler .scale-head {
+  padding: 6px 0;
+}
+.calendar-ruler .scale-head b {
+  border-radius: 8px;
+  padding: 8px 0;
+  margin-inline: 3px;
+}
+.calendar-ruler .hour {
+  border-color: color-mix(in srgb, var(--muted) 55%, var(--line));
+  z-index: 1;
+}
+.calendar-ruler .hour span {
+  font-size: 13px;
+  font-weight: 550;
+}
+.calendar-ruler .hour:after {
+  border-color: color-mix(in srgb, var(--line) 75%, var(--muted));
+}
+.calendar-ruler .block-time {
+  z-index: 2;
+  font-size: 13px;
+}
+.calendar-ruler .block-time small {
+  font-size: 12px;
+}
+.calendar-ruler .now-line {
+  z-index: 3;
+}
+.calendar-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.calendar-totals > div {
+  padding: 12px;
+  display: grid;
+  gap: 4px;
+  border-radius: 10px;
+}
+.calendar-totals b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .calendar-date-switch,
+  .calendar-date-actions {
+    width: 100%;
+  }
+  .calendar-date-switch .round {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .calendar-date-actions .primary {
+    margin-left: 0;
+  }
+}

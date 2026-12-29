@@ -1,5 +1,5 @@
 import { openDay } from './day-setup'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, onboardTest as test, type Page } from './day-setup'
 import { createTimerTask, switchTask, createActivity, createMetricSet } from './sessions'
 
 async function at(page: Page, minutes: number, seconds = 0) {
@@ -8,7 +8,7 @@ async function at(page: Page, minutes: number, seconds = 0) {
 
 async function editTime(page: Page, title: string, label: string) {
   await page.getByLabel('Изменить ' + title).click()
-  await page.getByLabel('Режим времени').selectOption({ label })
+  await page.getByLabel('Ограничение времени').selectOption({ label })
 }
 
 test('минимум учитывает паузу, предупреждение можно отменить или подтвердить в ленте', async ({
@@ -24,7 +24,7 @@ test('минимум учитывает паузу, предупреждение
   await createTimerTask(page, 'Прогулка')
   await createTimerTask(page, 'Разминка', 'Разминка')
   await page.locator('.entry b').filter({ hasText: 'Разминка' }).click()
-  await page.getByLabel('Режим времени').selectOption({ label: 'Минимальное' })
+  await page.getByLabel('Ограничение времени').selectOption({ label: 'Минимальное' })
   await page.getByLabel('Минимум, мин').fill('5')
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await page.getByLabel('Начать Разминка').click()
@@ -66,7 +66,7 @@ test('точное время задачи и подтверждение из с
   await page.getByText('+ Задача').click()
   await page.getByLabel('Название задачи').fill('Подтягивания')
   await page.locator('select[name=activity]').selectOption({ label: 'Спорт' })
-  await page.getByLabel('Режим времени').selectOption({ label: 'Точное' })
+  await page.getByLabel('Ограничение времени').selectOption({ label: 'Точное' })
   await page.getByLabel('Длительность, мин').fill('3')
   const save = page.getByRole('button', { name: 'Сохранить', exact: true })
   await save.click()
@@ -86,13 +86,13 @@ test('точное время задачи и подтверждение из с
   await expect(page.getByLabel('Начать Подтягивания')).toBeVisible()
   await expect(page.getByLabel('Завершить досрочно Подтягивания')).toBeEnabled()
   await page.getByText('Подтягивания', { exact: true }).click()
-  await expect(page.getByLabel('Режим времени')).toHaveValue('exact')
-  await page.getByLabel('Режим времени').selectOption({ label: 'Без времени' })
+  await expect(page.getByLabel('Ограничение времени')).toHaveValue('exact')
+  await page.getByLabel('Ограничение времени').selectOption({ label: 'Без ограничения' })
   await expect(page.locator('input[name=minutes]')).toHaveCount(0)
   await save.click()
   await page.getByLabel('Начать Подтягивания').click()
   await expect(page.getByRole('region', { name: 'Таймер', exact: true }).locator('.meta')).toContainText(
-    'Без времени',
+    'Без ограничения',
   )
   await at(page, 12, 59)
   await page.reload()
@@ -120,7 +120,7 @@ test('диапазон проверяет границы и отсчитывае
   await expect(page.getByLabel('Начать Рабочий блок')).toHaveCount(0)
   await createTimerTask(page, 'Рабочий блок')
   await page.locator('.entry b').filter({ hasText: 'Рабочий блок' }).click()
-  await page.getByLabel('Режим времени').selectOption({ label: 'Диапазон' })
+  await page.getByLabel('Ограничение времени').selectOption({ label: 'Диапазон' })
   await page.getByLabel('Минимум, мин').fill('15')
   await page.getByLabel('Максимум, мин').fill('45')
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
@@ -145,7 +145,7 @@ test('диапазон проверяет границы и отсчитывае
   await page.getByText('Сохранить занятие').click()
   await page.goto('./#/tasks')
   await page.locator('.entry b').filter({ hasText: 'Рабочий блок' }).click()
-  await page.getByLabel('Режим времени').selectOption({ label: 'Максимальное' })
+  await page.getByLabel('Ограничение времени').selectOption({ label: 'Максимальное' })
   await expect(page.getByLabel('Максимум, мин')).toHaveValue('45')
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await page.getByLabel('Начать Рабочий блок').click()

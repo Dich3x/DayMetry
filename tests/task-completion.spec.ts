@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, onboardTest as test, type Page } from './day-setup'
 import { openDay, skipDayPrompts } from './day-setup'
 import { createActivity, createMetricSet, recordSession } from './sessions'
 
@@ -11,7 +11,7 @@ async function addTask(page: Page, title: string, linked = false) {
   await expect(page.locator('select[name=status] option[value="Готово"]')).toBeDisabled()
   if (linked) {
     await page.locator('select[name=activity]').selectOption({ label: 'Чтение книг' })
-    await page.getByLabel('Режим времени').selectOption({ label: 'Минимальное' })
+    await page.getByLabel('Ограничение времени').selectOption({ label: 'Минимальное' })
     await page.getByLabel('Минимум, мин').fill('15')
   }
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()

@@ -13,7 +13,7 @@ async function addPage(page: Page, title: string) {
   await page.getByLabel('Название страницы').fill(title)
   await page.getByText('Значок и цвет', { exact: true }).click()
   await page.getByTitle('Ракета', { exact: true }).click()
-  await page.getByTitle('#139b90').click()
+  await page.getByLabel('Свой цвет', { exact: true }).fill('#139b90')
   await page.getByText('Создать страницу').click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 }
@@ -148,7 +148,8 @@ test('обновление личной базы с версии 2 сохран�
     })
   })
   await page.goto('./#/tasks')
-  await expect(page.getByRole('button', { name: /^Прежняя задача/ })).toContainText('S · P1')
+  await expect(page.getByRole('button', { name: /^Прежняя задача/ })).toContainText('Самостоятельно')
+  await expect(page.getByRole('button', { name: /^Прежняя задача/ })).toContainText('P1 — Средняя')
   await expect(page.getByRole('button', { name: /^Прежняя задача/ })).toContainText('Обязательная')
   await newProject(page)
   await addPage(page, 'После обновления')

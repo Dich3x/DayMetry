@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Hint } from '@/shared/ui/Hint'
 import { ArrowDown, ArrowUp, Plus, Timer, Trash2 } from 'lucide-react'
 import {
   TimeFields,
@@ -79,10 +80,7 @@ export function PomodoroFields({ task, hasChildren }: { task?: Task; hasChildren
               defaultValue={task?.pomodoro?.repeats ?? 3}
             />
           </label>
-          <small>
-            Одно повторение — вся последовательность. По достижении максимума или точного времени
-            следующий шаг начнётся сам. Для остальных шагов нажмите «Далее».
-          </small>
+          <Hint short="Одно повторение — вся последовательность." detailed="Одно повторение — вся последовательность. По достижении максимума или точного времени следующий шаг начнётся сам. Для остальных шагов нажмите «Далее»." />
           {rows.map((row, i) => {
             const n = i + 1
             const prefix = row.key + '.'
@@ -131,7 +129,8 @@ export function PomodoroFields({ task, hasChildren }: { task?: Task; hasChildren
                       <input type="hidden" name={prefix + 'subtaskId'} value={row.subtaskId} />
                       <input type="hidden" name={prefix + 'title'} value={row.title} />
                       <b>{row.title}</b>
-                      <small>Подзадача · время можно настроить отдельно для этого шага</small>
+                      <small>Подзадача</small>
+                      <Hint short="Время этого шага можно настроить отдельно." detailed="Время этого шага можно настроить отдельно, не меняя параметры самой подзадачи." />
                     </>
                   ) : (
                     <label>
@@ -158,10 +157,7 @@ export function PomodoroFields({ task, hasChildren }: { task?: Task; hasChildren
               <Plus size={16} /> Добавить шаг
             </button>
           </div>
-          <small>
-            Собственные шаги сохраняются только в этой задаче. Один шаг можно повторять с разным
-            временем.
-          </small>
+          <Hint short="Собственные шаги сохраняются только в этой задаче." detailed="Собственные шаги сохраняются только в этой задаче. Один шаг можно повторять с разным временем." />
         </div>
       </fieldset>
     </div>

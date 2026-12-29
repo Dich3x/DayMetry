@@ -1,4 +1,5 @@
 import { Repeat2 } from 'lucide-react'
+import { Hint } from '@/shared/ui/Hint'
 import {
   nextDay,
   repeatDateLabel,
@@ -83,7 +84,7 @@ export function RepeatFields({
         )}
       </div>
       {value?.mode === 'manual' && (
-        <small>Нажмите «Создать повтор» у исходной задачи, когда понадобится новая. Лимита нет.</small>
+        <Hint short="Нажмите «Создать повтор» у исходной задачи." detailed="Нажмите «Создать повтор» у исходной задачи, когда понадобится новая. Лимита нет." />
       )}
       {auto && frequency && (
         <>
@@ -185,6 +186,7 @@ export function RepeatFields({
           </div>
           <div>
             <small>Исходная задача не входит в число повторов. Уже создано · {auto.created}</small>
+            <Hint short="Лимит учитывает только новые задачи." detailed="Лимит учитывает только новые повторяющиеся задачи. Например, при лимите 3 помимо исходной задачи появятся ещё три." />
             {(frequency.kind === 'weekly' || frequency.kind === 'monthly') && (
               <small>
                 {frequency.kind === 'weekly'

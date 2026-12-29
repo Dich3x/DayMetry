@@ -23,6 +23,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Pencil } from 'lucide-react'
 import { SymbolIcon } from '@/widgets/dashboard'
+import './catalog.css'
+import { Hint } from '@/shared/ui/Hint'
 
 export default function Catalog({ data }: { data: Journal }) {
   const [params, setParams] = useSearchParams()
@@ -69,7 +71,7 @@ export default function Catalog({ data }: { data: Journal }) {
     return (
       <form
         data-editor
-        className="panel box stack mt-5"
+        className="panel box stack mt-5 catalog-editor"
         onSubmit={async (e) => {
           e.preventDefault()
           const fd = new FormData(e.currentTarget)
@@ -129,6 +131,7 @@ export default function Catalog({ data }: { data: Journal }) {
           />
         )}
         <h2>{draft?.title || 'Новое занятие'}</h2>
+        <h3 className="catalog-section-name">Основная информация</h3>
         <label>
           Название
           <input name="title" defaultValue={draft?.title} required />
@@ -160,11 +163,10 @@ export default function Catalog({ data }: { data: Journal }) {
                   {g.name}
                 </label>
               ))}
-            <small className="mt-2">
-              Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз.
-            </small>
+            <Hint short="Фильтры и цели учитывают все группы." detailed="Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз, чтобы не удваивать длительность." />
           </fieldset>
         )}
+        <h3 className="catalog-section-name">Оформление</h3>
         <AppearancePicker
           value={{ ...draft, color: draft?.color ?? all[primary]?.color }}
           fallback="Sun"
@@ -173,6 +175,7 @@ export default function Catalog({ data }: { data: Journal }) {
           Направление
           <input name="subject" defaultValue={draft?.subject} />
         </label>
+        <h3 className="catalog-section-name">Время и опрос</h3>
         <TimeFields initial={draft} max={1440} />
         <label>
           Опрос после занятия
@@ -185,6 +188,7 @@ export default function Catalog({ data }: { data: Journal }) {
             ))}
           </select>
         </label>
+        <Hint short="Опрос предложат после окончания занятия." detailed="Опрос предложат после окончания занятия: например, можно оценить концентрацию и энергию после чтения." />
         <small>
           {forms
             .find((t) => t.id === template)
@@ -219,9 +223,9 @@ export default function Catalog({ data }: { data: Journal }) {
       </form>
     )
   return (
-    <section className="panel box stack mt-5">
+    <section className="panel box stack mt-5 catalog-panel" aria-label="Каталог занятий">
       <div className="heading">
-        <h2>Занятия</h2>
+        <h2>Каталог занятий</h2>
         {editing && (
           <button
             className="link"
@@ -234,7 +238,9 @@ export default function Catalog({ data }: { data: Journal }) {
           </button>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <h3 className="catalog-section-name">Группы занятий</h3>
+      <Hint short="Группы объединяют занятия." detailed="Группы объединяют занятия по смыслу. Выберите группу, чтобы увидеть относящиеся к ней занятия, например Учёба → Чтение." />
+      <div className="flex flex-wrap gap-2 catalog-groups">
         {Object.keys(all).length > 0 && (
           <button className={!group.length ? 'primary' : 'secondary'} onClick={() => select([])}>
             Все
@@ -267,21 +273,23 @@ export default function Catalog({ data }: { data: Journal }) {
           </button>
         )}
       </div>
-      <div>
+      <div className="catalog-list">
+        <h3 className="catalog-section-name">Занятия</h3>
         {!list.length && (
           <p>{data.catalog.length ? 'В этой группе нет занятий.' : 'Занятий пока нет.'}</p>
         )}
         {list.map((a) => (
-          <div key={a.title} className="entry">
-            <SymbolIcon item={a} />
+          <div key={a.title} className="entry catalog-entry">
+            <span className="catalog-icon"><SymbolIcon item={a} /></span>
             <div className="grow">
-              {a.title}
+              <b>{a.title}</b>
               <small>
-                {memberships(a)
-                  .filter((g) => !groups[g.id]?.hidden)
-                  .map((g) => g.name)
-                  .join(' · ')}{' '}
-                · {timeLabel(a)}
+                <span className="catalog-memberships">
+                  {memberships(a).filter((g) => !groups[g.id]?.hidden).map((g) => (
+                    <span className="catalog-membership" key={g.id}>{g.name}</span>
+                  ))}
+                </span>
+                {timeLabel(a)}
                 {forms.filter((t) => t.id === a.template).map((t) => ' · ' + t.name)}
               </small>
             </div>

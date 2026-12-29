@@ -1,0 +1,75 @@
+.entry.task-row {
+  align-items: flex-start;
+  gap: 10px;
+}
+.task-row-icon {
+  width: 32px;
+  height: 32px;
+  margin-top: 2px;
+}
+.task-row-icon svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+.task-row > div {
+  min-width: 0;
+}
+.task-row b {
+  display: block;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.task-row-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.task-row-metadata > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9px;
+  background: var(--bg);
+  padding: 3px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-row-project,
+.task-row-timer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.task-row-project svg,
+.task-row-timer svg,
+.task-row-metadata svg {
+  flex-shrink: 0;
+}
+.task-row-paused {
+  color: light-dark(#92400e, #fbbf24);
+}
+.task-row .round {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .entry.task-row {
+    gap: 7px;
+  }
+}
+.task-row-project {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.task-row-project svg { margin-top: 3px; }
+.task-row-project > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

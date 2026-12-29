@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronRight, Pencil, Plus } from 'lucide-react'
@@ -92,9 +93,10 @@ export function ProjectPages({ projectId, pages }: { projectId: string; pages: D
           </article>
         </div>
       ) : (
-        <p className="text-[var(--muted)]">
-          {editing ? 'Создайте страницу для заметок, списков и файлов проекта.' : 'Страниц пока нет.'}
-        </p>
+        <div>
+          <p className="text-[var(--muted)]">Страниц пока нет.</p>
+          {editing && <Hint short="Создайте страницу для заметок и файлов." detailed="Создайте страницу для заметок, списков и файлов проекта." />}
+        </div>
       )}
     </section>
   )

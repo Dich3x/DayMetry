@@ -10,13 +10,13 @@ export function repeatBlock(data: Journal, source: Task, graph = visibility(data
   const seen = new Set<string>()
   let node: Task | undefined = source
   while (node) {
-    if (seen.has(node.id)) return 'Проверьте связи родительских задач.'
+    if (seen.has(node.id)) return 'Проверьте связи основных задач.'
     seen.add(node.id)
     if (node !== source && node.status === 'Готово')
-      return 'Родительская задача «' + node.title + '» завершена.'
+      return 'Основная задача «' + node.title + '» завершена.'
     if (node.id === source.parent) {
       const reason = parentRestriction(data, node)
-      if (reason) return 'Родительская задача «' + node.title + '» — ' + reason + '.'
+      if (reason) return 'Основная задача «' + node.title + '» — ' + reason + '.'
     }
     if (node.project) {
       const id: string = node.project
@@ -28,7 +28,7 @@ export function repeatBlock(data: Journal, source: Task, graph = visibility(data
     if (!node.parent) return
     const parent: string = node.parent
     node = data.tasks.find((t) => t.id === parent)
-    if (!node) return 'Родительская задача не найдена.'
+    if (!node) return 'Основная задача не найдена.'
   }
 }
 

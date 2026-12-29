@@ -30,3 +30,102 @@
 .project-card progress::-moz-progress-bar {
   background: currentColor;
 }
+.project-editor {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+.project-editor-section {
+  gap: 12px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-block: 18px 4px;
+}
+.project-editor-section h3 {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.project-editor-section .fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.project-editor-actions {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr);
+}
+.project-editor-actions button:not(.primary) {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 44px;
+}
+.project-editor > .danger {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+.project-symbol {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.project-symbol svg {
+  flex: none;
+}
+.project-symbol-detail {
+  width: 52px;
+  height: 52px;
+  flex-basis: 52px;
+}
+.project-card .project-name > b {
+  font-size: 16px;
+  font-weight: 650;
+}
+.project-card .project-paused {
+  color: light-dark(#92400e, #fbbf24);
+}
+.project-card > button > .project-card-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.project-card-counts small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.project-card-counts svg {
+  flex: none;
+}
+.project-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.project-card-progress progress {
+  min-width: 0;
+  flex: 1;
+  height: 8px;
+}
+.project-card-progress b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.project-card > button + div {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.project-detail h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.project-detail > div:last-child:not(:first-child) {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .project-editor-section .fields,
+  .project-editor-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

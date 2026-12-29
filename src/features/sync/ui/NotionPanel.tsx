@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useState } from 'react'
 import { parentConflict, completionConflict, update, type Journal } from '@/entities/journal'
 import { planSync, applySync, planning, type Preview } from '../api/notion'
@@ -66,6 +67,7 @@ export function NotionPanel({ server, data }: { server: string; data: Journal })
         Нужна интеграция на вашем сервере. Сравнение отправляет только проекты и задачи. Перед записью
         проверьте список изменений.
       </small>
+      <Hint short="Сравните данные перед обменом." detailed="При сравнении видно, какие проекты и задачи отличаются. Затем выберите нужную версию при конфликте." />
       <button className="secondary" disabled={busy} onClick={() => run(false)}>
         Сравнить с Notion
       </button>

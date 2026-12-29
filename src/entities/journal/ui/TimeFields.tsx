@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Hint } from '@/shared/ui/Hint'
 import { timeMode, type TimeLimits } from '../model/timeLimits'
 
 const modes = {
@@ -6,10 +7,18 @@ const modes = {
   minimum: 'Минимальное',
   exact: 'Точное',
   range: 'Диапазон',
-  none: 'Без времени',
+  none: 'Без ограничения',
+}
+const shortHints = {
+  maximum: 'По истечении времени появится напоминание.',
+  minimum: 'Можно закончить раньше, подтвердив завершение.',
+  exact: 'Напоминание при достижении лимита.',
+  range: 'Укажите минимум и максимум времени.',
+  none: 'Таймер считает только затраченное время.',
 }
 const hints = {
-  maximum: 'Когда время выйдет, таймер напомнит об этом и продолжит отсчёт.',
+  maximum:
+    'Укажите время, которое планируете потратить на задачу. Например, через 30 минут приложение напомнит о достижении лимита. Таймер продолжит отсчёт, пока вы его не остановите.',
   minimum: 'Можно закончить раньше, подтвердив завершение.',
   exact: 'При раннем завершении появится предупреждение, а в конце — напоминание.',
   range:
@@ -47,7 +56,7 @@ export function TimeFields({
     <div>
       <div className="fields">
         <label>
-          Режим времени
+          Ограничение времени
           <select
             name={prefix + 'timeMode'}
             value={mode}
@@ -86,7 +95,8 @@ export function TimeFields({
         )}
         {mode !== 'none' && (
           <label>
-            {mode === 'minimum' ? 'Минимум' : mode === 'exact' ? 'Длительность' : 'Максимум'}, мин
+            {mode === 'minimum' ? 'Минимум' : mode === 'exact' ? 'Длительность' : 'Максимум'}
+            , мин
             <input
               required
               name={prefix + 'minutes'}
@@ -104,7 +114,7 @@ export function TimeFields({
           Максимум не может быть меньше минимума.
         </small>
       ) : (
-        !prefix && <small className="mt-2">{hints[mode]}</small>
+        !prefix && <Hint short={shortHints[mode]} detailed={hints[mode]} />
       )}
     </div>
   )

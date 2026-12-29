@@ -16,6 +16,8 @@ import {
   type Project,
 } from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
+import { Hint } from '@/shared/ui/Hint'
+import './projects.css'
 import { readAppearance } from '@/shared/lib/appearance'
 export function ProjectEditor({
   data,
@@ -36,7 +38,7 @@ export function ProjectEditor({
   return (
     <form
       data-editor
-      className="panel box stack"
+      className="panel box stack project-editor"
       onSubmit={async (e) => {
         e.preventDefault()
         if (openedState !== initial?.state)
@@ -73,65 +75,88 @@ export function ProjectEditor({
         />
       )}
       <h2>{initial ? 'Изменить проект' : 'Новый проект'}</h2>
-      <label>
-        Название проекта
-        <input required name="name" defaultValue={initial?.name} />
-      </label>
-      <label>
-        Цель
-        <input name="goal" defaultValue={initial?.goal} />
-      </label>
-      <label className="choice">
-        <input
-          type="checkbox"
-          name="private"
-          defaultChecked={initial ? !!initial.private : data.defaultPrivate}
+      <section className="project-editor-section stack" aria-label="Основная информация">
+        <h3>Основная информация</h3>
+        <label>
+          Название проекта
+          <input required name="name" defaultValue={initial?.name} />
+        </label>
+        <label>
+          Цель
+          <input name="goal" defaultValue={initial?.goal} />
+        </label>
+        <Hint
+          short="Сформулируйте цель проекта."
+          detailed="Цель помогает понять, для чего нужен проект и какой результат ожидается. Например, «Изучить алгоритмы и разработать собственные модели»."
         />
-        Приватный проект
-      </label>
-      <small>
-        При передаче публичной конфигурации исключаются проект, все его задачи, страницы и файлы.
-      </small>
-      <AppearancePicker value={initial} fallback="Folder" />
-      <div className="fields">
-        <label>
-          Занятие
-          <select name="activity" defaultValue={initial?.activity}>
-            <option value="">Без занятия</option>
-            {data.catalog.map((a) => (
-              <option key={a.title}>{a.title}</option>
-            ))}
-          </select>
+      </section>
+      <section className="project-editor-section stack" aria-label="Оформление">
+        <h3>Оформление</h3>
+        <AppearancePicker value={initial} fallback="Folder" />
+      </section>
+      <section className="project-editor-section stack" aria-label="Параметры проекта">
+        <h3>Параметры проекта</h3>
+        <div className="fields">
+          <label>
+            Занятие
+            <select name="activity" defaultValue={initial?.activity}>
+              <option value="">Без занятия</option>
+              {data.catalog.map((a) => (
+                <option key={a.title}>{a.title}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Статус
+            <select name="state" defaultValue={openedState ?? 'Не начат'} aria-description={reason}>
+              {project.shape.state.options.map((s) => (
+                <option
+                  key={s}
+                  value={s}
+                  disabled={(s === 'Завершён' && !!reason) || (s === 'Не начат' && started)}
+                >
+                  {projectStateLabels[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {reason && <p className="text-sm">Проект пока нельзя завершить. {reason}</p>}
+      </section>
+      <section className="project-editor-section stack" aria-label="Сроки">
+        <h3>Сроки</h3>
+        <div className="fields">
+          <label>
+            Начало
+            <input type="date" name="from" defaultValue={initial?.from} />
+          </label>
+          <label>
+            Завершение
+            <input type="date" name="until" defaultValue={initial?.until} />
+          </label>
+        </div>
+      </section>
+      <section className="project-editor-section stack" aria-label="Приватность">
+        <h3>Приватность</h3>
+        <label className="choice">
+          <input
+            type="checkbox"
+            name="private"
+            defaultChecked={initial ? !!initial.private : data.defaultPrivate}
+          />
+          Приватный проект
         </label>
-        <label>
-          Статус
-          <select name="state" defaultValue={openedState ?? 'Не начат'} aria-description={reason}>
-            {project.shape.state.options.map((s) => (
-              <option
-                key={s}
-                value={s}
-                disabled={(s === 'Завершён' && !!reason) || (s === 'Не начат' && started)}
-              >
-                {projectStateLabels[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Начало
-          <input type="date" name="from" defaultValue={initial?.from} />
-        </label>
-        <label>
-          Завершение
-          <input type="date" name="until" defaultValue={initial?.until} />
-        </label>
-      </div>
-      {reason && <p className="text-sm">Проект пока нельзя завершить. {reason}</p>}
+        <small>
+          При экспорте общедоступных данных исключаются проект, все его задачи, страницы и файлы.
+        </small>
+      </section>
       {error && <p role="alert">{error}</p>}
-      <button className="primary">Сохранить проект</button>
-      <button type="button" onClick={() => close()}>
-        Отмена
-      </button>
+      <div className="project-editor-actions">
+        <button className="primary">Сохранить проект</button>
+        <button type="button" onClick={() => close()}>
+          Отмена
+        </button>
+      </div>
       {initial && (
         <button
           type="button"

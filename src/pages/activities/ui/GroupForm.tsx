@@ -8,6 +8,7 @@ import {
   type Journal,
 } from '@/entities/journal'
 import { AppearancePicker } from '@/shared/ui/AppearancePicker'
+import { Hint } from '@/shared/ui/Hint'
 import { readAppearance } from '@/shared/lib/appearance'
 
 export function GroupForm({
@@ -24,7 +25,7 @@ export function GroupForm({
   return (
     <form
       data-editor
-      className="panel box stack mt-5"
+      className="panel box stack mt-5 catalog-editor"
       onSubmit={async (e) => {
         e.preventDefault()
         const fd = new FormData(e.currentTarget)
@@ -45,6 +46,7 @@ export function GroupForm({
       }}
     >
       <h2>{group ? 'Изменить группу' : 'Новая группа'}</h2>
+      <h3 className="catalog-section-name">Основная информация</h3>
       <label>
         Название группы
         <input required name="name" defaultValue={group?.name} />
@@ -52,6 +54,8 @@ export function GroupForm({
       {group && (
         <VisibilityActions data={data} target={{ kind: 'group', id: groupId }} done={() => done(null)} />
       )}
+      <Hint short="Объедините похожие занятия." detailed="Группа объединяет разные занятия, например Работа — программирование, встречи и подготовка документов." />
+      <h3 className="catalog-section-name">Оформление группы</h3>
       <AppearancePicker value={group} fallback="Folder" />
       {error && <p role="alert">{error}</p>}
       <button className="primary">{group ? 'Сохранить группу' : 'Создать группу'}</button>

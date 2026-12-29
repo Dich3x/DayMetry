@@ -1,5 +1,7 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useState } from 'react'
 import { BellRing, Sunrise, Moon, X, LockKeyhole } from 'lucide-react'
+import './day.css'
 import { Modal } from '@/shared/ui/Modal'
 import {
   local,
@@ -203,11 +205,11 @@ export function DayForm({
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
               />
-              <small>
-                {needsEnd
-                  ? 'Укажите время завершения прошедшего дня.'
-                  : 'Оставьте пустым, если день ещё идёт.'}
-              </small>
+              {needsEnd ? (
+                <small>Укажите время завершения прошедшего дня.</small>
+              ) : (
+                <Hint short="Оставьте пустым, если день ещё идёт." detailed="Оставьте время отбоя пустым, если день ещё идёт. Чтобы завершить день позднее, заполните его при завершении." />
+              )}
             </label>
           )}
         </>
@@ -292,7 +294,7 @@ export function DayStrip({
   const ending = last && !last.end
   if (last?.end && !canStartDay(data))
     return (
-      <div className="panel box mb-4" role="status">
+      <div className="panel box mb-4 day-strip day-strip--finished" role="status">
         {last.autoEnded ? 'День завершён автоматически' : 'День завершён'} · Отбой в{' '}
         {clockLabel(last.end, last.endZone ?? last.zone)}
         <small className="mt-1">Таймер будет доступен после начала нового дня.</small>
@@ -302,7 +304,7 @@ export function DayStrip({
   const busy = !!ending && hasUnfinishedActivities(data)
   return (
     <section
-      className={`panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 ${
+      className={`panel day-strip ${ending ? 'day-strip--started' : 'day-strip--locked'} flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 ${
         visible ? 'sticky top-2 z-3' : ''
       }`}
     >
@@ -321,7 +323,7 @@ export function DayStrip({
         </span>
       )}
       <div className="flex items-center gap-3">
-        <button className="link day-action" onClick={() => open(action)} disabled={busy}>
+        <button className={(ending ? "secondary" : "primary") + " day-action"} onClick={() => open(action)} disabled={busy}>
           {busy
             ? data.pausedTimers.some((t) => !t.activity.taskId)
               ? 'Сначала завершите начатые занятия'

@@ -9,6 +9,9 @@ import {
 import { Today } from '@/pages/today'
 import { Navigation, pages } from './Navigation'
 import { Theme } from './Theme'
+import { HintPreferences } from './HintPreferences'
+import './settings.css'
+import { Hint, HintLevelControls, type HintLevel } from '@/shared/ui/Hint'
 import { Modal } from '../shared/ui/Modal'
 import { EditingContext } from '@/shared/lib/editing'
 import { Plus } from 'lucide-react'
@@ -43,13 +46,21 @@ export default function App() {
   const journal = useJournal()
   return journal ? (
     <Suspense fallback={<p>Открываем…</p>}>
-      <JournalApp key={journal.generation} data={journal.data} />
+      <HintPreferences existing={journal.existing || localStorage.getItem('theme') !== null}>
+        {(hintLevel, changeHintLevel) => (
+          <JournalApp key={journal.generation} data={journal.data} hintLevel={hintLevel} changeHintLevel={changeHintLevel} />
+        )}
+      </HintPreferences>
     </Suspense>
   ) : (
     <p className="p-8">Открываем дневник…</p>
   )
 }
-function JournalApp({ data: full }: { data: Journal }) {
+function JournalApp({ data: full, hintLevel, changeHintLevel }: {
+  data: Journal
+  hintLevel: HintLevel
+  changeHintLevel: (level: HintLevel) => void
+}) {
   useEffect(() => {
     const theme = full.theme ?? 'system'
     document.documentElement.dataset.theme = theme
@@ -62,7 +73,7 @@ function JournalApp({ data: full }: { data: Journal }) {
   const path = useLocation().pathname
   const subpages: Record<string, string> = {
     '/settings/hidden': 'Скрытые данные',
-    '/settings/history': 'Журнал изменений',
+    '/settings/history': 'История изменений',
   }
   const page = pages.find((p) => p[0] === path) ?? (subpages[path] ? [path, subpages[path]] : undefined)
   const [modal, open] = useState('')
@@ -91,7 +102,7 @@ function JournalApp({ data: full }: { data: Journal }) {
   }
   const edit = (e?: Entry) => {
     select(e && full.entries.find((x) => x.id === e.id))
-    open(editing ? 'Записать результат' : 'Запись занятия')
+    open(editing ? 'Добавить запись' : 'Запись занятия')
   }
   function changeMode(next: boolean) {
     if (editing === next) return
@@ -110,55 +121,79 @@ function JournalApp({ data: full }: { data: Journal }) {
     { weekday: 'long', day: 'numeric', month: 'long' },
   )
   const settings = (
-    <div className="stack">
-      <section className="panel box stack">
-        <h2>Данные дневника</h2>
-        <Link className="settings-link" to="/settings/history">
-          <b>Журнал изменений</b>
-          <small>Коммиты, восстановление и перенос данных</small>
-        </Link>
-        <Link className="settings-link" to="/settings/hidden">
-          <b>Скрытые данные</b>
-          <small>Просмотр связей и возврат объектов в списки</small>
-        </Link>
-      </section>
-      <section className="panel box stack">
-        <h2>Оформление</h2>
-        <Theme theme={full.theme} />
-        <small>Сборка {__BUILD_SHA__}</small>
+    <div className="settings-page stack">
+      <section className="settings-group">
+        <h2 className="settings-group-title">Интерфейс</h2>
+        <div className="panel box stack">
+          <h3>Оформление</h3>
+          <Theme theme={full.theme} />
+          <HintLevelControls value={hintLevel} change={changeHintLevel} />
+        </div>
       </section>
       {editing ? (
         <>
-          <section className="panel box stack">
-            <h2>Приватность</h2>
-            <label>
-              Новые проекты и задачи
-              <select
-                value={data.defaultPrivate ? 'private' : 'public'}
-                onChange={(e) => {
-                  const value = e.target.value === 'private'
-                  void update((d) => {
-                    d.defaultPrivate = value
-                  })
-                }}
-              >
-                <option value="public">Публичные</option>
-                <option value="private">Приватные</option>
-              </select>
-            </label>
-            <small>
-              Настройка влияет только на новые объекты. Публичные данные попадут в JSON по кнопке
-              «Поделиться». Автоматической публикации нет.
-            </small>
+          <section className="settings-group">
+            <h2 className="settings-group-title">Ежедневные настройки</h2>
+            <Schedule data={data} permission={permission} refresh={refresh} />
           </section>
-          <Schedule data={data} permission={permission} refresh={refresh} />
+          <section className="settings-group">
+            <h2 className="settings-group-title">Приватность</h2>
+            <div className="panel box stack">
+              <label>
+                Новые проекты и задачи
+                <select
+                  value={data.defaultPrivate ? 'private' : 'public'}
+                  onChange={(e) => {
+                    const value = e.target.value === 'private'
+                    void update((d) => {
+                      d.defaultPrivate = value
+                    })
+                  }}
+                >
+                  <option value="public">Публичные</option>
+                  <option value="private">Приватные</option>
+                </select>
+              </label>
+              <small>
+                Настройка влияет только на новые объекты. Публичные данные попадут в JSON по кнопке
+                «Поделиться». Автоматической публикации нет.
+              </small>
+            </div>
+          </section>
         </>
       ) : (
         <p>Включите редактирование, чтобы изменить настройки дневника или восстановить копию.</p>
       )}
-      <Backup data={full} />
-      {editing && <SyncPanel data={full} />}
-      {editing && <ErasePanel data={full} />}
+      <section className="settings-group">
+        <h2 className="settings-group-title">Данные</h2>
+        <div className="panel box stack">
+          <Link className="settings-link" to="/settings/history">
+            <b>История изменений</b>
+            <Hint short="Просматривайте предыдущие версии дневника и восстанавливайте данные." detailed="Просматривайте предыдущие версии дневника и восстанавливайте данные. Перед изменениями можно сохранить версию и позже к ней вернуться." />
+          </Link>
+          <Link className="settings-link" to="/settings/hidden">
+            <b>Скрытые данные</b>
+            <Hint short="Просмотр связей и возврат объектов в списки." detailed="Просматривайте скрытые задачи, проекты и другие объекты, их связи и при необходимости возвращайте их в списки." />
+          </Link>
+        </div>
+        <Backup data={full} />
+      </section>
+      {editing && (
+        <>
+          <section className="settings-group">
+            <h2 className="settings-group-title">Подключения</h2>
+            <SyncPanel data={full} />
+          </section>
+          <section className="settings-group settings-danger">
+            <h2 className="settings-group-title">Опасные действия</h2>
+            <ErasePanel data={full} />
+          </section>
+        </>
+      )}
+      <section className="settings-group">
+        <h2 className="settings-group-title">О приложении</h2>
+        <div className="panel box"><small>Сборка {__BUILD_SHA__}</small></div>
+      </section>
     </div>
   )
   return (
@@ -171,9 +206,9 @@ function JournalApp({ data: full }: { data: Journal }) {
             <span>{date}</span>
           </div>
           {editing && (data.catalog.length > 0 || data.tasks.length > 0) && (
-            <button className="secondary" onClick={() => edit()}>
+            <button className="secondary record-action" aria-label="Добавить запись" onClick={() => edit()}>
               <Plus size={18} />
-              Записать<span className="hidden sm:inline">результат</span>
+              <span>Добавить запись</span>
             </button>
           )}
         </header>
@@ -259,7 +294,7 @@ function JournalApp({ data: full }: { data: Journal }) {
           {!editing && !form && entry && modal === 'Запись занятия' && (
             <SessionDetails data={data} entry={entry} />
           )}
-          {editing && !form && modal === 'Записать результат' && (
+          {editing && !form && modal === 'Добавить запись' && (
             <SessionForm
               defaultDate={path === '/calendar' ? calendar : today()}
               data={data}

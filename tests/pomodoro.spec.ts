@@ -1,5 +1,5 @@
 import { openDay } from './day-setup'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, onboardTest as test, type Page } from './day-setup'
 import { createTimerTask, switchTask } from './sessions'
 
 async function at(page: Page, minutes: number) {
@@ -86,10 +86,10 @@ test('разминка, упражнения без времени и два о�
     const row = step(page, i + 1)
     await row.getByLabel('Название шага').fill(title)
     if (i === 0) {
-      await row.getByLabel('Режим времени').selectOption({ label: 'Минимальное' })
+      await row.getByLabel('Ограничение времени').selectOption({ label: 'Минимальное' })
       await row.getByLabel('Минимум, мин').fill('5')
     } else if (i === 2 || i === 4) {
-      await row.getByLabel('Режим времени').selectOption({ label: 'Точное' })
+      await row.getByLabel('Ограничение времени').selectOption({ label: 'Точное' })
       await row.getByLabel('Длительность, мин').fill(i === 2 ? '3' : '5')
     }
   }
@@ -108,7 +108,7 @@ test('разминка, упражнения без времени и два о�
   const hero = page.locator('.hero')
   await hero.getByText('Далее').click()
   await expect(hero.locator('h2')).toHaveText('Подтягивания')
-  await expect(hero).toContainText('Без времени')
+  await expect(hero).toContainText('Без ограничения')
   await at(page, 20)
   await page.reload()
   await expect(hero.locator('strong')).toHaveText('00:15:00')
@@ -140,7 +140,7 @@ test('помодоро и подзадачи исключают друг дру�
   await newTask(page, 'Учёба')
   await save(page)
   await newTask(page, 'Математика')
-  await page.getByLabel('Родительская задача').selectOption({ label: 'Учёба' })
+  await page.getByLabel('Основная задача').selectOption({ label: 'Учёба' })
   await page.getByLabel('Помодоро').check()
   await expect(page.getByLabel('Добавить подзадачу')).toHaveCount(0)
   await save(page)
@@ -166,7 +166,7 @@ test('смена шага закрывает старое предупрежде
   await page.getByLabel('Помодоро').check()
   await page.getByLabel('Количество повторений').fill('1')
   for (const n of [1, 2]) {
-    await step(page, n).getByLabel('Режим времени').selectOption({ label: 'Точное' })
+    await step(page, n).getByLabel('Ограничение времени').selectOption({ label: 'Точное' })
     await step(page, n).getByLabel('Длительность, мин').fill('1')
   }
   await save(page)

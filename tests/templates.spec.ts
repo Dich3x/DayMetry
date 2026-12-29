@@ -8,7 +8,7 @@ test('просмотр шаблонов и отмена создания наб�
   await expect(page.getByRole('article')).toHaveCount(6)
   await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(6)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await page.getByRole('link', { name: 'Управление метриками' }).click()
+  await page.getByRole('link', { name: 'Настройка метрик' }).click()
   await expect(page.getByText('Пока нет наборов метрик')).toBeVisible()
   await page.getByRole('link', { name: 'Замеры' }).click()
   await page.getByRole('link', { name: 'Создать набор' }).click()

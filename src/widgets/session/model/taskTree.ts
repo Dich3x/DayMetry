@@ -3,7 +3,7 @@ import type { Appearance } from '@/shared/lib/appearance'
 
 export type TimerCard = {
   key: string
-  label: 'Группа' | 'Деятельность' | 'Проект' | 'Задача' | 'Подзадача'
+  label: 'Группа' | 'Занятие' | 'Проект' | 'Задача' | 'Подзадача'
   title: string
   mark: Appearance
   children: Map<string, TimerCard>
@@ -35,7 +35,7 @@ export function taskTree(data: Journal, ranked: (TimerTask & { reason: string })
         add('group:' + group.id, 'Группа', g.name, { icon: g.icon ?? 'Folder', color: g.color })
       }
       if (activity)
-        add('activity:' + (activity.id ?? activity.title), 'Деятельность', activity.title, activity)
+        add('activity:' + (activity.id ?? activity.title), 'Занятие', activity.title, activity)
       if (project)
         add('project:' + project.id, 'Проект', project.name, {
           icon: project.icon ?? 'Briefcase',

@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { useState } from 'react'
 import { score, local, type Template, type Observation } from '@/entities/journal'
@@ -102,6 +103,9 @@ export function Survey({
           Полный опрос
         </button>
       </div>
+      {form.fields.some((f) => f.kind === 'Тест') && (
+        <Hint short="В быстром режиме оцените тестовые метрики напрямую." detailed="В быстром режиме оцените тестовые метрики напрямую, например по шкале от 0 до 10. Полный опрос задаст вопросы теста и рассчитает итоговую оценку по ответам." />
+      )}
       {form.fields.map((f, i) => {
         const name = String(i)
         const value = initial?.results[f.name]

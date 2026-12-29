@@ -29,11 +29,11 @@ export function Modal({
         if (e.target === ref.current) close()
       }}
     >
-      <div className="p-6">
-        <div className="heading mb-5">
+      <div className="modal-content">
+        <div className="heading modal-heading">
           <h2>{title}</h2>
           {!required && (
-            <button type="button" aria-label="Закрыть" onClick={close}>
+            <button className="modal-close" type="button" aria-label="Закрыть" onClick={close}>
               <X size={21} />
             </button>
           )}

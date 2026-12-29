@@ -5,7 +5,7 @@ import { nextDay } from './recurrence'
 
 export const branches = ['journal', 'configuration'] as const
 export type Branch = (typeof branches)[number]
-export const branchNames = { journal: 'Ведение журнала', configuration: 'Конфигурация приложения' }
+export const branchNames = { journal: 'Ведение журнала', configuration: 'Структура и настройки' }
 
 export const logSchema = z.object({
   ...progressFields,

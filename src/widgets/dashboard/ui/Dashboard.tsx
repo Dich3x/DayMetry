@@ -1,3 +1,5 @@
+import './dashboard.css'
+import { Hint } from '@/shared/ui/Hint'
 import { Mark } from '@/shared/ui/AppearancePicker'
 import { useEditing } from '@/shared/lib/editing'
 import { MultiSelect } from '@/shared/ui/MultiSelect'
@@ -57,7 +59,7 @@ export function Hero({
   const item = active
   const fraction = step?.current.minutes ? step.elapsedMs / (step.current.minutes * 60000) : 0
   return (
-    <section className="hero" aria-label={step ? 'Помодоро' : 'Таймер'}>
+    <section className="hero timer-hero" aria-label={step ? 'Помодоро' : 'Таймер'}>
       <div className="flex items-center gap-2 font-semibold text-sm text-accent">
         {step ? <Clock3 size={18} /> : <Sparkles size={18} />}
         {step ? (
@@ -72,13 +74,16 @@ export function Hero({
         )}
       </div>
       <h2 aria-live="polite">{step?.current.title ?? item.title}</h2>
-      <div className="meta flex flex-wrap items-center gap-2">
-        <SymbolIcon item={item} />
-        {step ? item.title : groupOf(item).name}
-        {!step && item.subject && <> · {item.subject}</>}
-        <i />
-        <Clock3 size={15} />
-        {step ? timeLabel(step.current) : timerLabel(item)}
+      <div className="meta timer-context">
+        <div className="flex flex-wrap items-center gap-2">
+          <SymbolIcon item={item} />
+          {step ? item.title : groupOf(item).name}
+          {item.subject && <span className="timer-subject">{item.subject}</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Clock3 size={15} />
+          {step ? timeLabel(step.current) : timerLabel(item)}
+        </div>
       </div>
       {step && (
         <div className="mt-4 max-w-md">
@@ -93,8 +98,8 @@ export function Hero({
           </div>
         </div>
       )}
-      <div className={'flex items-center gap-3 mt-6' + (step ? ' flex-wrap' : '')}>
-        <strong className="text-xl tabular-nums">
+      <div className="timer-controls flex items-center gap-3 mt-6 flex-wrap">
+        <strong className="timer-clock tabular-nums">
           {timerClock(step ? Math.floor(step.elapsedMs / 1000) : seconds)}
         </strong>
         <button
@@ -163,7 +168,7 @@ export function StateCards({ data, run }: { data: Journal; run: (t: Template) =>
         ) : editing ? (
           <Link className="link" to="/metrics?view=manage">
             <Plus size={15} />
-            Управление метриками
+            Настройка метрик
           </Link>
         ) : (
           <Link className="link" to="/metrics">
@@ -171,6 +176,9 @@ export function StateCards({ data, run }: { data: Journal; run: (t: Template) =>
           </Link>
         )}
       </div>
+      {!fields.length && (
+        <Hint short="Добавьте показатели, которые хотите отслеживать каждый день." detailed="Добавьте показатели, которые хотите отслеживать каждый день. Например, энергию или концентрацию. Для этого откройте настройки метрик." />
+      )}
       {fields.length > 0 && (
         <div className="metrics">
           {fields.map(({ key, field, samples, form, scaled }, i) => {
@@ -276,7 +284,12 @@ export function Timeline({
           </button>
         )
       })}
-      {!rows.length && <p>Нет записей за этот день</p>}
+      {!rows.length && (
+        <>
+          <p>Нет записей за этот день</p>
+          <Hint short="Здесь появятся ваши занятия за сегодня." detailed="Здесь появятся ваши занятия за сегодня. Запустите таймер задачи или добавьте запись вручную, чтобы увидеть историю дня." />
+        </>
+      )}
     </section>
   )
 }
@@ -332,7 +345,10 @@ export function Breakdown({ entries }: { entries: Entry[] }) {
           </div>
         </div>
       ) : (
-        <p className="py-6">Пока нет записей за этот период</p>
+        <div className="py-6">
+          <p>Пока нет записей за этот период</p>
+          <Hint short="После первой записи вы увидите, на что уходит ваше время." detailed="После первой записи вы увидите, на что уходит ваше время. Диаграмма покажет доли времени по группам занятий." />
+        </div>
       )}
     </section>
   )

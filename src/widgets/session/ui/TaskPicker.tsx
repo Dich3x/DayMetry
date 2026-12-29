@@ -1,3 +1,5 @@
+import './session-ui.css'
+import { Hint, useHintLevel } from '@/shared/ui/Hint'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, Play } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -19,6 +21,7 @@ export function TaskPicker({
   locked: boolean
 }) {
   const editing = useEditing()
+  const hintLevel = useHintLevel()
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [path, setPath] = useState<string[]>([])
   const minute = Math.floor(Date.now() / 60000)
@@ -30,20 +33,20 @@ export function TaskPicker({
   const card = cards[index]
   if (!card)
     return (
-      <section className="hero" aria-label="Таймер">
+      <section className="hero timer-picker-empty" aria-label="Таймер">
         <div className="flex items-center gap-2 font-semibold text-sm text-accent">
           <Clock3 size={18} /> Таймер
         </div>
         <h2>{data.tasks.length ? 'Нет доступных задач' : 'Чем займётесь?'}</h2>
-        <p className="meta max-w-sm">
-          {data.tasks.length
-            ? 'Выберите незавершённую задачу без подзадач. Проверьте её зависимости и статус проекта.'
-            : editing
-              ? 'Добавьте задачу, чтобы начать учёт времени.'
-              : 'Чтобы добавить задачу, включите редактирование.'}
-        </p>
+        {data.tasks.length ? (
+          <p className="meta max-w-sm">Выберите незавершённую задачу без подзадач. Проверьте её зависимости и статус проекта.</p>
+        ) : editing ? (
+          <Hint short="Создайте первую задачу, чтобы начать отслеживать время." detailed="Создайте первую задачу, чтобы начать отслеживать время. Когда начнёте день, её можно будет запустить прямо здесь." />
+        ) : (
+          <p className="meta max-w-sm">Чтобы добавить задачу, включите редактирование.</p>
+        )}
         {!data.timer && (
-          <Link className="primary mt-5" to="/tasks">
+          <Link className={(locked ? "secondary" : "primary") + " mt-5"} to="/tasks">
             К задачам <ArrowRight size={16} />
           </Link>
         )}
@@ -67,7 +70,7 @@ export function TaskPicker({
     <section
       className="hero task-picker"
       aria-label="Выбор задачи"
-      aria-description="Листайте вправо или влево. Вверх — открыть, вниз — назад. Для запуска нажмите кнопку."
+      aria-description={hintLevel === "off" ? undefined : "Листайте вправо или влево. Вверх — открыть, вниз — назад. Для запуска нажмите кнопку."}
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.altKey || e.ctrlKey || e.metaKey) return
@@ -112,13 +115,13 @@ export function TaskPicker({
           </span>
         )}
         {trail.length > 0 && (
-          <span className="text-xs font-medium text-[var(--muted)] min-w-0 [overflow-wrap:anywhere]">
+          <span className="picker-trail min-w-0 [overflow-wrap:anywhere]">
             {trail.map((c) => c.title).join(' › ')}
           </span>
         )}
       </div>
       <div aria-live="polite" aria-atomic="true" className="my-4">
-        <div className="meta flex items-center gap-2">
+        <div className="meta picker-level flex items-center gap-2">
           <Mark item={card.mark} size={17} />
           {card.label}
           {paused && ' · На паузе'}
@@ -166,6 +169,7 @@ export function TaskPicker({
           </div>
         )}
       </div>
+      <Hint short="Листайте варианты влево или вправо, нажимайте «Выбрать» для перехода дальше." detailed="Смахните влево или вправо, чтобы листать варианты. Смахните вверх, чтобы открыть группу или проект, вниз — чтобы вернуться. Можно пользоваться стрелками клавиатуры или кнопками." />
     </section>
   )
 }

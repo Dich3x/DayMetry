@@ -1,3 +1,4 @@
+import { Hint } from '@/shared/ui/Hint'
 import { useRef, useState } from 'react'
 import {
   editPage,
@@ -92,10 +93,8 @@ export function BlockEditor({ page, byId, open, createChild }: EditorProps) {
               }}
             />
           </div>
-          <small className="mt-3">
-            <kbd>/</kbd> — выбор блока · Автосохранение в браузере · Вложения доступны на этом
-            устройстве и в копии JSON.
-          </small>
+          <Hint short="/ — выбор блока." detailed="Введите символ / в редакторе, чтобы открыть меню блоков. Например, добавьте заголовок, список или дочернюю страницу." />
+          <small className="mt-3">Автосохранение в браузере · Вложения доступны на этом устройстве и в копии JSON.</small>
         </>
       )}
     </>

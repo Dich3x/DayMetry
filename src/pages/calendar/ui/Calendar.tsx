@@ -32,6 +32,8 @@ import {
   timerTasks,
 } from '@/entities/journal'
 import { Timeline } from '@/widgets/dashboard'
+import { Hint } from '@/shared/ui/Hint'
+import './calendar.css'
 
 export function Goals({ data, date }: { data: Journal; date: string }) {
   const all = data.customGroups
@@ -108,7 +110,11 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
                 <select
                   name={key}
                   aria-label={
-                    { period: 'Период', limit: 'Ограничение', unit: 'Единица измерения' }[key]
+                    {
+                      period: 'Период',
+                      limit: 'Ограничение',
+                      unit: 'Единица измерения',
+                    }[key]
                   }
                   key={key}
                   defaultValue={initial?.[key]}
@@ -135,7 +141,11 @@ export function Goals({ data, date }: { data: Journal; date: string }) {
                 className="danger"
                 type="button"
                 onClick={async () => {
-                  if (!confirm('Удалить цель «' + (all[initial.target]?.name ?? initial.target) + '»?'))
+                  if (
+                    !confirm(
+                      'Удалить цель «' + (all[initial.target]?.name ?? initial.target) + '»?',
+                    )
+                  )
                     return
                   await update((d) => {
                     d.goals = d.goals.filter((g) => g.id !== initial.id)
@@ -297,7 +307,11 @@ function PlanEditor({
             onClick={async () => {
               if (
                 !confirm(
-                  'Убрать «' + edit.name + '» из плана на ' + date + '? Остальная серия сохранится.',
+                  'Убрать «' +
+                    edit.name +
+                    '» из плана на ' +
+                    date +
+                    '? Остальная серия сохранится.',
                 )
               )
                 return
@@ -318,7 +332,9 @@ function PlanEditor({
             onClick={async () => {
               if (
                 confirm(
-                  repeating ? 'Удалить всю серию из плана?' : 'Удалить «' + edit.name + '» из плана?',
+                  repeating
+                    ? 'Удалить всю серию из плана?'
+                    : 'Удалить «' + edit.name + '» из плана?',
                 )
               ) {
                 await update((d) => (d.plans = d.plans.filter((p) => p.id !== edit.id)))
@@ -334,12 +350,22 @@ function PlanEditor({
   )
 }
 
-type Block = { name: string; start: number; end: number; color: string; action?: () => void }
+type Block = {
+  name: string
+  start: number
+  end: number
+  color: string
+  action?: () => void
+}
 function Ruler({ planned, actual, date }: { planned: Block[]; actual: Block[]; date: string }) {
   const [full, set] = useState(false)
   const all = [...planned, ...actual]
-  const first = full ? 0 : Math.max(0, Math.floor(Math.min(9 * 60, ...all.map((x) => x.start)) / 60))
-  const last = full ? 24 : Math.min(24, Math.ceil(Math.max(17 * 60, ...all.map((x) => x.end)) / 60) + 1)
+  const first = full
+    ? 0
+    : Math.max(0, Math.floor(Math.min(9 * 60, ...all.map((x) => x.start)) / 60))
+  const last = full
+    ? 24
+    : Math.min(24, Math.ceil(Math.max(17 * 60, ...all.map((x) => x.end)) / 60) + 1)
   const columns = [lanes(planned), lanes(actual)]
   const now = minutesOfDay(new Date())
   return (
@@ -353,11 +379,20 @@ function Ruler({ planned, actual, date }: { planned: Block[]; actual: Block[]; d
           {full ? 'Свернуть' : 'Все 24 часа'}
         </button>
       </div>
-      <div className="schedule" key={date + full}>
-        <div className="axis" style={{ minWidth: 52 + columns.reduce((s, c) => s + c.count * 122, 0) }}>
+      <Hint
+        short="План — намеченные дела; факт — записанное время."
+        detailed="План показывает намеченные занятия, а факт — записанные отрезки времени. Нажмите на доступный блок, чтобы открыть его."
+      />
+      <div className="schedule calendar-ruler" key={date + full}>
+        <div
+          className="axis"
+          style={{
+            minWidth: 52 + columns.reduce((s, c) => s + c.count * 122, 0),
+          }}
+        >
           <div className="scale-head">
-            <span /> <b>План</b>
-            <b>Факт</b>
+            <span /> <b className="calendar-plan-label">План</b>
+            <b className="calendar-fact-label">Факт</b>
           </div>
           <div className="scale-body" style={{ height: (last - first) * 90 }}>
             {Array.from({ length: last - first + 1 }, (_, i) => (
@@ -366,7 +401,10 @@ function Ruler({ planned, actual, date }: { planned: Block[]; actual: Block[]; d
               </div>
             ))}
             {columns.map(({ rows, count }, col) => (
-              <div className="track" key={col}>
+              <div
+                className={'track ' + (col === 0 ? 'calendar-plan-track' : 'calendar-fact-track')}
+                key={col}
+              >
                 {rows.map(({ name, start, end, color, action, lane }, i) => {
                   const times = hhmm(start) + ' – ' + (end === 1440 ? '24:00' : hhmm(end))
                   return (
@@ -473,37 +511,45 @@ export default function Calendar({
   const day = data.days.find((d) => d.date === date)
   return (
     <div className="stack">
-      <div className="flex flex-wrap gap-2 items-center">
-        <button className="round" aria-label="Предыдущий день" onClick={() => set(shift(date, -1))}>
-          <ChevronLeft />
-        </button>
-        <input
-          style={{ width: 157 }}
-          aria-label="Дата календаря"
-          type="date"
-          value={date}
-          onChange={(e) => {
-            if (e.target.value) set(e.target.value)
-            show(undefined)
-          }}
-        />
-        <button className="round" aria-label="Следующий день" onClick={() => set(shift(date, 1))}>
-          <ChevronRight />
-        </button>
-        <button className="link" onClick={() => set(today())}>
-          Сегодня
-        </button>
-        {editing && !day && (
-          <button className="link" onClick={() => setEditDay(true)}>
-            Добавить данные сна
+      <div className="calendar-date-controls">
+        <div className="calendar-date-switch">
+          <button
+            className="round"
+            aria-label="Предыдущий день"
+            onClick={() => set(shift(date, -1))}
+          >
+            <ChevronLeft />
           </button>
-        )}
-        {editing && (
-          <button className="primary ml-auto" onClick={() => show('new')}>
-            <CalendarDays size={16} />
-            Добавить в план
+          <input
+            style={{ width: 157 }}
+            aria-label="Дата календаря"
+            type="date"
+            value={date}
+            onChange={(e) => {
+              if (e.target.value) set(e.target.value)
+              show(undefined)
+            }}
+          />
+          <button className="round" aria-label="Следующий день" onClick={() => set(shift(date, 1))}>
+            <ChevronRight />
           </button>
-        )}
+          <button className="link" onClick={() => set(today())}>
+            Сегодня
+          </button>
+        </div>
+        <div className="calendar-date-actions">
+          {editing && !day && (
+            <button className="link" onClick={() => setEditDay(true)}>
+              Добавить данные сна
+            </button>
+          )}
+          {editing && (
+            <button className="primary ml-auto" onClick={() => show('new')}>
+              <CalendarDays size={16} />
+              Добавить в план
+            </button>
+          )}
+        </div>
       </div>
       {editing && editDay && (
         <Modal title={day ? 'Изменить запись дня' : 'Записать сон'} close={() => setEditDay(false)}>
@@ -529,8 +575,8 @@ export default function Calendar({
       {day && (
         <div className="panel box heading flex-wrap">
           <span>
-            Подъём {day.woke.slice(-5)} · Сон {day.sleep === undefined ? '—' : duration(day.sleep)} ·
-            Отбой {day.end.slice(-5) || '—'}
+            Подъём {day.woke.slice(-5)} · Сон {day.sleep === undefined ? '—' : duration(day.sleep)}{' '}
+            · Отбой {day.end.slice(-5) || '—'}
           </span>
           {editing && (
             <button className="link" onClick={() => setEditDay(true)}>
@@ -541,9 +587,15 @@ export default function Calendar({
       )}
       <section className="panel box">
         <Ruler planned={planned} actual={actual} date={date} />
-        <div className="heading mt-4">
-          <span>План · {duration(planned.reduce((s, p) => s + p.end - p.start, 0))}</span>
-          <b>Факт · {duration(Math.round(rows.reduce((s, e) => s + e.duration, 0)))}</b>
+        <div className="calendar-totals mt-4">
+          <div className="calendar-plan-total">
+            <small>План · </small>
+            <b>{duration(planned.reduce((s, p) => s + p.end - p.start, 0))}</b>
+          </div>
+          <div className="calendar-fact-total">
+            <small>Факт · </small>
+            <b>{duration(Math.round(rows.reduce((s, e) => s + e.duration, 0)))}</b>
+          </div>
         </div>
       </section>
       {plans.length > 0 && (

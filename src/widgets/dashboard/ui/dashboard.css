@@ -1,0 +1,29 @@
+.timer-hero:after {
+  background: linear-gradient(90deg, var(--hero) 0%, var(--hero) 36%, color-mix(in srgb, var(--hero) 72%, transparent) 65%, transparent 100%);
+}
+.timer-hero .timer-context {
+  display: grid;
+  gap: 7px;
+  max-width: 75%;
+}
+.timer-hero .timer-subject {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.timer-hero .timer-clock {
+  font-size: clamp(26px, 4vw, 42px);
+  line-height: 1;
+  letter-spacing: -.025em;
+  color: var(--ink);
+}
+.timer-hero .timer-controls .round { width: 44px; height: 44px; flex-shrink: 0; }
+@media (max-width: 630px) {
+  .timer-hero:after {
+    background: linear-gradient(90deg, var(--hero) 0%, color-mix(in srgb, var(--hero) 80%, transparent) 70%, color-mix(in srgb, var(--hero) 45%, transparent) 100%);
+  }
+  .timer-hero .timer-context { max-width: 100%; }
+}

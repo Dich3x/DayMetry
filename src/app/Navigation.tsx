@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 export const pages = [
   ['/', 'Сегодня', LayoutDashboard],
-  ['/activities', 'Деятельность', Pulse],
+  ['/activities', 'Занятия', Pulse],
   ['/tasks', 'Задачи', SquareCheckBig],
   ['/metrics', 'Метрики', ListChecks],
   ['/templates', 'Шаблоны', PanelsTopLeft],
@@ -42,12 +42,30 @@ export function Navigation({ changeMode }: { changeMode: (editing: boolean) => v
   )
   const [more, set] = useState(false)
   const mobile = new Set<string>(['/', '/tasks', '/calendar'])
-  const nav = pages.map(([url, label, Icon]) => (
+  const nav = ([url, label, Icon]: (typeof pages)[number]) => (
     <NavLink key={url} to={url} onClick={() => set(false)}>
       <Icon size={20} />
       {label}
     </NavLink>
-  ))
+  )
+  const groups = [
+    {
+      label: 'Ежедневная работа',
+      urls: ['/', '/tasks', '/projects', '/calendar'],
+    },
+    { label: 'Дневник', urls: ['/activities', '/metrics', '/templates'] },
+    { label: 'Отчёты', urls: ['/analytics'] },
+  ]
+  const groupedNav = (excludeMobile = false) =>
+    groups.map(({ label, urls }) => {
+      const links = urls.filter((url) => !excludeMobile || !mobile.has(url))
+      return links.length ? (
+        <div className="nav-group" key={label}>
+          <span className="nav-group-label">{label}</span>
+          {links.map((url) => nav(pages.find((page) => page[0] === url)!))}
+        </div>
+      ) : null
+    })
   return (
     <>
       <aside>
@@ -56,11 +74,15 @@ export function Navigation({ changeMode }: { changeMode: (editing: boolean) => v
           DayMetry
         </Link>
         {modes}
-        <nav>{nav.slice(0, -1)}</nav>
-        <nav className="mt-auto">{nav.at(-1)}</nav>
+        <nav aria-label="Разделы приложения" className="nav-groups">
+          {groupedNav()}
+        </nav>
+        <nav className="mt-auto nav-settings" aria-label="Настройки">
+          {nav(pages[pages.length - 1])}
+        </nav>
       </aside>
       <nav className="mobile">
-        {nav.filter((_, i) => mobile.has(pages[i][0]))}
+        {pages.filter(([url]) => mobile.has(url)).map(nav)}
         <button
           className="mobile-mode"
           aria-label={editing ? 'Включить режим чтения' : 'Включить режим редактирования'}
@@ -77,7 +99,10 @@ export function Navigation({ changeMode }: { changeMode: (editing: boolean) => v
       {more && (
         <Modal close={() => set(false)} title="Ещё">
           {modes}
-          <nav>{nav.filter((_, i) => !mobile.has(pages[i][0]))}</nav>
+          <nav aria-label="Другие разделы" className="nav-groups">
+            {groupedNav(true)}
+            {nav(pages[pages.length - 1])}
+          </nav>
         </Modal>
       )}
     </>

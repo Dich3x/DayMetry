@@ -30,7 +30,7 @@ export function timeLabel(limits: TimeLimits) {
     case 'exact':
       return minutes + ' мин'
     case 'none':
-      return 'Без времени'
+      return 'Без ограничения'
   }
 }
 
