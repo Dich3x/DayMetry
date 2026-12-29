@@ -3,6 +3,7 @@ import { readAppearance } from '@/shared/lib/appearance'
 import { useEditing } from '@/shared/lib/editing'
 import {
   completeData,
+  assignedForms,
   removeSession,
   duration,
   memberships,
@@ -252,12 +253,14 @@ export function FinishForm({ data }: { data: Journal }) {
           </button>
         </div>
       )}
+      <h3>{form.name}</h3>
       <Survey
+        minutes={entry.duration}
         form={form}
         event={entry.activity.title}
         done={(o) =>
           update((d) => {
-            if (d.pending?.id !== p.id) return
+            if (d.pending?.id !== p.id || d.pending.version !== p.version) return
             if (editing) applyLinks(d, p.id, links)
             commitSurvey(d, { ...o, session: p.id })
             advanceSurvey(d, Date.now())
@@ -492,7 +495,7 @@ export function SessionForm({
         Заметка
         <textarea name="note" defaultValue={entry?.note} />
       </label>
-      {entry && choices[selected]?.template && (
+      {entry && choices[selected] && assignedForms(data.templates, choices[selected]).length > 0 && (
         <label className="choice">
           <input name="again" type="checkbox" />
           Пройти опрос после сохранения

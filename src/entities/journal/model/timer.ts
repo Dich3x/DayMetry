@@ -2,7 +2,7 @@ import { timerTasks, type TimerTask } from './tasks'
 import { type Activity, type Journal } from './schema'
 import { minutesOfDay } from './activities'
 import { hasOpenDay, today } from './day'
-import { latest } from './survey'
+import { assignedForms } from './survey'
 import { positionAt } from './pomodoro'
 import { intervalTime, unfinished, type Timer } from './intervals'
 export { intervalTime, unfinished, type Timer } from './intervals'
@@ -137,13 +137,10 @@ function parkCurrent(d: Journal, now: number) {
 }
 
 export function ask(d: Journal, id: string, a: Activity) {
-  const form = a.template && latest(d.templates).find((t) => t.id === a.template)
-  if (!form) return
-  const ref = { id, version: form.version }
-  if (!d.pending) d.pending = ref
-  else {
-    d.pending.queue ??= []
-    d.pending.queue.push(ref)
+  for (const form of assignedForms(d.templates, a)) {
+    const ref = { id, version: form.version }
+    if (!d.pending) d.pending = ref
+    else (d.pending.queue ??= []).push(ref)
   }
 }
 

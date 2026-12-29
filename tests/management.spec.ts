@@ -62,7 +62,7 @@ test('чтение сохраняется, защищает прямые ссы�
   await expect(page.locator('main summary')).toHaveCount(2)
   await expect(page.getByText('Удалить замер')).toHaveCount(0)
   await page.goto('./#/templates')
-  await expect(page.getByRole('article')).toHaveCount(6)
+  await expect(page.getByRole('article')).toHaveCount(10)
   await expect(page.getByText('Добавить в метрики', { exact: true })).toHaveCount(0)
   await page.goto('./#/settings')
   await expect(page.getByText('Скачать копию JSON')).toBeVisible()

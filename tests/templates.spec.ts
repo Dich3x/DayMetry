@@ -5,8 +5,8 @@ test('просмотр шаблонов и отмена создания наб�
 }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('./#/templates')
-  await expect(page.getByRole('article')).toHaveCount(6)
-  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(6)
+  await expect(page.getByRole('article')).toHaveCount(10)
+  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(10)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await page.getByRole('link', { name: 'Настройка метрик' }).click()
   await expect(page.getByText('Пока нет наборов метрик')).toBeVisible()
@@ -16,7 +16,7 @@ test('просмотр шаблонов и отмена создания наб�
   await page.getByRole('button', { name: 'Отмена' }).click()
   await expect(page.getByText('Пока нет метрик')).toBeVisible()
   await page.getByRole('link', { name: 'Выбрать шаблон' }).click()
-  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(6)
+  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(10)
 })
 
 test('из каталога открывается нужный личный набор, а изменения не затрагивают исходный шаблон', async ({
@@ -42,7 +42,7 @@ test('из каталога открывается нужный личный н�
   await expect(morning.getByRole('status')).toHaveText('В метриках')
   await expect(morning).toContainText('Качество сна')
   await expect(morning).not.toContainText('Мой сон')
-  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(4)
+  await expect(page.getByRole('button', { name: 'Добавить в метрики' })).toHaveCount(8)
   await morning.getByRole('link', { name: 'Открыть' }).click()
   await expect(selected).toHaveText('Моё утро')
   await page.getByRole('link', { name: 'Замеры' }).click()

@@ -22,7 +22,7 @@ for (const width of [1440, 390]) {
     await page.goto('./#/activities?new=1')
     await page.getByLabel('Название', { exact: true }).fill('Прогулка')
     await expect(page.getByLabel('Основная группа').locator('option')).toHaveCount(1)
-    await expect(page.getByLabel('Опрос после занятия').locator('option')).toHaveCount(1)
+    await expect(page.getByRole('group', { name: 'Опрос после занятия' })).toContainText('Без опроса')
     await page.getByText('Сохранить занятие').click()
     await expect(page.getByLabel('Изменить Прогулка')).toBeVisible()
     await createActivity(page, 'Чтение')
@@ -66,7 +66,9 @@ for (const width of [1440, 390]) {
     await recordSession(page, 'Английский язык', '09:00', 60)
     await recordSession(page, 'Перерыв', '10:10', 15)
     await recordSession(page, 'Разработка интерфейса', '10:25', 90)
-    await expect(page.getByRole('button', { name: 'Разработка интерфейса 10:25 – 11:55' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Разработка интерфейса 10:25 – 11:55' }),
+    ).toBeVisible()
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)
     await page.screenshot({ path: 'test-results/cal' + width + '.png' })
     await page.goto('./#/analytics')

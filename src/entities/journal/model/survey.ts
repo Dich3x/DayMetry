@@ -1,6 +1,6 @@
 import { appearance } from '@/shared/lib/appearance'
 import { z } from 'zod'
-import type { Journal } from './schema'
+import type { Activity, Journal } from './schema'
 import { liveActivities } from './activities'
 export const kinds = [
   'Тест',
@@ -20,6 +20,7 @@ export const field = z.object({
   ...appearance,
   name: z.string().min(1),
   kind: z.enum(kinds),
+  exercise: z.enum(['readiness', 'distractions', 'volume', 'pace', 'plan']).optional(),
   questions: z.array(question).default([]),
   options: z.array(z.string()).default([]),
   unit: z.string().default(''),
@@ -27,6 +28,7 @@ export const field = z.object({
 export const template = z.object({
   archived: z.boolean().optional(),
   presetId: z.string().optional(),
+  presetRevision: z.number().optional(),
   ...appearance,
   id: z.string(),
   name: z.string().min(1),
@@ -43,7 +45,7 @@ export const observation = z.object({
   at: z.number(),
   event: z.string(),
   version: z.string(),
-  method: z.enum(['Тест', 'Быстро', 'Пропуск']),
+  method: z.enum(['Тест', 'Короткий', 'Быстро', 'Пропуск']),
   answers: z.record(z.string(), z.string()),
   results: z.record(z.string(), z.union([z.number(), z.string()])),
   session: z.string().optional(),
@@ -94,12 +96,30 @@ export function publishTemplate(data: Journal, next: Template) {
   cleanSignals(data)
 }
 
+// The first assignment remains readable by clients and backups with a single survey.
+export function templateIds(a: Activity) {
+  return [...new Set([a.template ?? '', ...(a.extraTemplates ?? [])].filter(Boolean))]
+}
+
+export function assignedForms(forms: Template[], a: Activity) {
+  const byId = new Map(latest(forms).map((t) => [t.id, t]))
+  return templateIds(a).flatMap((id) => byId.get(id) ?? [])
+}
+
 export function removeTemplate(data: Journal, id: string) {
   const current = data.templates.findLast((t) => t.id === id)
   if (!current) return
   // Only the catalog marker changes. Past answers, including a pending survey, use the original fields.
   current.archived = true
-  for (const a of liveActivities(data)) if (a.template === id) delete a.template
+  for (const a of liveActivities(data)) {
+    const ids = templateIds(a)
+    if (!ids.includes(id)) continue
+    const [first, ...others] = ids.filter((x) => x !== id)
+    if (first) a.template = first
+    else delete a.template
+    if (others.length) a.extraTemplates = others
+    else delete a.extraTemplates
+  }
   cleanSignals(data)
 }
 

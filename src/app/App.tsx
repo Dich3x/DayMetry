@@ -315,7 +315,7 @@ function JournalApp({ data: full, hintLevel, changeHintLevel }: {
       <EarlyFinish timer={timer} />
       {data.pending && (
         <Modal title="После занятия" close={() => {}} required>
-          <FinishForm key={data.pending.id} data={data} />
+          <FinishForm key={JSON.stringify([data.pending.id, data.pending.version])} data={data} />
         </Modal>
       )}
     </EditingContext.Provider>

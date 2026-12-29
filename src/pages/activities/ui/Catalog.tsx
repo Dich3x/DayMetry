@@ -10,6 +10,7 @@ import {
   TimeFields,
   readTimeLimits,
   latest,
+  assignedForms,
   update,
   type Journal,
   type Activity,
@@ -35,7 +36,7 @@ export default function Catalog({ data }: { data: Journal }) {
   const [groupDraft, editGroup] = useState<string>()
   const [primary, setPrimary] = useState('')
   const [additional, setAdditional] = useState<string[]>([])
-  const [template, pick] = useState('')
+  const [selected, pick] = useState<string[]>([])
   const [error, warn] = useState('')
   const all = data.customGroups
   const groups = completeData(data).customGroups
@@ -45,7 +46,7 @@ export default function Catalog({ data }: { data: Journal }) {
     set(a)
     setPrimary(a.group)
     setAdditional(a.extraGroups?.map((g) => g.id) ?? [])
-    pick(a.template ?? '')
+    pick(assignedForms(forms, a).map((t) => t.id))
   }
   if (editing && groupDraft !== undefined)
     return (
@@ -63,7 +64,7 @@ export default function Catalog({ data }: { data: Journal }) {
     set(undefined)
     setPrimary('')
     setAdditional([])
-    pick('')
+    pick([])
     warn('')
     if (creating) setParams({}, { replace: true })
   }
@@ -96,9 +97,15 @@ export default function Catalog({ data }: { data: Journal }) {
             groupName: groups[group]?.name,
             groupColor: groups[group]?.color,
             ...readTimeLimits(fd),
-            template: template || undefined,
+            template: selected[0],
+            extraTemplates: selected.length > 1 ? selected.slice(1) : undefined,
           }
+          let stale = false
           await update((d) => {
+            if (assignedForms(d.templates, a).length !== selected.length) {
+              stale = true
+              return
+            }
             const i = d.catalog.findIndex((x) => x.id === draft?.id)
             if ((draft && i < 0) || d.catalog.some((x) => x.title === title && x.id !== a.id))
               throw Error('Каталог изменился')
@@ -116,6 +123,7 @@ export default function Catalog({ data }: { data: Journal }) {
               }
             }
           })
+          if (stale) return warn('Набор удалён. Откройте занятие заново.')
           close()
           select([])
         }}
@@ -163,7 +171,10 @@ export default function Catalog({ data }: { data: Journal }) {
                   {g.name}
                 </label>
               ))}
-            <Hint short="Фильтры и цели учитывают все группы." detailed="Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз, чтобы не удваивать длительность." />
+            <Hint
+              short="Фильтры и цели учитывают все группы."
+              detailed="Фильтры и цели учитывают все группы. Диаграмма относит время к основной группе один раз, чтобы не удваивать длительность."
+            />
           </fieldset>
         )}
         <h3 className="catalog-section-name">Оформление</h3>
@@ -177,24 +188,34 @@ export default function Catalog({ data }: { data: Journal }) {
         </label>
         <h3 className="catalog-section-name">Время и опрос</h3>
         <TimeFields initial={draft} max={1440} />
-        <label>
-          Опрос после занятия
-          <select value={template} onChange={(e) => pick(e.target.value)}>
-            <option value="">Без опроса</option>
-            {forms.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Hint short="Опрос предложат после окончания занятия." detailed="Опрос предложат после окончания занятия: например, можно оценить концентрацию и энергию после чтения." />
-        <small>
-          {forms
-            .find((t) => t.id === template)
-            ?.fields.map((f) => f.name)
-            .join(' · ')}
-        </small>
+        <fieldset className="stack">
+          <legend>Опрос после занятия</legend>
+          <small>{selected.length ? 'Выбрано наборов · ' + selected.length : 'Без опроса'}</small>
+          <Hint
+            short="Можно выбрать несколько наборов."
+            detailed="Можно выбрать несколько наборов. После занятия они откроются по очереди в порядке выбора."
+          />
+          {forms.map((t) => {
+            const index = selected.indexOf(t.id)
+            return (
+              <label className="grid grid-cols-[auto_1fr] items-start gap-3 cursor-pointer" key={t.id}>
+                <input
+                  type="checkbox"
+                  className="shrink-0 mt-1"
+                  checked={index >= 0}
+                  aria-label={t.name}
+                  onChange={() => pick(toggleOption(selected, t.id))}
+                />
+                <span>
+                  {index >= 0 && index + 1 + '. '}
+                  {t.name}
+                  <small>{t.fields.map((f) => f.name).join(' · ')}</small>
+                </span>
+              </label>
+            )
+          })}
+          {!forms.length && <small>Сначала добавьте набор в разделе «Шаблоны» или «Метрики».</small>}
+        </fieldset>
         {error && <p role="alert">{error}</p>}
         <button className="primary">Сохранить занятие</button>
         <button type="button" onClick={close}>
@@ -239,7 +260,10 @@ export default function Catalog({ data }: { data: Journal }) {
         )}
       </div>
       <h3 className="catalog-section-name">Группы занятий</h3>
-      <Hint short="Группы объединяют занятия." detailed="Группы объединяют занятия по смыслу. Выберите группу, чтобы увидеть относящиеся к ней занятия, например Учёба → Чтение." />
+      <Hint
+        short="Группы объединяют занятия."
+        detailed="Группы объединяют занятия по смыслу. Выберите группу, чтобы увидеть относящиеся к ней занятия, например Учёба → Чтение."
+      />
       <div className="flex flex-wrap gap-2 catalog-groups">
         {Object.keys(all).length > 0 && (
           <button className={!group.length ? 'primary' : 'secondary'} onClick={() => select([])}>
@@ -280,17 +304,23 @@ export default function Catalog({ data }: { data: Journal }) {
         )}
         {list.map((a) => (
           <div key={a.title} className="entry catalog-entry">
-            <span className="catalog-icon"><SymbolIcon item={a} /></span>
+            <span className="catalog-icon">
+              <SymbolIcon item={a} />
+            </span>
             <div className="grow">
               <b>{a.title}</b>
               <small>
                 <span className="catalog-memberships">
-                  {memberships(a).filter((g) => !groups[g.id]?.hidden).map((g) => (
-                    <span className="catalog-membership" key={g.id}>{g.name}</span>
-                  ))}
+                  {memberships(a)
+                    .filter((g) => !groups[g.id]?.hidden)
+                    .map((g) => (
+                      <span className="catalog-membership" key={g.id}>
+                        {g.name}
+                      </span>
+                    ))}
                 </span>
                 {timeLabel(a)}
-                {forms.filter((t) => t.id === a.template).map((t) => ' · ' + t.name)}
+                {assignedForms(forms, a).map((t) => ' · ' + t.name)}
               </small>
             </div>
             {editing && (

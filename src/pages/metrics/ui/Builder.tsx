@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Hint } from '@/shared/ui/Hint'
 import {
   latest,
+  exerciseLabels,
   removeTemplate,
   publishTemplate,
   score,
@@ -28,6 +29,7 @@ function createDraft(source: Template) {
 }
 
 function editQuestions(f: Field) {
+  if (f.exercise) return exerciseLabels[f.exercise]
   return f.questions
     .map((q) => [q.text, ...q.options.map((o) => o.label + '=' + o.score)].join(' | '))
     .join('\n')
@@ -135,6 +137,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
                   createDraft({
                     ...current,
                     presetId: undefined,
+                    presetRevision: undefined,
                     id: crypto.randomUUID(),
                     name: current.name + ' — копия',
                   }),
@@ -227,6 +230,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             )
               throw Error()
             if (f.kind !== 'Тест') return f
+            if (f.exercise) return { ...f, questions: [] }
             const questions = f.questions
             score(
               questions,
@@ -262,7 +266,10 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
         Название набора
         <input required value={draft.name} onChange={(e) => set({ ...draft, name: e.target.value })} />
       </label>
-      <Hint short="Набор объединяет одну или несколько метрик в опрос." detailed="Например, набор «Самочувствие» может объединять энергию и настроение. После прохождения опроса сохраняется замер значений." />
+      <Hint
+        short="Набор объединяет одну или несколько метрик в опрос."
+        detailed="Например, набор «Самочувствие» может объединять энергию и настроение. После прохождения опроса сохраняется замер значений."
+      />
       <AppearancePicker value={draft} fallback="ChartLine" />
       {draft.fields.map((f, i) => (
         <div className="panel box stack metric-field-editor" key={f.editorKey}>
@@ -278,6 +285,7 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             value={f.kind}
             onChange={(e) =>
               change(i, {
+                exercise: undefined,
                 kind: e.target.value as Field['kind'],
                 questions:
                   e.target.value === 'Тест' && !f.questions.length ? [newQuestion()] : f.questions,
@@ -289,7 +297,34 @@ export function Builder({ data, run }: { data: Journal; run: (t: Template) => vo
             ))}
           </select>
           {f.kind === 'Тест' ? (
-            <QuestionEditor questions={f.questions} change={(questions) => change(i, { questions })} />
+            <>
+              <label>
+                Формат теста
+                <select
+                  value={f.exercise ?? ''}
+                  onChange={(e) => {
+                    const exercise = e.target.value as Field['exercise']
+                    change(i, {
+                      exercise: exercise || undefined,
+                      questions: exercise || f.questions.length ? f.questions : [newQuestion()],
+                    })
+                  }}
+                >
+                  <option value="">Вопросы с баллами</option>
+                  {Object.entries(exerciseLabels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!f.exercise && (
+                <QuestionEditor
+                  questions={f.questions}
+                  change={(questions) => change(i, { questions })}
+                />
+              )}
+            </>
           ) : f.kind.includes('вариант') || f.kind === 'Вычисление' ? (
             <label>
               {f.kind === 'Вычисление'

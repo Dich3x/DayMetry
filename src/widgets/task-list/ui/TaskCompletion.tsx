@@ -16,7 +16,14 @@ import {
 import { Survey } from '@/features/check-in'
 import { Modal } from '@/shared/ui/Modal'
 
-type Draft = { at: number; timer?: Timer; form: Template; choices: Template[] }
+type Draft = {
+  at: number
+  timer?: Timer
+  form: Template
+  choices: Template[]
+  forms: Template[]
+  answers: Observation[]
+}
 
 export function TaskCompletion({
   data,
@@ -42,12 +49,22 @@ export function TaskCompletion({
 
   async function save(answer?: Observation) {
     if (saving) return
+    const answers = draft && answer ? [...draft.answers, answer] : []
+    if (draft && answers.length < draft.forms.length) {
+      setDraft({ ...draft, answers, form: draft.forms[answers.length] })
+      return
+    }
     setSaving(true)
     const { at, timer: expected } = draft ?? { at: Date.now(), timer }
     let reason: string | undefined
     try {
       await update((d) => {
-        reason = completeTask(d, task.id, { at, timer: expected, answer })
+        reason = completeTask(d, task.id, {
+          at,
+          timer: expected,
+          answer: answers,
+          expectedVersions: draft?.forms.map((f) => f.version),
+        })
       })
       if (reason) warn(reason)
       else close()
@@ -75,29 +92,44 @@ export function TaskCompletion({
             <p>
               «{task.title}»{draft.timer && ' · Время заполнения опроса не учитывается.'}
             </p>
-            <label>
-              Набор метрик
-              <select
-                value={draft.form.id}
-                onChange={(e) => {
-                  const form = draft.choices.find((f) => f.id === e.target.value)!
-                  setDraft({ ...draft, form })
-                }}
-              >
-                {draft.choices.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {draft.forms.length > 1 ? (
+              <h3>
+                {draft.answers.length + 1} из {draft.forms.length} · {draft.form.name}
+              </h3>
+            ) : (
+              <label>
+                Набор метрик
+                <select
+                  value={draft.form.id}
+                  onChange={(e) => {
+                    const form = draft.choices.find((f) => f.id === e.target.value)!
+                    setDraft({ ...draft, form })
+                  }}
+                >
+                  {draft.choices.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <Survey
+              minutes={
+                draft.timer
+                  ? Math.max(1, Math.round(elapsed(draft.timer, draft.at) / 60000))
+                  : undefined
+              }
               key={draft.form.version}
               form={draft.form}
               event={task.title}
               done={save}
               cancel={cancel}
-              submitLabel="Сохранить и завершить"
+              submitLabel={
+                draft.answers.length + 1 < draft.forms.length
+                  ? 'Следующий набор'
+                  : 'Сохранить и завершить'
+              }
             />
           </>
         ) : (
@@ -121,7 +153,7 @@ export function TaskCompletion({
                 type="button"
                 className="primary"
                 disabled={saving}
-                onClick={() => setDraft({ at: Date.now(), timer, ...survey })}
+                onClick={() => setDraft({ at: Date.now(), timer, answers: [], ...survey })}
               >
                 Завершить с метриками
               </button>

@@ -89,7 +89,14 @@ function diary() {
     projects: [project],
     tasks: [
       task,
-      { ...task, id: 'child', rank: 2, parent: 't', requirement: 'Опциональная', dependencies: ['t'] },
+      {
+        ...task,
+        id: 'child',
+        rank: 2,
+        parent: 't',
+        requirement: 'Опциональная',
+        dependencies: ['t'],
+      },
     ],
     plans: [plan, { ...plan, id: 'habit', habit: true }, { ...plan, id: 'task', task: 't' }],
     customGroups: {
@@ -385,7 +392,12 @@ test('у копии собственный код, приоритет, шаги 
   const before = structuredClone(d)
   const copy = draftTaskCopy(d.tasks, source)
   expect(copy.id).not.toBe(source.id)
-  expect(copy).toMatchObject({ title: source.title + ' — копия', code: '', rank: 3, status: 'В планах' })
+  expect(copy).toMatchObject({
+    title: source.title + ' — копия',
+    code: '',
+    rank: 3,
+    status: 'В планах',
+  })
   expect(copy.pomodoro?.steps).toEqual([{ title: child.title, minutes: 5 }])
   expect(taskError(d.tasks, copy)).toBeUndefined()
   expect(completionConflict(d, { ...d, tasks: [...d.tasks, copy] })).toBeUndefined()
@@ -410,9 +422,9 @@ test('копии сохраняют старые статусы, новые ко
   expect(completionConflict(copy, after)).toBeUndefined()
   const optional = { ...child, requirement: 'Опциональная' as const }
   expect(completionConflict({ ...d, tasks: [completed, optional] }, after)).toContain('верните')
-  expect(completionConflict(d, { ...d, projects: [{ ...d.projects[0], state: 'Завершён' }] })).toContain(
-    'обязательные',
-  )
+  expect(
+    completionConflict(d, { ...d, projects: [{ ...d.projects[0], state: 'Завершён' }] }),
+  ).toContain('обязательные')
   const unrelated = { ...parent, id: 'other', project: '', parent: '', dependencies: [child.id] }
   expect(requiredWork([...d.tasks, unrelated]).parents.has(unrelated.id)).toBe(false)
 })
@@ -607,4 +619,31 @@ test('можно исправить одно повторение и всю се
   savePlan(d, { ...first, minutes: 15, done: [], skip: [] })
   expect(first).toMatchObject({ skip: ['2026-01-02'], done: ['2026-01-03'], minutes: 15 })
   expect(d.plans.filter((p) => p.id === first.id)).toHaveLength(1)
+})
+
+test('досрочное завершение с несколькими наборами проверяет все версии до записи', () => {
+  const d = diary()
+  d.tasks[1].parent = ''
+  d.templates.push({ ...set, id: 'm2', version: 'v3' })
+  d.catalog[0].extraTemplates = ['m2']
+  begin(d, activityFor(d, d.tasks[0]), 0)
+  const draft = {
+    at: 60000,
+    timer: d.timer,
+    expectedVersions: ['v2', 'v3'],
+    answer: ['v2', 'v3'].map((version) => ({ ...d.observations[0], id: version, version })),
+  }
+  const conflict = structuredClone(d)
+  removeTemplate(conflict, 'm2')
+  expect(completeTask(conflict, 't', draft)).toContain('Набор метрик изменился')
+  expect(conflict.observations).toHaveLength(1)
+  expect(conflict.timer).toBeDefined()
+  completeTask(d, 't', draft)
+  expect(d.pending).toBeUndefined()
+  expect(d.entries).toHaveLength(2)
+  expect(
+    validate(d)
+      .observations.slice(1)
+      .map((o) => [o.taskId, o.session, o.version]),
+  ).toEqual(['v2', 'v3'].map((v) => ['t', d.entries[1].id, v]))
 })

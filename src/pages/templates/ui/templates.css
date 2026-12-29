@@ -65,9 +65,34 @@
   color: light-dark(#16765d, #6ad8bb);
   font-weight: 560;
 }
-.preset { gap: 16px; }
-.preset h2 { overflow-wrap: anywhere; }
-.preset > p:not([role]) { line-height: 1.55; }
-.preset dl { font-size: 14px; }
-.preset dt { min-width: 0; overflow-wrap: anywhere; }
-.preset dd { white-space: normal; text-align: right; }
+.preset {
+  gap: 16px;
+}
+.preset h2 {
+  overflow-wrap: anywhere;
+}
+.preset > p:not([role]) {
+  line-height: 1.55;
+}
+.preset dl {
+  font-size: 14px;
+}
+.preset dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.preset dd {
+  white-space: normal;
+  text-align: right;
+}
+.preset-preview {
+  font-size: 13px;
+}
+.preset-preview summary {
+  color: var(--accent);
+  font-weight: 550;
+}
+.preset-preview[open] {
+  max-height: 320px;
+  overflow: auto;
+}

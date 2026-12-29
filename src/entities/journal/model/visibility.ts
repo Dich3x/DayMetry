@@ -1,4 +1,5 @@
 import type { Journal, Activity } from './schema'
+import { templateIds } from './survey'
 import { today } from './day'
 import { nextDay } from './recurrence'
 
@@ -199,9 +200,11 @@ export function connections(d: Journal, ref: Identity) {
     }
   }
   const has = (kind: Identity['kind'], id?: string) => !!id && scope.has(key({ kind, id }))
-  const activities = d.catalog.filter((a) => related.some((x) => x.kind === 'activity' && x.id === a.id))
+  const activities = d.catalog.filter((a) =>
+    related.some((x) => x.kind === 'activity' && x.id === a.id),
+  )
   const names = new Set(activities.map((a) => a.title))
-  const templates = new Set(activities.map((a) => a.template))
+  const templates = new Set(activities.flatMap(templateIds))
   const records = d.entries.filter(
     (e) =>
       has('task', e.activity.taskId) ||

@@ -1,6 +1,6 @@
 import { configuration } from './branches'
 import { validate, type Journal } from './schema'
-import { latest } from './survey'
+import { latest, templateIds } from './survey'
 import { privateTasks } from './privacy'
 
 export type ExportKind = 'full' | 'configuration' | 'public'
@@ -44,7 +44,10 @@ export function importOptions(d: Journal) {
     ...d.catalog.map((a) => ({ id: 'activity:' + a.title, label: 'Занятие · ' + a.title })),
     ...d.projects.map((p) => ({ id: 'project:' + p.id, label: 'Проект · ' + p.name })),
     ...d.tasks.map((t) => ({ id: 'task:' + t.id, label: 'Задача · ' + t.title })),
-    ...latest(d.templates, true).map((t) => ({ id: 'template:' + t.id, label: 'Набор · ' + t.name })),
+    ...latest(d.templates, true).map((t) => ({
+      id: 'template:' + t.id,
+      label: 'Набор · ' + t.name,
+    })),
     ...d.plans.map((p) => ({ id: 'plan:' + p.id, label: 'План · ' + p.name })),
     ...d.goals.map((g) => ({
       id: 'goal:' + g.id,
@@ -84,7 +87,7 @@ function selectConfig(raw: Journal, selected?: Set<string>) {
   c.catalog = c.catalog.filter((a) => ids.has('activity:' + a.title))
   for (const a of c.catalog) {
     for (const g of [a.group, ...(a.extraGroups ?? []).map((g) => g.id)]) ids.add('group:' + g)
-    if (a.template) ids.add('template:' + a.template)
+    for (const key of templateIds(a)) ids.add('template:' + key)
   }
   c.templates = c.templates.filter((t) => ids.has('template:' + t.id))
   c.customGroups = Object.fromEntries(
@@ -128,6 +131,7 @@ export function mergeConfig(current: Journal, source: Journal, selected?: Set<st
       g.name = d.customGroups[g.id]?.name ?? g.name
     }
     if (a.template) a.template = id(a.template)
+    if (a.extraTemplates) a.extraTemplates = a.extraTemplates.map(id)
     if (a.taskId) a.taskId = id(a.taskId)
     for (const step of a.pomodoro?.steps ?? []) if (step.subtaskId) step.subtaskId = id(step.subtaskId)
   }
@@ -178,6 +182,7 @@ export function mergeConfig(current: Journal, source: Journal, selected?: Set<st
     t.version = id(t.version)
     if (t.parent) t.parent = id(t.parent)
     delete t.presetId
+    delete t.presetRevision
   }
   d.catalog.push(...c.catalog)
   d.tasks.push(...c.tasks)

@@ -45,3 +45,4 @@ export {
 export * from './model/transfer'
 export * from './model/visibility'
 export * from './ui/Visibility'
+export * from './model/exercises'

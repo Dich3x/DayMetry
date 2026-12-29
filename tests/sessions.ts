@@ -15,7 +15,7 @@ export async function createActivity(page: Page, name: string, template?: string
   await page.getByText('+ Занятие').click()
   await page.getByLabel('Название', { exact: true }).fill(name)
   if (group) await page.getByLabel('Основная группа').selectOption({ label: group })
-  if (template) await page.getByLabel('Опрос после занятия').selectOption({ label: template })
+  if (template) await page.getByRole('checkbox', { name: template, exact: true }).check()
   await page.getByText('Сохранить занятие').click()
   await expect(page.getByLabel('Изменить ' + name)).toBeVisible()
 }

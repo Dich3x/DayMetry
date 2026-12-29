@@ -22,6 +22,7 @@ export const activity = timeLimits.safeExtend({
   groupName: z.string().optional(),
   color: z.string().optional(),
   template: z.string().optional(),
+  extraTemplates: z.array(z.string()).optional(),
   icon: iconName,
   extraGroups: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   groupColor: z.string().optional(),
