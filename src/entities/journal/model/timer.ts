@@ -1,10 +1,11 @@
-import { timerTasks, type TimerTask } from './tasks'
+import { timerTasks } from './tasks'
+import { visibleJournal } from './visibility'
 import { type Activity, type Journal } from './schema'
 import { minutesOfDay } from './activities'
 import { hasOpenDay, today } from './day'
 import { assignedForms } from './survey'
 import { positionAt } from './pomodoro'
-import { intervalTime, unfinished, type Timer } from './intervals'
+import { intervalTime, selectedTimers, unfinished, type Timer } from './intervals'
 export { intervalTime, unfinished, type Timer } from './intervals'
 
 export function sameActivity(a: Activity, b: Activity) {
@@ -48,20 +49,14 @@ export function timerClock(seconds: number) {
     .join(':')
 }
 
-export function begin(d: Journal, a: Activity, now: number) {
-  if (!hasOpenDay(d) || d.timer || d.pending || !a.taskId) return
-  const option = timerTasks(d).get(a.taskId)
-  if (option && !d.pausedTimers.some((t) => matchesTimer(t, a))) startTask(d, option, now)
+function catalogActivity(d: Journal, a: Activity) {
+  return a.id && visibleJournal(d).catalog.find((item) => !item.taskId && item.id === a.id)
 }
 
-function startTask(d: Journal, { task, item }: TimerTask, now: number) {
-  if (task.status === 'В планах') task.status = 'В работе'
-  d.timer = {
-    id: crypto.randomUUID(),
-    activity: structuredClone(item),
-    intervals: [[now, null]],
-    notified: false,
-  }
+export function begin(d: Journal, a: Activity, now: number) {
+  if ((a.taskId ? d.timer : d.activityTimer) || unfinished(d).some((t) => matchesTimer(t, a)))
+    return
+  switchTimer(d, a, now)
 }
 
 // Recheck the live cursor in the write transaction so only one tab announces a change.
@@ -87,53 +82,70 @@ export function advanceStep(d: Journal, id: string, index: number, now: number) 
   else t.step = { index: index + 1, startMs: elapsed(t, now) }
 }
 
-export function togglePause(d: Journal, now: number) {
-  const t = d.timer
-  if (!t) return
+function pause(t: Timer, now: number) {
   const last = t.intervals.at(-1)!
   if (last[1] === null) last[1] = Math.max(last[0], now)
-  else if (hasOpenDay(d) && !d.pending && timerTasks(d).has(t.activity.taskId ?? ''))
-    t.intervals.push([now, null])
 }
 
-// Validate against the live hierarchy before pausing or displacing another timer.
+export function togglePause(d: Journal, now: number, id = (d.timer ?? d.activityTimer)?.id) {
+  const t = selectedTimers(d).find((t) => t.id === id)
+  if (!t) return
+  if (t.intervals.at(-1)![1] === null) pause(t, now)
+  else switchTimer(d, t.id, now)
+}
+
+// The two clocks share the parked list. A switch only displaces a timer of the same kind.
 export function switchTimer(d: Journal, target: Activity | string, now: number) {
   if (!hasOpenDay(d) || d.pending) return
-  const session = unfinished(d).find((t) => matchesTimer(t, target))
-  const id = typeof target === 'string' ? session?.activity.taskId : target.taskId
-  const option = id && timerTasks(d).get(id)
-  if (!option) return
-  syncPomodoro(d, now)
+  const session = unfinished(d).find(
+    (t) => matchesTimer(t, target) && (typeof target === 'string' || target.taskId || t.standalone),
+  )
+  const a = typeof target === 'string' ? session?.activity : target
+  if (!a || (!a.taskId && session && !session.standalone)) return
+  const slot = a.taskId ? 'timer' : 'activityTimer'
+  const option = a.taskId ? timerTasks(d, now).get(a.taskId) : undefined
+  const item = a.taskId ? option?.item : catalogActivity(d, a)
+  if (!item) return
+  if (a.taskId) syncPomodoro(d, now)
   if (d.pending) return
-  if (session && session === d.timer) {
-    if (session.intervals.at(-1)![1] !== null) togglePause(d, now)
+  if (session && session === d[slot]) {
+    if (session.intervals.at(-1)![1] !== null) session.intervals.push([now, null])
     return
   }
   if (session && !d.pausedTimers.includes(session)) return
-  parkCurrent(d, now)
+  parkCurrent(d, slot, now)
   if (session) {
     d.pausedTimers.splice(d.pausedTimers.indexOf(session), 1)
     session.intervals.push([now, null])
-    d.timer = session
-  } else startTask(d, option, now)
+    d[slot] = session
+    return
+  }
+  if (option) option.task.status = 'В работе'
+  d[slot] = {
+    id: crypto.randomUUID(),
+    ...(option ? {} : { standalone: true }),
+    activity: structuredClone(item),
+    intervals: [[now, null]],
+    notified: false,
+  }
 }
 
-// Older journals and edits to the task tree can leave a timer without a runnable task.
-// Preserve its intervals and survey for an explicit stop in the unfinished list.
 export function parkUnavailableTimer(d: Journal, now: number) {
   const t = d.timer
-  if (!t || timerTasks(d).has(t.activity.taskId ?? '')) return
-  syncPomodoro(d, now)
-  parkCurrent(d, now)
+  if (t && !timerTasks(d, null).has(t.activity.taskId ?? '')) {
+    syncPomodoro(d, now)
+    parkCurrent(d, 'timer', now)
+  }
+  if (d.activityTimer && !catalogActivity(d, d.activityTimer.activity))
+    parkCurrent(d, 'activityTimer', now)
 }
 
-function parkCurrent(d: Journal, now: number) {
-  const t = d.timer
+function parkCurrent(d: Journal, slot: 'timer' | 'activityTimer', now: number) {
+  const t = d[slot]
   if (!t) return
-  const last = t.intervals.at(-1)!
-  if (last[1] === null) last[1] = Math.max(last[0], now)
+  pause(t, now)
   d.pausedTimers.unshift(t)
-  delete d.timer
+  delete d[slot]
 }
 
 export function ask(d: Journal, id: string, a: Activity) {
@@ -188,7 +200,7 @@ function recordIntervals(d: Journal, t: Timer, now: number, reason: 'session' | 
 export function finish(
   d: Journal,
   now: number,
-  timerId = d.timer?.id,
+  timerId = (d.timer ?? d.activityTimer)?.id,
   reason: 'session' | 'task' = 'session',
 ) {
   const t = unfinished(d).find((item) => item.id === timerId)
@@ -196,6 +208,7 @@ export function finish(
   const id = recordIntervals(d, t, now, reason)
   if (id && reason === 'session') ask(d, id, t.activity)
   if (t === d.timer) delete d.timer
+  else if (t === d.activityTimer) delete d.activityTimer
   else d.pausedTimers = d.pausedTimers.filter((item) => item !== t)
   return id
 }

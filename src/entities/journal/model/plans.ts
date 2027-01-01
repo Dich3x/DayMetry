@@ -1,3 +1,4 @@
+import { spans, totalMinutes, scheduleEntries } from './intervals'
 import { appearance } from '@/shared/lib/appearance'
 import { matchesGroups } from './activities'
 import { z } from 'zod'
@@ -88,32 +89,44 @@ export function occurs(p: Plan, date: string) {
 }
 export function progress(data: Journal, g: Goal, date: string) {
   const [first, last] = bounds(date, g.period)
-  const entries = data.entries.filter(
-    (e) =>
-      e.date &&
-      e.date >= first &&
-      e.date <= last &&
-      (g.activityId && e.activity.id
-        ? e.activity.id === g.activityId
-        : e.activity.title === g.target || matchesGroups(e.activity, [g.target])),
+  const entries = scheduleEntries(data).filter((e) =>
+    g.activityId && e.activity.id
+      ? e.activity.id === g.activityId
+      : e.activity.title === g.target || matchesGroups(e.activity, [g.target]),
   )
-  return entries.reduce((s, e) => s + (g.unit === 'мин' ? e.duration : 1), 0)
+  if (g.unit === 'раз')
+    return entries.filter((e) => e.date && e.date >= first && e.date <= last).length
+  return totalMinutes(
+    clip(entries, Date.parse(first + 'T00:00'), Date.parse(shift(last, 1) + 'T00:00')),
+  )
 }
-export function spans(entry: Entry) {
-  if (entry.intervals) return entry.intervals.map(([a, b]) => [a, b ?? a])
-  const midnight = new Date((entry.date ?? today()) + 'T00:00')
-  const start = midnight.setMinutes(entry.start)
-  return [[start, start + entry.duration * 60000]]
-}
+
 export function clip(entries: Entry[], from: number, to: number) {
   return entries.flatMap((e) => {
     const intervals = spans(e)
       .map(([a, b]) => [Math.max(a, from), Math.min(b, to)] as [number, number])
       .filter(([a, b]) => b > a)
     if (!intervals.length) return []
-    return [{ ...e, intervals, duration: intervals.reduce((sum, [a, b]) => sum + (b - a) / 60000, 0) }]
+    return [
+      { ...e, intervals, duration: intervals.reduce((sum, [a, b]) => sum + (b - a) / 60000, 0) },
+    ]
   })
 }
+export function dayEntries(data: Journal, date: string) {
+  const from = Date.parse(date + 'T00:00')
+  const to = Date.parse(shift(date, 1) + 'T00:00')
+  return scheduleEntries(data).flatMap((e) => {
+    // Keep an immediately stopped session visible even when the clock did not advance.
+    if (!e.intervals && !e.date) return [e]
+    if (spans(e).every(([a, b]) => a >= from && a < to && b <= to)) return [e]
+    return clip([e], from, to).map((row) => ({
+      ...row,
+      duration: Math.max(1, Math.round(row.duration)),
+      start: (row.intervals[0][0] - from) / 60000,
+    }))
+  })
+}
+
 export function lanes<T extends { start: number; end: number }>(items: T[]) {
   const ends: number[] = []
   const rows = items

@@ -2,7 +2,13 @@ import { test, expect } from 'vitest'
 import { configuration, journalPart, joinBranches, resumeSnapshot } from './branches'
 import { validate } from './schema'
 import { forExport, mergeConfig } from './transfer'
-import { visibility, visibleJournal, setHidden, connections, tasksForCompletion } from './visibility'
+import {
+  visibility,
+  visibleJournal,
+  setHidden,
+  connections,
+  tasksForCompletion,
+} from './visibility'
 import { repeatsDue } from './taskRepeats'
 import { removeTask } from './tasks'
 import { completionReason, requiredWork } from './requiredTasks'
@@ -100,7 +106,11 @@ test('выборочный импорт копирует обязательны�
   const c = mergeConfig(d, d, new Set(['task:t'])).data
   expect(c.projects).toHaveLength(2)
   expect(c.projects[1].id).not.toBe('p')
-  expect(c.tasks[1]).toMatchObject({ project: c.projects[1].id, title: 'Книга (2)', status: 'В планах' })
+  expect(c.tasks[1]).toMatchObject({
+    project: c.projects[1].id,
+    title: 'Книга (2)',
+    status: 'В планах',
+  })
   expect(c.tasks[0]).toEqual(d.tasks[0])
   expect(c.entries).toEqual(d.entries)
 })
@@ -135,7 +145,12 @@ test('последняя видимая группа скрывает занят
 test('нельзя скрыть таймер на паузе, скрытие приостанавливает автоповтор', () => {
   const d = example()
   const target = { kind: 'project' as const, id: 'p' }
-  d.pausedTimers.push({ id: 's', activity: d.entries[0].activity, notified: false, intervals: [[1, 2]] })
+  d.pausedTimers.push({
+    id: 's',
+    activity: d.entries[0].activity,
+    notified: false,
+    intervals: [[1, 2]],
+  })
   expect(() => setHidden(d, target, true)).toThrow('таймер')
   expect(d.projects[0].hidden).toBeUndefined()
   d.pausedTimers = []
@@ -167,5 +182,40 @@ test('скрытые по связи обязательные задачи по-
   d.tasks[0].status = 'В работе'
   const view = visibleJournal(d)
   expect(view.tasks).toHaveLength(0)
-  expect(completionReason(requiredWork(tasksForCompletion(view)).projects.get('p'))).toContain('скрытая')
+  expect(completionReason(requiredWork(tasksForCompletion(view)).projects.get('p'))).toContain(
+    'скрытая',
+  )
+})
+
+test('позиция внутри дня переживает восстановление, перенос серии обновляет ссылки и сохраняет приватность', () => {
+  const d = example()
+  const original = d.tasks[0]
+  original.repeat = {
+    mode: 'auto',
+    from: '2026-06-01',
+    start: '2026-06-01',
+    frequency: { kind: 'intraday', times: ['08:00', '13:00', '19:00'] },
+    slot: 2,
+    created: 1,
+    limit: null,
+  }
+  original.habit = true
+  d.tasks.push({
+    ...original,
+    id: 'repeat',
+    repeat: undefined,
+    repeatOf: original.id,
+    slotTime: '13:00',
+    startsOn: '2026-06-01',
+    title: 'День',
+    status: 'В планах',
+  })
+  const c = configuration(d)
+  expect(c.tasks[0].repeat).not.toHaveProperty('slot')
+  const restored = joinBranches(c, journalPart(d))
+  expect(restored.tasks[0].repeat).toEqual(original.repeat)
+  const imported = mergeConfig(d, d).data
+  expect(imported.tasks[3].repeatOf).toBe(imported.tasks[2].id)
+  original.private = true
+  expect(forExport(d, 'public').tasks[0]).not.toHaveProperty('repeatOf')
 })

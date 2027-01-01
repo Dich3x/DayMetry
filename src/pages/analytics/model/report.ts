@@ -1,4 +1,5 @@
 import {
+  totalMinutes,
   memberships,
   clip,
   shift,
@@ -17,9 +18,7 @@ export function movePeriod(date: string, period: string, direction: number) {
   const [a, b] = bounds(date, period)
   return direction === 1 ? shift(b, 1) : shift(a, -1)
 }
-export function total(entries: Entry[]) {
-  return Math.round(entries.reduce((n, e) => n + e.duration, 0))
-}
+export { totalMinutes as total }
 export function bars(rows: Entry[], from: number, to: number) {
   const hourly = to - from <= 25 * 3600000
   const longRange = to - from > 3600 * 86400000
@@ -42,7 +41,7 @@ export function bars(rows: Entry[], from: number, to: number) {
         : monthly
           ? today(d).slice(0, 7)
           : today(d).slice(5).split('-').reverse().join('.')
-    buckets.push({ label, minutes: total(clip(rows, cursor, Math.min(next, to))) })
+    buckets.push({ label, minutes: totalMinutes(clip(rows, cursor, Math.min(next, to))) })
     cursor = next
   }
   return buckets

@@ -96,7 +96,9 @@ export function SyncPanel({ data }: { data: Journal }) {
                     }}
                   >
                     {remote ? 'Сервер' : 'Это устройство'} · {copy.entries.length} записей{' '}
-                    {copy.timer?.activity.title}
+                    {[copy.timer?.activity.title, copy.activityTimer?.activity.title]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </button>
                 )
               })}

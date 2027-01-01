@@ -1,10 +1,10 @@
+import { unfinished, totalMinutes } from './intervals'
 import type { Activity, Entry, Journal } from './schema'
 
 // Only live activities follow catalog changes. Completed entries keep their snapshots.
 export function liveActivities(data: Journal) {
   const rows = [...data.catalog]
-  if (data.timer) rows.push(data.timer.activity)
-  for (const timer of data.pausedTimers) rows.push(timer.activity)
+  for (const timer of unfinished(data)) rows.push(timer.activity)
   if (data.pending?.next) rows.push(data.pending.next)
   return rows
 }
@@ -67,7 +67,7 @@ export function distribution(entries: Entry[]) {
   return Array.from(new Set(entries.map((e) => e.activity.group)))
     .map((key) => ({
       ...groupOf(entries.find((e) => e.activity.group === key)!.activity),
-      minutes: entries.reduce((sum, e) => sum + (e.activity.group === key ? e.duration : 0), 0),
+      minutes: totalMinutes(entries.filter(e => e.activity.group === key)),
     }))
     .filter((item) => item.minutes)
     .sort((a, b) => b.minutes - a.minutes)

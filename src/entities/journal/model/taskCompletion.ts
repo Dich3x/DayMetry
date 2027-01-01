@@ -1,9 +1,11 @@
+import { markTaskDone } from './taskRepeats'
+import { local } from './day'
 import { recordObservation } from './history'
 import { completionReason, requiredWork } from './requiredTasks'
 import { dueDayEnd } from './schedule'
 import type { Journal } from './schema'
 import { assignedForms, latest, type Observation } from './survey'
-import { activityFor, type Task } from './tasks'
+import { activityFor, startRestriction, type Task } from './tasks'
 import { finish, unfinished, type Timer } from './timer'
 
 type Completion = {
@@ -26,7 +28,10 @@ export function completeTask(
 ) {
   const task = d.tasks.find((t) => t.id === id)
   if (!task || task.status === 'Готово') return
-  const reason = completionReason(requiredWork(d.tasks).parents.get(id))
+  const reason =
+    (task.status === 'В планах'
+      ? startRestriction(task, local(new Date(at), d.timeZone))
+      : undefined) ?? completionReason(requiredWork(d.tasks).parents.get(id))
   if (reason) return reason
   const current = unfinished(d).find((t) => t.activity.taskId === id)
   // Don't backdate a different session, a resumed interval or a timer parked at bedtime.
@@ -57,7 +62,7 @@ export function completeTask(
   }
   // Explicit completion replaces the normal post-session survey, including when metrics are omitted.
   const session = current && finish(d, at, current.id, 'task')
-  task.status = 'Готово'
+  markTaskDone(d, task, at)
   for (const answer of answers)
     recordObservation(d, { ...answer, taskId: id, event: task.title, at, session })
 }

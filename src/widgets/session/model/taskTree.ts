@@ -14,10 +14,18 @@ export type TimerCard = {
 
 // Insert paths in recommendation order. The best available descendant determines
 // a branch's position, and empty branches never enter the picker.
-export function taskTree(data: Journal, ranked: (TimerTask & { reason: string })[]) {
+export function taskTree(data: Journal, ranked?: (TimerTask & { reason: string })[]) {
   const root = new Map<string, TimerCard>()
-  for (const { task, pathProject: project, parents, pathActivity: activity, item, reason } of ranked) {
-    const groups = activity ? memberships(activity).filter((g) => g.id && data.customGroups[g.id]) : []
+  const rows =
+    ranked ??
+    data.catalog
+      .filter((a) => a.id !== data.activityTimer?.activity.id && !a.taskId)
+      .map((item) => ({ item, pathActivity: item }))
+  for (const row of rows) {
+    const { pathActivity: activity, item } = row
+    const groups = activity
+      ? memberships(activity).filter((g) => g.id && data.customGroups[g.id])
+      : []
     for (const group of groups.length ? groups : [undefined]) {
       let level = root
       function add(key: string, label: TimerCard['label'], title: string, mark: Appearance) {
@@ -34,8 +42,17 @@ export function taskTree(data: Journal, ranked: (TimerTask & { reason: string })
         const g = data.customGroups[group.id]
         add('group:' + group.id, 'Группа', g.name, { icon: g.icon ?? 'Folder', color: g.color })
       }
-      if (activity)
-        add('activity:' + (activity.id ?? activity.title), 'Занятие', activity.title, activity)
+      if (activity) {
+        const card = add(
+          'activity:' + (activity.id ?? activity.title),
+          'Занятие',
+          activity.title,
+          activity,
+        )
+        if (!('task' in row)) card.item = item
+      }
+      if (!('task' in row)) continue
+      const { task, parents, pathProject: project, reason } = row
       if (project)
         add('project:' + project.id, 'Проект', project.name, {
           icon: project.icon ?? 'Briefcase',

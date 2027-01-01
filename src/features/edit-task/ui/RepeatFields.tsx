@@ -2,8 +2,8 @@ import { Repeat2 } from 'lucide-react'
 import { Hint } from '@/shared/ui/Hint'
 import {
   nextDay,
-  repeatDateLabel,
-  repeatDates,
+  occurrenceLabel,
+  occurrences,
   taskRepeat,
   weekdays,
   type Frequency,
@@ -12,6 +12,7 @@ import {
 
 const frequencies = {
   daily: 'Каждый день',
+  intraday: 'Несколько раз в день',
   weekdays: 'По дням недели',
   weekly: 'Несколько раз в неделю',
   monthly: 'Несколько раз в месяц',
@@ -19,28 +20,35 @@ const frequencies = {
 
 function defaultFrequency(kind: Frequency['kind']): Frequency {
   if (kind === 'weekdays') return { kind, days: [] }
+  if (kind === 'intraday') return { kind, times: ['09:00', '18:00'] }
   if (kind === 'daily') return { kind }
   return { kind, times: kind === 'weekly' ? 2 : 4 }
 }
 
-function preview(value: TaskRepeat) {
+function preview(value: TaskRepeat, habit: boolean) {
   const parsed = taskRepeat.safeParse(value)
   if (!parsed.success || parsed.data.mode !== 'auto') return
   const dates = []
-  for (const date of repeatDates(parsed.data)) {
-    dates.push(repeatDateLabel(date))
+  const rule = parsed.data
+  const firstHabit = habit && !rule.created
+  if (firstHabit && rule.limit !== null) rule.limit++
+  for (const occurrence of occurrences(rule)) {
+    dates.push(occurrenceLabel(occurrence))
     if (dates.length === 3) break
   }
-  return dates.length ? 'Ближайшие повторы · ' + dates.join(', ') : 'Все повторы созданы.'
+  if (!dates.length) return 'Все повторы созданы.'
+  return (firstHabit ? 'Ближайшие старты · ' : 'Ближайшие повторы · ') + dates.join(', ')
 }
 
 export function RepeatFields({
   date,
+  habit,
   initial,
   value,
   change,
 }: {
   date: string
+  habit: boolean
   initial?: TaskRepeat
   value?: TaskRepeat
   change: (rule?: TaskRepeat) => void
@@ -62,29 +70,36 @@ export function RepeatFields({
           Повторение
         </span>
       </legend>
-      <div className="fields">
-        <label>
-          Повторение задачи
-          <select
-            value={value ? 'repeat' : 'once'}
-            onChange={(e) => choose(e.target.value === 'once' ? 'once' : (initial?.mode ?? 'manual'))}
-          >
-            <option value="once">Одноразовая</option>
-            <option value="repeat">Повторяющаяся</option>
-          </select>
-        </label>
-        {value && (
+      {!habit && (
+        <div className="fields">
           <label>
-            Создание повторов
-            <select value={value.mode} onChange={(e) => choose(e.target.value)}>
-              <option value="manual">Вручную</option>
-              <option value="auto">Автоматически</option>
+            Повторение задачи
+            <select
+              value={value ? 'repeat' : 'once'}
+              onChange={(e) =>
+                choose(e.target.value === 'once' ? 'once' : (initial?.mode ?? 'manual'))
+              }
+            >
+              <option value="once">Одноразовая</option>
+              <option value="repeat">Повторяющаяся</option>
             </select>
           </label>
-        )}
-      </div>
+          {value && (
+            <label>
+              Создание повторов
+              <select value={value.mode} onChange={(e) => choose(e.target.value)}>
+                <option value="manual">Вручную</option>
+                <option value="auto">Автоматически</option>
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       {value?.mode === 'manual' && (
-        <Hint short="Нажмите «Создать повтор» у исходной задачи." detailed="Нажмите «Создать повтор» у исходной задачи, когда понадобится новая. Лимита нет." />
+        <Hint
+          short="Нажмите «Создать повтор» у исходной задачи."
+          detailed="Нажмите «Создать повтор» у исходной задачи, когда понадобится новая. Лимита нет."
+        />
       )}
       {auto && frequency && (
         <>
@@ -94,7 +109,11 @@ export function RepeatFields({
               <select
                 value={frequency.kind}
                 onChange={(e) =>
-                  change({ ...auto, frequency: defaultFrequency(e.target.value as Frequency['kind']) })
+                  change({
+                    ...auto,
+                    slot: undefined,
+                    frequency: defaultFrequency(e.target.value as Frequency['kind']),
+                  })
                 }
               >
                 {Object.entries(frequencies).map(([id, name]) => (
@@ -113,12 +132,78 @@ export function RepeatFields({
                   required
                   value={frequency.times || ''}
                   onChange={(e) =>
-                    change({ ...auto, frequency: { ...frequency, times: Number(e.target.value) } })
+                    change({
+                      ...auto,
+                      slot: undefined,
+                      frequency: { ...frequency, times: Number(e.target.value) },
+                    })
                   }
                 />
               </label>
             )}
           </div>
+          {frequency.kind === 'intraday' && (
+            <div className="stack">
+              {frequency.times.map((time, i) => (
+                <div key={i} className="flex items-end gap-3">
+                  <label className="grow">
+                    Время старта {i + 1}
+                    <input
+                      type="time"
+                      required
+                      value={time}
+                      onChange={(e) =>
+                        change({
+                          ...auto,
+                          slot: undefined,
+                          frequency: {
+                            ...frequency,
+                            times: frequency.times.map((v, j) => (i === j ? e.target.value : v)),
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  {frequency.times.length > 2 && (
+                    <button
+                      className="link"
+                      type="button"
+                      aria-label={'Убрать время ' + (i + 1)}
+                      onClick={() =>
+                        change({
+                          ...auto,
+                          slot: undefined,
+                          frequency: {
+                            ...frequency,
+                            times: frequency.times.filter((_, j) => i !== j),
+                          },
+                        })
+                      }
+                    >
+                      Убрать
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="link self-start"
+                onClick={() =>
+                  change({
+                    ...auto,
+                    slot: undefined,
+                    frequency: { ...frequency, times: [...frequency.times, ''] },
+                  })
+                }
+              >
+                + Добавить время
+              </button>
+              <small>
+                Укажите время по возрастанию. Следующий повтор появится после выполнения
+                предыдущего.
+              </small>
+            </div>
+          )}
           {frequency.kind === 'weekdays' && (
             <fieldset>
               <legend className="mb-2">Дни недели</legend>
@@ -159,7 +244,7 @@ export function RepeatFields({
           )}
           <div className="fields">
             <label>
-              Создавать с
+              {habit && !auto.created ? 'Начало привычки' : 'Создавать с'}
               <input
                 type="date"
                 required
@@ -170,23 +255,40 @@ export function RepeatFields({
                 }
                 max="9999-12-31"
                 value={auto.from}
-                onChange={(e) => change({ ...auto, start: e.target.value, from: e.target.value })}
+                onChange={(e) =>
+                  change({ ...auto, slot: undefined, start: e.target.value, from: e.target.value })
+                }
               />
             </label>
-            <label>
-              Количество повторов
-              <input
-                type="number"
-                required
-                min={Math.max(1, auto.created)}
-                value={auto.limit || ''}
-                onChange={(e) => change({ ...auto, limit: Number(e.target.value) })}
-              />
-            </label>
+            {auto.limit !== null && (
+              <label>
+                Количество повторов
+                <input
+                  type="number"
+                  required
+                  min={Math.max(1, auto.created)}
+                  value={auto.limit || ''}
+                  onChange={(e) => change({ ...auto, limit: Number(e.target.value) })}
+                />
+              </label>
+            )}
           </div>
+          <label className="choice">
+            <input
+              type="checkbox"
+              checked={auto.limit === null}
+              onChange={(e) =>
+                change({ ...auto, limit: e.target.checked ? null : Math.max(3, auto.created + 1) })
+              }
+            />
+            Без ограничений
+          </label>
           <div>
             <small>Исходная задача не входит в число повторов. Уже создано · {auto.created}</small>
-            <Hint short="Лимит учитывает только новые задачи." detailed="Лимит учитывает только новые повторяющиеся задачи. Например, при лимите 3 помимо исходной задачи появятся ещё три." />
+            <Hint
+              short="Лимит учитывает только новые задачи."
+              detailed="Лимит учитывает только новые повторяющиеся задачи. Например, при лимите 3 помимо исходной задачи появятся ещё три."
+            />
             {(frequency.kind === 'weekly' || frequency.kind === 'monthly') && (
               <small>
                 {frequency.kind === 'weekly'
@@ -195,10 +297,10 @@ export function RepeatFields({
               </small>
             )}
             <div className="text-accent text-sm mt-2" aria-live="polite">
-              {preview(auto)}
+              {preview(auto, habit)}
             </div>
             <small className="mt-2">
-              Повторы продолжатся после завершения задачи. Чтобы их остановить, выберите «Одноразовая».
+              Пока задача открыта, новых повторов не будет. Пропущенные даты не расходуют лимит.
             </small>
           </div>
         </>

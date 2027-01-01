@@ -1,8 +1,9 @@
+import { unfinished } from './intervals'
 import { pageTree } from './pageTree'
 import { documentSchema } from './documents'
 import { appearance, iconName } from '@/shared/lib/appearance'
 import { plan, goal } from './plans'
-import { task, project, workedTaskIds } from './tasks'
+import { task, project, linkLegacyRepeats, workedTaskIds } from './tasks'
 import { startWorkedProjects } from './projects'
 import { daySchema, timeZoneName } from './day'
 import { timeLimits } from './timeLimits'
@@ -32,6 +33,7 @@ const timer = z
   .object({
     id: z.string().min(1).optional(),
     activity,
+    standalone: z.literal(true).optional(),
     intervals,
     // At bedtime only the clock and the reference for a later survey carry over.
     carry: z
@@ -78,6 +80,7 @@ export const progressFields = {
       id: z.string(),
       status: task.shape.status,
       created: z.int().nonnegative().optional(),
+      slot: z.int().nonnegative().optional(),
       from: z.iso.date().optional(),
     }),
   ),
@@ -98,7 +101,12 @@ const journal = z.object({
   projects: z.array(project).default([]),
   projectPages: z.array(documentSchema).default([]),
   timer: timer.refine((t) => t.intervals.length > 0).optional(),
-  pausedTimers: z.array(timer.refine((t) => t.intervals.every(([, end]) => end !== null))).default([]),
+  activityTimer: timer
+    .refine((t) => t.standalone && !t.activity.taskId && t.intervals.length > 0)
+    .optional(),
+  pausedTimers: z
+    .array(timer.refine((t) => t.intervals.every(([, end]) => end !== null)))
+    .default([]),
   pending: surveyRef
     .extend({ next: activity.optional(), queue: z.array(surveyRef).optional() })
     .optional(),
@@ -106,7 +114,12 @@ const journal = z.object({
   customGroups: z
     .record(
       z.string(),
-      z.object({ ...appearance, hidden: z.boolean().optional(), name: z.string(), color: z.string() }),
+      z.object({
+        ...appearance,
+        hidden: z.boolean().optional(),
+        name: z.string(),
+        color: z.string(),
+      }),
     )
     .default({}),
   days: z.array(daySchema).default([]),
@@ -145,9 +158,10 @@ export const schema = journal.transform((data) => {
     if (id) row.activityId = id
     else delete row.activityId
   }
+  linkLegacyRepeats(data.tasks)
   const tasks = new Map(data.tasks.map((t) => [t.id, t]))
   const projects = new Map(data.projects.map((p) => [p.id, p.name]))
-  for (const row of [...data.pausedTimers, ...(data.timer ? [data.timer] : [])]) {
+  for (const row of unfinished(data)) {
     const a = row.activity
     if (!a.id && !a.taskId && catalog.has(a.title)) a.id = catalog.get(a.title)
   }
@@ -198,8 +212,7 @@ export function validate(raw: unknown) {
   const blockIds = data.projectPages.flatMap((p) => p.blocks.map((b) => b.id))
   if (new Set(blockIds).size !== blockIds.length)
     throw Error('Повторяющийся идентификатор страницы или блока.')
-  const timerIds = data.pausedTimers.map((t) => t.id)
-  if (data.timer) timerIds.push(data.timer.id)
+  const timerIds = unfinished(data).map((t) => t.id)
   if (new Set(timerIds).size !== timerIds.length) throw Error('Повторяющийся таймер.')
   if (data.pending) {
     for (const ref of [data.pending, ...(data.pending.queue ?? [])]) {

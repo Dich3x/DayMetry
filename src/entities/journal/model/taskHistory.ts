@@ -41,6 +41,9 @@ export function taskHistory(data: Journal, { id, title }: Task) {
 export type TaskHistory = ReturnType<typeof taskHistory>
 
 export function reopenReason(data: Journal, task: Task) {
+  const series = task.repeatOf ?? task.id
+  if (data.tasks.some(t => t.status !== 'Готово' && (t.repeatOf ?? t.id) === series))
+    return 'Сначала завершите открытый повтор этой задачи.'
   if (unfinished(data).some((t) => t.activity.taskId === task.id))
     return 'Сначала остановите таймер этой задачи.'
   const pending = data.pending

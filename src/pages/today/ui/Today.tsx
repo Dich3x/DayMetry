@@ -19,18 +19,29 @@ export function Today({
     ? timeProgress(step.current, Math.floor(step.elapsedMs / 1000))
     : active && timeProgress(active, timer.seconds)
   const canSwitch =
-    !timer.locked && active && [...timer.options.keys()].some((id) => id !== active.taskId)
+    !timer.locked &&
+    active &&
+    [...timer.options.keys()].some((id) => id !== data.timer?.activity.taskId)
+  const canStartActivity =
+    !timer.locked && active && data.catalog.some((a) => a.id !== data.activityTimer?.activity.id)
   return (
     <>
       {active ? <Hero {...timer} active={active} /> : <TaskPicker data={data} {...timer} />}
-      {(progress || canSwitch) && (
+      {(progress || canSwitch || canStartActivity) && (
         <div className="heading mt-3 flex-wrap">
           {progress && <span role="status">{progress}</span>}
-          {canSwitch && (
-            <button className="link ml-auto" onClick={() => timer.select(true)}>
-              Сменить задачу
-            </button>
-          )}
+          <div className="ml-auto flex gap-4 flex-wrap">
+            {canStartActivity && (
+              <button className="link" onClick={() => timer.select('activity')}>
+                {timer.pickerLabels.activity}
+              </button>
+            )}
+            {canSwitch && (
+              <button className="link" onClick={() => timer.select('task')}>
+                {timer.pickerLabels.task}
+              </button>
+            )}
+          </div>
         </div>
       )}
       <Unfinished data={data} timer={timer} />

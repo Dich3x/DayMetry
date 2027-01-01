@@ -6,6 +6,8 @@ import { DayForm } from '@/widgets/day'
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, CalendarDays, Clock3 } from 'lucide-react'
 import {
+  scheduleEntries,
+  totalMinutes,
   today,
   duration,
   groupOf,
@@ -177,7 +179,7 @@ function PlanEditor({
   const [choice, choose] = useState(
     edit?.task || (!edit?.habit && edit?.name) || data.catalog[0]?.title || data.tasks[0]?.id || '',
   )
-  const [habit, toggle] = useState(edit?.habit ?? !choice)
+  const habit = edit?.habit ?? false
   const repeating = edit && edit.repeat !== 'Один раз'
   const [series, setSeries] = useState(false)
   const single = repeating && !series
@@ -222,15 +224,6 @@ function PlanEditor({
           </select>
         </label>
       )}
-      <label className="choice">
-        <input
-          type="checkbox"
-          disabled={!data.tasks.length && !data.catalog.length}
-          checked={habit}
-          onChange={(e) => toggle(e.target.checked)}
-        />
-        Привычка
-      </label>
       {habit ? (
         <input
           name="name"
@@ -287,7 +280,7 @@ function PlanEditor({
             key={String(habit) + series}
             disabled={!!single}
             name="repeat"
-            defaultValue={series ? edit?.repeat : habit && !edit ? 'Ежедневно' : 'Один раз'}
+            defaultValue={series ? edit?.repeat : 'Один раз'}
           >
             {plan.shape.repeat.options.map((x) => (
               <option key={x}>{x}</option>
@@ -454,7 +447,8 @@ export default function Calendar({
   edit: (e: Entry) => void
   start: (a: Activity) => void
 }) {
-  const options = useMemo(() => timerTasks(data), [data])
+  const minute = Math.floor(Date.now() / 60000)
+  const options = useMemo(() => timerTasks(data, minute * 60000), [data, minute])
   const [draft, show] = useState<Plan | 'new'>()
   const editing = useEditing()
   const [editDay, setEditDay] = useState(false)
@@ -468,7 +462,7 @@ export default function Calendar({
   }, [draft])
   const from = Date.parse(date + 'T00:00'),
     to = Date.parse(shift(date, 1) + 'T00:00')
-  const rows = clip(data.entries, from, to)
+  const rows = clip(scheduleEntries(data), from, to)
   const plans = data.plans.filter((p) => occurs(p, date)).sort((a, b) => a.start - b.start)
   const planned = [
     ...plans,
@@ -490,15 +484,16 @@ export default function Calendar({
       start: minutesOfDay(new Date(a)),
       end: b === to ? 1440 : minutesOfDay(new Date(b)),
       color: row.activity.color ?? groupOf(row.activity).color,
-      action: () => edit(data.entries.find((e) => e.id === row.id)!),
+      action: () => edit(row),
     })),
   )
   for (const t of unfinished(data)) {
     for (const [a, b] of t.intervals) {
-      const end = Math.min(b ?? Date.now(), to)
+      if (b !== null) continue
+      const end = Math.min(Date.now(), to)
       if (a >= to || end <= from) continue
       actual.push({
-        name: t.activity.title + (b ? ' · Пауза' : ' · Идёт'),
+        name: t.activity.title + ' · Идёт',
         start: minutesOfDay(new Date(Math.max(from, a))),
         end: end === to ? 1440 : minutesOfDay(new Date(end)),
         color: t.activity.color ?? groupOf(t.activity).color,
@@ -594,13 +589,13 @@ export default function Calendar({
           </div>
           <div className="calendar-fact-total">
             <small>Факт · </small>
-            <b>{duration(Math.round(rows.reduce((s, e) => s + e.duration, 0)))}</b>
+            <b>{duration(totalMinutes(rows))}</b>
           </div>
         </div>
       </section>
       {plans.length > 0 && (
         <section className="panel box">
-          <h2>Задачи и привычки</h2>
+          <h2>План на день</h2>
           {plans.map((p) => {
             const a = options.get(p.task)?.item
             return (
@@ -638,7 +633,7 @@ export default function Calendar({
       )}
       <Timeline
         entries={rows.map((e) => ({ ...e, duration: Math.round(e.duration) }))}
-        edit={(row) => edit(data.entries.find((e) => e.id === row.id)!)}
+        edit={edit}
       />
       <Goals data={data} date={date} />
     </div>

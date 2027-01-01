@@ -252,7 +252,7 @@ export function DayForm({
                 'Удалить запись дня за ' +
                   initial.date +
                   ' вместе с данными сна? Замеры, занятия и планы сохранятся.' +
-                  (!initial.end && data.timer ? ' Таймер встанет на паузу.' : ''),
+                  (!initial.end && (data.timer || data.activityTimer) ? ' Таймер встанет на паузу.' : ''),
               )
             )
               return
@@ -327,7 +327,7 @@ export function DayStrip({
           {busy
             ? data.pausedTimers.some((t) => !t.activity.taskId)
               ? 'Сначала завершите начатые занятия'
-              : 'Сначала остановите таймер'
+              : 'Сначала завершите занятие'
             : action}
         </button>
         {visible && id && (

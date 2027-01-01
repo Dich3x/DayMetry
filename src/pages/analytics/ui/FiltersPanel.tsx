@@ -1,6 +1,6 @@
-import { memberships, type Journal } from '@/entities/journal'
+import { scheduleEntries, memberships, type Journal } from '@/entities/journal'
 import { MultiSelect, type Option } from '@/shared/ui/MultiSelect'
-import { emptyFilters, type Filters } from '../model/filters'
+import { activityKey, emptyFilters, type Filters } from '../model/filters'
 export function FiltersPanel({
   data,
   value,
@@ -10,8 +10,16 @@ export function FiltersPanel({
   value: Filters
   change: (f: Filters) => void
 }) {
-  const options: (keyof Filters)[] = ['groups', 'activities', 'projects', 'tasks', 'methods', 'versions']
-  const past = data.entries.flatMap((e) => e.associations ?? [])
+  const options: (keyof Filters)[] = [
+    'groups',
+    'activities',
+    'projects',
+    'tasks',
+    'methods',
+    'versions',
+  ]
+  const entries = scheduleEntries(data)
+  const past = entries.flatMap((e) => e.associations ?? [])
   const projects = new Map([
     ...past.filter((x) => x.project).map((x) => [x.project, x.projectName + ' · архив'] as const),
     ...data.projects.map((p) => [p.id, p.name] as const),
@@ -27,13 +35,21 @@ export function FiltersPanel({
     groups: [
       'Группы',
       Array.from(
-        new Map(data.entries.flatMap((e) => memberships(e.activity).map((g) => [g.id, g.name]))),
+        new Map(entries.flatMap((e) => memberships(e.activity).map((g) => [g.id, g.name]))),
         ([id, label]) => ({ id, label }),
       ),
     ],
     activities: [
       'Занятия',
-      Array.from(new Set(data.entries.map((e) => e.activity.title)), (id) => ({ id, label: id })),
+      Array.from(
+        new Map(
+          entries.map((e) => [
+            activityKey(e),
+            data.catalog.find((a) => a.id === e.activity.id)?.title ?? e.activity.title,
+          ]),
+        ),
+        ([id, label]) => ({ id, label }),
+      ),
     ],
     projects: ['Проекты', Array.from(projects, ([id, label]) => ({ id, label }))],
     tasks: ['Задачи', tasks.map((t) => ({ id: t.id, label: t.title }))],
@@ -46,7 +62,10 @@ export function FiltersPanel({
       data.templates.map((t) => ({
         id: t.version,
         label:
-          t.name + ' · ' + t.comment + (t.date ? ' · ' + new Date(t.date).toLocaleString('ru') : ''),
+          t.name +
+          ' · ' +
+          t.comment +
+          (t.date ? ' · ' + new Date(t.date).toLocaleString('ru') : ''),
       })),
     ],
   }

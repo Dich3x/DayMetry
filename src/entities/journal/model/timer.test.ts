@@ -338,7 +338,7 @@ test('автоотбой закрывает все занятия, сохран�
   expect(restored.timer).toBeUndefined()
 })
 
-test('занятия, удалённые задачи и родители не запускаются и не вытесняют текущий таймер', () => {
+test('занятия без ID, удалённые задачи и родители не запускаются и не вытесняют текущий таймер', () => {
   const d = schema.parse({ entries: [], days: [testDay] })
   const parent = addTimerTask(d, a, 'parent')
   const other = addTimerTask(d, b)

@@ -1,7 +1,8 @@
+import { unfinished } from './intervals'
 import type { Journal, Activity } from './schema'
 import { templateIds } from './survey'
 import { today } from './day'
-import { nextDay } from './recurrence'
+import { advanceRepeat, nextDay } from './recurrence'
 
 export type Identity = { kind: 'group' | 'activity' | 'task' | 'project'; id: string }
 export const kindNames = { group: 'Группа', activity: 'Занятие', task: 'Задача', project: 'Проект' }
@@ -154,7 +155,7 @@ export function setHidden(d: Journal, target: Identity, hide: boolean) {
     .filter(([k, x]) => !!x.reason !== !!before.items.get(k)?.reason)
     .map(([, x]) => x)
   if (hide) {
-    const timers = d.timer ? [...d.pausedTimers, d.timer] : d.pausedTimers
+    const timers = unfinished(d)
     if (timers.some((t) => after.hidden(t.activity) && !before.hidden(t.activity))) {
       if (prior === undefined) delete item.row.hidden
       else item.row.hidden = prior
@@ -166,8 +167,7 @@ export function setHidden(d: Journal, target: Identity, hide: boolean) {
       if (x.kind === 'task') {
         const r = d.tasks.find((t) => t.id === x.id)?.repeat
         if (r?.mode === 'auto' && r.from < next) {
-          r.start ??= r.from
-          r.from = next
+          advanceRepeat(r, next)
         }
       }
   }

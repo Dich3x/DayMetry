@@ -2,6 +2,9 @@ import { AppearancePicker } from '@/shared/ui/AppearancePicker'
 import { readAppearance } from '@/shared/lib/appearance'
 import { useEditing } from '@/shared/lib/editing'
 import {
+  startRestriction,
+  local,
+  selectedTimers,
   completeData,
   assignedForms,
   removeSession,
@@ -45,25 +48,35 @@ type TimerAction = { id: string; index?: number; next: boolean }
 
 export function useTimer(data: Journal) {
   const [now, tick] = useState(Date.now())
-  const [switching, select] = useState(false)
+  const [switching, select] = useState<'task' | 'activity' | false>(false)
   const [pendingAction, setAction] = useState<TimerAction>()
   const [completed, setCompleted] = useState<string>()
-  const t = data.timer
-  const options = useMemo(() => timerTasks(data), [data])
+  const t = data.timer ?? data.activityTimer
+  const minute = Math.floor(Date.now() / 60000)
+  const options = useMemo(() => timerTasks(data, minute * 60000), [data, minute])
   const locked = !hasOpenDay(data)
-  const unavailable = t && !options.has(t.activity.taskId ?? '')
+  const unavailable = useMemo(
+    () =>
+      (!!data.timer && !timerTasks(data, null).has(data.timer.activity.taskId ?? '')) ||
+      (!!data.activityTimer && !data.catalog.some((a) => a.id === data.activityTimer?.activity.id)),
+    [data],
+  )
+  const canResume = !t?.activity.taskId || options.has(t.activity.taskId)
   useEffect(() => {
     if (!unavailable) return
     void update((d) => {
       const now = Date.now()
-      if (dueDayEnd(d, now) !== undefined || d.timer?.id !== t.id) return
+      if (dueDayEnd(d, now) !== undefined) return
       if (!hasOpenDay(d)) pauseOutsideDay(d, now)
       parkUnavailableTimer(d, now)
     })
   }, [unavailable, t?.id])
   const seconds = t ? Math.floor(elapsed(t, now) / 1000) : 0
   const step = t && currentStep(t, now)
-  const due = step ? step.index !== (t?.step?.index ?? 0) : t && !t.notified && reachedMaximum(t, now)
+  const expired = selectedTimers(data).find(
+    (s) => !s.activity.pomodoro && !s.notified && reachedMaximum(s, now),
+  )
+  const due = step && step.index !== (t?.step?.index ?? 0) ? t : expired
   const navigate = useNavigate()
   useEffect(() => {
     if (!t) return
@@ -76,14 +89,15 @@ export function useTimer(data: Journal) {
     let completedTitle: string | undefined
     void update((d) => {
       const when = Date.now()
-      if (!hasOpenDay(d) || !d.timer || d.timer.id !== t?.id || dueDayEnd(d, when) !== undefined) return
-      if (d.timer.activity.pomodoro) {
-        const title = d.timer.activity.title
+      const current = selectedTimers(d).find((s) => s.id === due.id)
+      if (!hasOpenDay(d) || !current || dueDayEnd(d, when) !== undefined) return
+      if (current.activity.pomodoro) {
+        const title = current.activity.title
         message = syncPomodoro(d, when)
         if (!d.timer) completedTitle = title
-      } else if (!d.timer.notified && reachedMaximum(d.timer, when)) {
-        d.timer.notified = true
-        message = 'Пора остановиться. Таймер продолжает идти.'
+      } else if (!current.notified && reachedMaximum(current, when)) {
+        current.notified = true
+        message = current.activity.title + ' · Пора остановиться. Таймер продолжает идти.'
       }
     }).then(async () => {
       if (completedTitle) setCompleted(completedTitle)
@@ -95,13 +109,15 @@ export function useTimer(data: Journal) {
       ) {
         try {
           const registration = await navigator.serviceWorker.getRegistration()
-          await registration?.showNotification(step ? 'Помодоро' : 'Время вышло', { body: message })
+          await registration?.showNotification(due.activity.pomodoro ? 'Помодоро' : 'Время вышло', {
+            body: message,
+          })
         } catch {
           // The in-app timer still shows the new step if system notifications are unavailable.
         }
       }
     })
-  }, [unavailable, locked, due, step?.index, t?.id])
+  }, [unavailable, locked, due?.id, step?.index, t?.id])
   useEffect(() => {
     if (!t || locked) select(false)
     else setCompleted(undefined)
@@ -111,24 +127,29 @@ export function useTimer(data: Journal) {
     const item =
       unfinished(data).find((s) => matchesTimer(s, target))?.activity ??
       (typeof target === 'string' ? undefined : target)
-    if (!item?.taskId || !options.has(item.taskId)) return
+    if (
+      !item ||
+      (item.taskId ? !options.has(item.taskId) : !data.catalog.some((a) => a.id === item.id))
+    )
+      return
+    const slot = item.taskId ? 'timer' : 'activityTimer'
     const timed = item.minutes || item.pomodoro?.steps.some((s) => s.minutes !== null)
     if (timed && 'Notification' in window && Notification.permission === 'default')
       void Notification.requestPermission()
     void update((d) => {
-      if (d.timer?.id !== t?.id || dueDayEnd(d, Date.now()) !== undefined) return
+      if (d[slot]?.id !== data[slot]?.id || dueDayEnd(d, Date.now()) !== undefined) return
       switchTimer(d, target, Date.now())
     })
     tick(Date.now())
     select(false)
     navigate('/')
   }
-  const pause = () =>
+  const pauseTimer = (id: string) =>
     update((d) => {
       const when = Date.now()
-      if (d.timer?.id !== t?.id || dueDayEnd(d, when) !== undefined) return
-      syncPomodoro(d, when)
-      togglePause(d, when)
+      if (dueDayEnd(d, when) !== undefined) return
+      if (d.timer?.id === id) syncPomodoro(d, when)
+      togglePause(d, when, id)
     })
   const warning =
     pendingAction &&
@@ -172,10 +193,16 @@ export function useTimer(data: Journal) {
     start,
     active: t?.activity,
     paused: t?.intervals.at(-1)?.[1] !== null,
-    pause,
+    pause: () => t && pauseTimer(t.id),
+    pauseTimer,
+    canResume,
     stop,
     end,
     switching,
+    pickerLabels: {
+      task: data.timer ? 'Сменить задачу' : 'Начать задачу',
+      activity: data.activityTimer ? 'Сменить занятие' : 'Начать занятие',
+    },
     select,
     warning,
     advancing: pendingAction?.next,
@@ -204,10 +231,13 @@ export function EarlyFinish({ timer }: { timer: ReturnType<typeof useTimer> }) {
           «{item.title}»{item.minMinutes && ' · минимум ' + item.minMinutes + ' мин'}
         </p>
         <p>
-          Время без пауз — {timerClock(Math.floor((step?.elapsedMs ?? elapsed(warning, now)) / 1000))}
+          Время без пауз —{' '}
+          {timerClock(Math.floor((step?.elapsedMs ?? elapsed(warning, now)) / 1000))}
         </p>
         {stopSequence && (
-          <p>Таймер «{warning.activity.title}» сохранит общее время. Оставшиеся шаги будут пропущены.</p>
+          <p>
+            Таймер «{warning.activity.title}» сохранит общее время. Оставшиеся шаги будут пропущены.
+          </p>
         )}
         <div className="flex flex-wrap gap-3">
           <button className="secondary" onClick={cancelWarning}>
@@ -234,8 +264,11 @@ export function FinishForm({ data }: { data: Journal }) {
     <div className="stack">
       {editing && <TaskLinks data={data} initial={links} change={setLinks} />}
       <p>{entry.activity.title} · Время сохранено</p>
-      {data.timer && data.timer.intervals.at(-1)?.[1] === null && (
-        <small>Таймер «{data.timer.activity.title}» продолжает идти.</small>
+      {selectedTimers(data).map(
+        (t) =>
+          t.intervals.at(-1)?.[1] === null && (
+            <small key={t.id}>Таймер «{t.activity.title}» продолжает идти.</small>
+          ),
       )}
       {!!p.queue?.length && <small>Опросов после этого — {p.queue.length}</small>}
       {p.next?.taskId && timerTasks(data).has(p.next.taskId) && (
@@ -275,8 +308,11 @@ export function SessionDetails({ data, entry }: { data: Journal; entry: Entry })
   return (
     <div className="stack">
       <h3 className="font-semibold">
-        {entry.activity.title} · {duration(entry.duration)}
+        {entry.activity.title} · {duration(Math.max(1, Math.round(entry.duration)))}
       </h3>
+      {unfinished(data).some((t) => 'timer:' + t.id === entry.id) && (
+        <small>Сессия ещё открыта. Чтобы изменить запись, остановите таймер.</small>
+      )}
       <p>
         {memberships(entry.activity)
           .map((g) => g.name)
@@ -329,7 +365,9 @@ export function SessionForm({
     choices.push(entry.activity)
   const [selected, choose] = useState(
     entry
-      ? choices.findIndex((a) => a.title === entry.activity.title && a.taskId === entry.activity.taskId)
+      ? choices.findIndex(
+          (a) => a.title === entry.activity.title && a.taskId === entry.activity.taskId,
+        )
       : 0,
   )
   const [personalize, customize] = useState(false)
@@ -358,7 +396,9 @@ export function SessionForm({
           date,
           id: entry?.id ?? crypto.randomUUID(),
           activity: {
-            ...(entry && choice.title === entry.activity.title && entry.activity.taskId === choice.taskId
+            ...(entry &&
+            choice.title === entry.activity.title &&
+            entry.activity.taskId === choice.taskId
               ? entry.activity
               : choice),
             ...readAppearance(fd),
@@ -379,31 +419,40 @@ export function SessionForm({
           ]
         }
         const proposed = spans(row)
-        if (
-          completeData(data).entries.some(
-            (e) =>
-              e.id !== row.id && spans(e).some(([a, b]) => proposed.some(([x, y]) => x < b && y > a)),
-          ) ||
-          unfinished(data).some((t) =>
-            t.intervals.some(([a, b]) => proposed.some(([x, y]) => x < (b ?? Date.now()) && y > a)),
-          )
-        )
-          return warn('В это время уже есть запись. Измените начало или длительность.')
-        let changed = false
+        let problem: string | undefined
         await update((d) => {
+          const task = d.tasks.find((t) => t.id === row.activity.taskId)
+          if (task && task.status === 'В планах') {
+            const startAt = proposed[0][0]
+            problem = startRestriction(task, local(new Date(startAt), d.timeZone))
+            if (!problem && startAt > Date.now())
+              problem = startRestriction(task, local(new Date(), d.timeZone))
+            if (problem) return
+          }
+          // A concurrent task and activity may overlap. Two tasks or two activities may not.
+          const conflicts = (a: Activity, intervals: [number, number | null][]) =>
+            !!a.taskId === !!row.activity.taskId &&
+            intervals.some(([a, b]) => proposed.some(([x, y]) => x < (b ?? Date.now()) && y > a))
+          if (
+            d.entries.some((e) => e.id !== row.id && conflicts(e.activity, spans(e))) ||
+            unfinished(d).some((t) => conflicts(t.activity, t.intervals))
+          ) {
+            problem = 'В это время уже есть запись. Измените начало или длительность.'
+            return
+          }
           // A task reset in another tab can delete this session or detach one of its links.
           if (
             entry &&
             JSON.stringify(d.entries.find((e) => e.id === entry.id)) !== JSON.stringify(entry)
           ) {
-            changed = true
+            problem = 'Запись изменена или удалена. Закройте окно и проверьте историю.'
             return
           }
           d.entries = [...d.entries.filter((e) => e.id !== row.id), row]
           applyLinks(d, row.id, links)
           if (!entry || fd.get('again')) ask(d, row.id, row.activity)
         })
-        if (changed) return warn('Запись изменена или удалена. Закройте окно и проверьте историю.')
+        if (problem) return warn(problem)
         close()
       }}
     >
@@ -424,7 +473,11 @@ export function SessionForm({
         </select>
       </label>
       <label className="choice">
-        <input type="checkbox" checked={personalize} onChange={(e) => customize(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={personalize}
+          onChange={(e) => customize(e.target.checked)}
+        />
         Свой значок и цвет записи
       </label>
       {personalize && <AppearancePicker value={entry?.activity} />}
@@ -495,12 +548,14 @@ export function SessionForm({
         Заметка
         <textarea name="note" defaultValue={entry?.note} />
       </label>
-      {entry && choices[selected] && assignedForms(data.templates, choices[selected]).length > 0 && (
-        <label className="choice">
-          <input name="again" type="checkbox" />
-          Пройти опрос после сохранения
-        </label>
-      )}
+      {entry &&
+        choices[selected] &&
+        assignedForms(data.templates, choices[selected]).length > 0 && (
+          <label className="choice">
+            <input name="again" type="checkbox" />
+            Пройти опрос после сохранения
+          </label>
+        )}
       {error && <p role="alert">{error}</p>}
       <button className="primary">Сохранить</button>
       {entry && (

@@ -17,6 +17,7 @@ import {
   groupOf,
   measurements,
   distribution,
+  totalMinutes,
   type Entry,
   type Activity,
 } from '@/entities/journal'
@@ -44,6 +45,7 @@ export function Hero({
   step,
   next,
   paused,
+  canResume,
   pause,
   stop,
 }: {
@@ -53,6 +55,7 @@ export function Hero({
   step?: PomodoroPosition
   next: () => void
   paused: boolean
+  canResume: boolean
   pause: () => void
   stop: () => void
 }) {
@@ -104,7 +107,7 @@ export function Hero({
         </strong>
         <button
           className="round"
-          disabled={locked && paused}
+          disabled={(locked || !canResume) && paused}
           onClick={pause}
           aria-label={paused ? 'Продолжить' : 'Пауза'}
         >
@@ -296,7 +299,8 @@ export function Timeline({
 
 export function Breakdown({ entries }: { entries: Entry[] }) {
   const stats = distribution(entries)
-  const total = stats.reduce((n, g) => n + g.minutes, 0)
+  const total = totalMinutes(entries)
+  const groupMinutes = stats.reduce((n, g) => n + g.minutes, 0)
   let offset = 0
   return (
     <section className="panel box">
@@ -308,7 +312,7 @@ export function Breakdown({ entries }: { entries: Entry[] }) {
           <div className="donut">
             <svg viewBox="0 0 120 120" className="-rotate-90" aria-hidden="true">
               {stats.map((g) => {
-                const size = (g.minutes / total) * 100
+                const size = (g.minutes / groupMinutes) * 100
                 const segment = (
                   <circle
                     key={g.name}
@@ -335,6 +339,9 @@ export function Breakdown({ entries }: { entries: Entry[] }) {
             </div>
           </div>
           <div className="grow">
+            {groupMinutes > total && (
+              <small>Время групп пересекается. В общем итоге каждая минута учтена один раз.</small>
+            )}
             {stats.map((g) => (
               <div className="legend" key={g.name}>
                 <span style={{ background: g.color }} />

@@ -20,6 +20,7 @@ import { useMemo, lazy, Suspense, useState, useEffect } from 'react'
 import { Tasks } from '@/pages/tasks'
 import { DayForm, DayPrompt, DayStrip, Schedule, useDaySchedule } from '@/widgets/day'
 import {
+  dayEntries,
   visibleJournal,
   HiddenItems,
   today,
@@ -81,7 +82,8 @@ function JournalApp({ data: full, hintLevel, changeHintLevel }: {
   const [entry, select] = useState<Entry>()
   const [calendar, setCalendar] = useState(today())
 
-  const entries = data.entries.filter((e) => !e.date || e.date === today())
+  const day = today()
+  const entries = useMemo(() => dayEntries(data, day), [data, day])
   const { reminder, permission, refresh, offerStart, dismissStart } = useDaySchedule(full)
   const prompt = offerStart && !modal
   const timer = useTimer(data)
@@ -101,8 +103,9 @@ function JournalApp({ data: full, hintLevel, changeHintLevel }: {
     open(t.name)
   }
   const edit = (e?: Entry) => {
-    select(e && full.entries.find((x) => x.id === e.id))
-    open(editing ? 'Добавить запись' : 'Запись занятия')
+    const saved = e && full.entries.find((x) => x.id === e.id)
+    select(saved ?? e)
+    open(editing && (!e || saved) ? 'Добавить запись' : 'Запись занятия')
   }
   function changeMode(next: boolean) {
     if (editing === next) return
@@ -291,7 +294,7 @@ function JournalApp({ data: full, hintLevel, changeHintLevel }: {
               }}
             />
           )}
-          {!editing && !form && entry && modal === 'Запись занятия' && (
+          {!form && entry && modal === 'Запись занятия' && (
             <SessionDetails data={data} entry={entry} />
           )}
           {editing && !form && modal === 'Добавить запись' && (
@@ -305,9 +308,13 @@ function JournalApp({ data: full, hintLevel, changeHintLevel }: {
         </Modal>
       )}
       {timer.switching && (
-        <Modal title="Сменить задачу" close={() => timer.select(false)}>
+        <Modal title={timer.pickerLabels[timer.switching]} close={() => timer.select(false)}>
           <div className="stack">
-            <small>Текущий таймер встанет на паузу, когда вы запустите другую задачу.</small>
+            <small>
+              {timer.switching === 'task'
+                ? 'При смене задачи предыдущая встанет на паузу. Таймер занятия продолжит идти.'
+                : 'При смене занятия предыдущее встанет на паузу. Таймер задачи продолжит идти.'}
+            </small>
             <TaskPicker data={data} {...timer} />
           </div>
         </Modal>

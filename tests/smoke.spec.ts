@@ -31,6 +31,7 @@ for (const width of [1440, 390]) {
     await createTimerTask(page, 'Первая')
     await createTimerTask(page, 'Вторая')
     await page.goto('./')
+    await page.getByRole('button', { name: 'Начать задачу', exact: true }).click()
     await page.getByLabel('Следующий вариант').click()
     await expect(page.locator('.hero h2')).toHaveText('Вторая')
     await page.getByText('Начать', { exact: true }).click()

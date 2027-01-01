@@ -35,16 +35,21 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
         <ul className="mt-1 divide-y divide-[var(--line)]">
           {items.map((t) => {
             const a = t.activity
-            const current = t.id === data.timer?.id
+            const current = t.id === (data.timer ?? data.activityTimer)?.id
             const step = current ? timer.step : currentStep(t, Date.now())
-            const running = current && !timer.paused
-            const available = timer.options.has(a.taskId ?? '')
+            const running = t.intervals.at(-1)?.[1] === null
+            const available = a.taskId
+              ? timer.options.has(a.taskId)
+              : t.standalone && data.catalog.some((item) => item.id === a.id)
             const start = new Date(timerStart(t))
             const seconds = current ? timer.seconds : Math.floor(elapsed(t, Date.now()) / 1000)
             const action = running ? 'Приостановить' : 'Продолжить'
             const stop = a.taskId ? 'Остановить таймер' : 'Завершить'
             return (
-              <li key={t.id} className={`unfinished-row ${running ? "is-running" : "is-paused"} flex items-center gap-2 py-3 last:pb-0 sm:gap-4`}>
+              <li
+                key={t.id}
+                className={`unfinished-row ${running ? 'is-running' : 'is-paused'} flex items-center gap-2 py-3 last:pb-0 sm:gap-4`}
+              >
                 <span className="symbol" style={{ color: a.color ?? groupOf(a).color }}>
                   <Mark item={a} />
                 </span>
@@ -56,14 +61,17 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                     </small>
                   )}
                   <small>
-                    {a.taskId && 'Задача · '}
+                    {a.taskId ? 'Задача · ' : 'Занятие · '}
                     <span className="unfinished-status">{running ? 'Идёт' : 'На паузе'}</span>
                     {' · '}
-                    {earlier && start.toLocaleDateString('ru', { day: 'numeric', month: 'short' }) + ' '}
+                    {earlier &&
+                      start.toLocaleDateString('ru', { day: 'numeric', month: 'short' }) + ' '}
                     {start.toTimeString().slice(0, 5)}
                     {a.subject && ' · ' + a.subject}
                   </small>
-                  {!available && <small>Запуск недоступен. Можно сохранить время.</small>}
+                  {!running && !available && (
+                    <small>Запуск недоступен. Можно сохранить время.</small>
+                  )}
                 </div>
                 <span className="unfinished-clock font-medium tabular-nums">
                   {step && <small>Всего</small>}
@@ -76,7 +84,7 @@ export function Unfinished({ data, timer }: { data: Journal; timer: ReturnType<t
                       title={action}
                       aria-label={action + ' ' + a.title}
                       disabled={timer.locked && !running}
-                      onClick={() => (running ? timer.pause() : timer.start(t.id))}
+                      onClick={() => (running ? timer.pauseTimer(t.id) : timer.start(t.id))}
                     >
                       {running ? <Pause size={17} /> : <Play size={17} />}
                       <span className="hidden sm:inline">{action}</span>

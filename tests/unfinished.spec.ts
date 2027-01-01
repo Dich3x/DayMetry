@@ -145,7 +145,9 @@ test('смена, продолжение и завершение из ленты
   const feed = page.getByRole('region', { name: 'Начатые сегодня' })
   await expect(feed.getByRole('listitem')).toHaveCount(2)
   await expect(feed.getByText('00:10:00')).toHaveCount(2)
-  await expect(page.getByText('Нет записей за этот день')).toBeVisible()
+  await expect(page.locator('button.entry').filter({ hasText: 'Разработка' })).toContainText(
+    '10 мин',
+  )
   await page.screenshot({ path: 'test-results/unfinished-desktop.png' })
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
@@ -168,7 +170,9 @@ test('смена, продолжение и завершение из ленты
   await feed.getByLabel('Остановить таймер Прогулка').click()
   await expect(feed).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Завершить день' })).toBeEnabled()
-  await expect(page.locator('button.entry').filter({ hasText: 'Разработка' })).toContainText('17 мин')
+  await expect(page.locator('button.entry').filter({ hasText: 'Разработка' })).toContainText(
+    '17 мин',
+  )
   await expect(page.locator('button.entry').filter({ hasText: 'Прогулка' })).toContainText('10 мин')
   await page.goto('./#/settings')
   const download = page.waitForEvent('download')
@@ -200,10 +204,10 @@ test('возврат через список задач и меню смены �
   await setTime(page, 0, 5, 5)
   await switchTask(page, 'Отдых')
   await expect(previous).toContainText('00:25:00')
-  await expect(page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem')).toHaveCount(
-    1,
-  )
-  await expect(page.getByText('Нет записей за этот день')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem'),
+  ).toHaveCount(1)
+  await expect(page.locator('button.entry').filter({ hasText: 'Книга' })).toContainText('5 мин')
 })
 
 test('автоотбой переносит обе задачи, опросы доступны при явной остановке', async ({ page }) => {
@@ -227,9 +231,9 @@ test('автоотбой переносит обе задачи, опросы д
   await expect(page.locator('.hero h2')).toHaveText('Прогулка')
   await setTime(page, 22, 30)
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem')).toHaveCount(
-    2,
-  )
+  await expect(
+    page.getByRole('region', { name: 'Начатые сегодня' }).getByRole('listitem'),
+  ).toHaveCount(2)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByLabel('Остановить таймер Прогулка').click()
   const dialog = page.getByRole('dialog', { name: 'После занятия' })

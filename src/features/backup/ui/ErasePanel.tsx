@@ -64,7 +64,7 @@ export function ErasePanel({ data }: { data: Journal }) {
           <div className="stack">
             <p>
               Будут безвозвратно удалены записи занятий ({d.entries.length}), дни ({d.days.length}),
-              замеры ({d.observations.length}), таймеры ({d.pausedTimers.length + Number(!!d.timer)}) и
+              замеры ({d.observations.length}), таймеры ({d.pausedTimers.length + Number(!!d.timer) + Number(!!d.activityTimer)}) и
               версии ({request.removed}).
             </p>
             {all ? (

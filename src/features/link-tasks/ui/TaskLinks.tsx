@@ -1,18 +1,28 @@
 import {
+  markTaskDone,
+  local,
+  startRestriction,
   tasksForCompletion,
   completionReason,
   requiredWork,
   unfinished,
   type Journal,
+  type Task,
 } from '@/entities/journal'
 
 function linkRestrictions(data: Journal) {
   const { parents } = requiredWork(tasksForCompletion(data))
+  const when = local(new Date(), data.timeZone)
   const timed = new Set(unfinished(data).map((timer) => timer.activity.taskId))
-  return (id: string) =>
-    timed.has(id)
-      ? 'Завершить задачу с таймером можно в списке задач.'
-      : completionReason(parents.get(id))
+  return (task: Task) => {
+    const locked = task.status === 'В планах' ? startRestriction(task, when) : undefined
+    const reason =
+      locked ??
+      (timed.has(task.id)
+        ? 'Завершить задачу с таймером можно в списке задач.'
+        : completionReason(parents.get(task.id)))
+    return { locked, reason }
+  }
 }
 
 export function TaskLinks({
@@ -30,7 +40,7 @@ export function TaskLinks({
     <details>
       <summary>Связанные задачи · {Object.keys(initial).length}</summary>
       {data.tasks.map((t) => {
-        const reason = restriction(t.id)
+        const { locked, reason } = restriction(t)
         return (
           <label key={t.id} className="block my-3">
             {t.title}
@@ -46,7 +56,7 @@ export function TaskLinks({
               }}
             >
               <option value="">Не отмечена</option>
-              <option>В работе</option>
+              <option disabled={!!locked}>В работе</option>
               <option disabled={!!reason}>Готово</option>
             </select>
             {reason && <small>{reason}</small>}
@@ -61,8 +71,14 @@ export function applyLinks(d: Journal, id: string, links: Record<string, string>
   row.links = { ...links }
   const restriction = linkRestrictions(d)
   for (const t of d.tasks) {
+    if (!links[t.id]) continue
+    const { locked, reason } = restriction(t)
+    if (locked) {
+      delete row.links[t.id]
+      continue
+    }
     if (links[t.id] !== 'Готово') continue
-    if (restriction(t.id)) row.links[t.id] = 'В работе'
-    else t.status = 'Готово'
+    if (reason) row.links[t.id] = 'В работе'
+    else markTaskDone(d, t, Date.now())
   }
 }

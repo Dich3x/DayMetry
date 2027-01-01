@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { schema, validate, progressFields, type Journal } from './schema'
+import { selectedTimers } from './intervals'
 import { today } from './day'
-import { nextDay } from './recurrence'
+import { advanceRepeat, nextDay } from './recurrence'
 
 export const branches = ['journal', 'configuration'] as const
 export type Branch = (typeof branches)[number]
@@ -13,6 +14,7 @@ export const logSchema = z.object({
   entries: schema.in.shape.entries,
   observations: schema.in.shape.observations,
   timer: schema.in.shape.timer,
+  activityTimer: schema.in.shape.activityTimer,
   pausedTimers: schema.in.shape.pausedTimers,
   pending: schema.in.shape.pending,
   forms: schema.in.shape.templates,
@@ -21,7 +23,7 @@ export type LogData = z.infer<typeof logSchema>
 
 // Keep results with the journal, including those whose definitions are temporarily absent.
 export function journalPart(d: Journal): LogData {
-  const { days, entries, observations, timer, pausedTimers, pending } = d
+  const { days, entries, observations, timer, activityTimer, pausedTimers, pending } = d
   const versions = new Set([
     ...observations.map((o) => o.version),
     pending?.version,
@@ -32,6 +34,7 @@ export function journalPart(d: Journal): LogData {
     entries,
     observations,
     timer,
+    activityTimer,
     pausedTimers,
     pending,
     forms: d.templates.filter((t) => versions.has(t.version)),
@@ -48,6 +51,7 @@ export function journalPart(d: Journal): LogData {
           id: t.id,
           status: t.status,
           created: t.repeat?.created,
+          slot: t.repeat?.mode === 'auto' ? t.repeat.slot : undefined,
           from: t.repeat?.mode === 'auto' ? t.repeat.from : undefined,
         })),
     ],
@@ -115,6 +119,7 @@ export function configuration(d: Journal): Journal {
       if (t.repeat.mode === 'auto') {
         t.repeat.from = t.repeat.start ?? t.repeat.from
         delete t.repeat.start
+        delete t.repeat.slot
       }
     }
   }
@@ -128,8 +133,8 @@ export function configuration(d: Journal): Journal {
 
 export function joinBranches(config: Journal, log: LogData) {
   const d = configuration(config)
-  const { days, entries, observations, timer, pausedTimers, pending } = log
-  Object.assign(d, { days, entries, observations, timer, pausedTimers, pending })
+  const { days, entries, observations, timer, activityTimer, pausedTimers, pending } = log
+  Object.assign(d, { days, entries, observations, timer, activityTimer, pausedTimers, pending })
   const tasks = new Map(log.taskProgress.map((t) => [t.id, t]))
   const projects = new Map(log.projectProgress.map((p) => [p.id, p]))
   const plans = new Map(log.planProgress.map((p) => [p.id, p]))
@@ -139,11 +144,14 @@ export function joinBranches(config: Journal, log: LogData) {
     t.status = result.status
     if (t.repeat && result.created !== undefined) {
       const r = t.repeat
-      r.created = r.mode === 'manual' ? result.created : Math.min(r.limit, result.created)
-      if (r.mode === 'auto' && result.from && result.from > r.from) {
-        r.start = r.from
-        r.from = result.from
-      }
+      r.created =
+        r.mode === 'manual' || r.limit === null ? result.created : Math.min(r.limit, result.created)
+      if (
+        r.mode === 'auto' &&
+        result.from &&
+        (result.from > r.from || (result.from === r.from && result.slot))
+      )
+        advanceRepeat(r, result.from, result.slot)
     }
     tasks.delete(t.id)
   }
@@ -171,13 +179,18 @@ export function joinBranches(config: Journal, log: LogData) {
 
 // Never accrue time or generate a backlog while a snapshot was on disk.
 export function resumeSnapshot(d: Journal, at: number, pause = true, now = new Date()) {
-  const last = d.timer?.intervals.at(-1)
-  if (pause && last && last[1] === null) last[1] = Math.max(last[0], at)
+  if (pause)
+    for (const t of selectedTimers(d)) {
+      const last = t.intervals.at(-1)
+      if (last && last[1] === null) last[1] = Math.max(last[0], at)
+    }
   const date = today(now, d.timeZone)
   for (const { repeat: r } of d.tasks)
-    if (r?.mode === 'auto' && r.from <= date) {
-      r.start ??= r.from
-      r.from = nextDay(date)
+    if (
+      r?.mode === 'auto' &&
+      (r.from < date || (r.from === date && r.frequency.kind !== 'intraday'))
+    ) {
+      advanceRepeat(r, nextDay(date))
     }
   return d
 }

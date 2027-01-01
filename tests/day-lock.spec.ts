@@ -64,6 +64,7 @@ test('после пропуска можно планировать, кнопк�
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(play).toBeDisabled()
   await page.goto('./#/')
+  await page.getByRole('button', { name: 'Начать задачу', exact: true }).click()
   await expect(play).toBeDisabled()
   await page.getByRole('button', { name: 'Начать день', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Закрыть').click()

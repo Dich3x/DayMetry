@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Repeat2 } from 'lucide-react'
 import {
+  exhausted,
   createManualRepeat,
   repeatBlock,
   repeatLabel,
@@ -24,7 +25,7 @@ export function TaskRepeats({
   const [error, warn] = useState('')
   const rule = task.repeat
   if (!rule) return null
-  const reason = rule.mode === 'auto' && rule.created >= rule.limit ? undefined : repeatBlock(data, task)
+  const reason = rule.mode === 'auto' && exhausted(rule) ? undefined : repeatBlock(data, task)
 
   async function create() {
     if (saving) return
@@ -45,7 +46,7 @@ export function TaskRepeats({
     <div className="mt-1">
       <div className="flex items-start gap-1 text-[var(--muted)] text-xs">
         <Repeat2 size={14} className="mt-0.5 shrink-0" />
-        <span>{repeatLabel(rule, !!reason)}</span>
+        <span>{repeatLabel(rule, !!reason || task.status !== 'Готово')}</span>
       </div>
       {reason && <small>Повторы приостановлены. {reason}</small>}
       {canEdit && rule.mode === 'manual' && (

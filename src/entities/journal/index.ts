@@ -1,3 +1,4 @@
+export { selectedTimers, scheduleEntries, spans, totalMinutes } from './model/intervals'
 export {
   update,
   useJournal,

@@ -85,7 +85,10 @@ export function TaskCompletion({
       </Modal>
     )
   return (
-    <Modal title={draft ? 'Метрики задачи' : 'Завершить досрочно?'} close={cancel}>
+    <Modal
+      title={draft ? 'Метрики задачи' : task.habit ? 'Отметить выполнение?' : 'Завершить досрочно?'}
+      close={cancel}
+    >
       <div className="stack">
         {draft ? (
           <>

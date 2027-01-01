@@ -14,10 +14,15 @@ export function forExport(d: Journal, kind: ExportKind, options: ShareOptions = 
   c.tasks = c.tasks.filter((t) => !excluded.has(t.id))
   const allowed = new Set(c.tasks.map((t) => t.id))
   c.plans = c.plans.filter((p) => !p.task || allowed.has(p.task))
-  for (const task of c.tasks) task.dependencies = task.dependencies.filter((id) => allowed.has(id))
+  for (const task of c.tasks) {
+    task.dependencies = task.dependencies.filter((id) => allowed.has(id))
+    if (task.repeatOf && !allowed.has(task.repeatOf)) delete task.repeatOf
+  }
   for (const row of [...c.tasks, ...c.catalog]) {
     if (row.pomodoro) {
-      row.pomodoro.steps = row.pomodoro.steps.filter((s) => !s.subtaskId || allowed.has(s.subtaskId))
+      row.pomodoro.steps = row.pomodoro.steps.filter(
+        (s) => !s.subtaskId || allowed.has(s.subtaskId),
+      )
       if (!row.pomodoro.steps.length) delete row.pomodoro
     }
   }
@@ -133,7 +138,8 @@ export function mergeConfig(current: Journal, source: Journal, selected?: Set<st
     if (a.template) a.template = id(a.template)
     if (a.extraTemplates) a.extraTemplates = a.extraTemplates.map(id)
     if (a.taskId) a.taskId = id(a.taskId)
-    for (const step of a.pomodoro?.steps ?? []) if (step.subtaskId) step.subtaskId = id(step.subtaskId)
+    for (const step of a.pomodoro?.steps ?? [])
+      if (step.subtaskId) step.subtaskId = id(step.subtaskId)
   }
   const projectName = allocator(d.projects.map((p) => p.name))
   for (const p of c.projects) {
@@ -143,7 +149,9 @@ export function mergeConfig(current: Journal, source: Journal, selected?: Set<st
   }
   const taskName = allocator(d.tasks.map((t) => t.title))
   const codes = allocator(d.tasks.map((t) => t.code))
+  const taskIds = new Set(c.tasks.map((t) => t.id))
   for (const t of c.tasks) {
+    if (t.repeatOf) t.repeatOf = taskIds.has(t.repeatOf) ? id(t.repeatOf) : undefined
     t.id = id(t.id)
     t.title = taskName(t.title)
     t.parent = id(t.parent)

@@ -1,4 +1,6 @@
 import {
+  dayEntries,
+  totalMinutes,
   matchesGroups,
   measurements,
   minutesOfDay,
@@ -9,7 +11,7 @@ import {
   progress,
   type Journal,
 } from '@/entities/journal'
-export function recommendations(data: Journal, now: Date, options = timerTasks(data)) {
+export function recommendations(data: Journal, now: Date, options = timerTasks(data, now.getTime())) {
   const date = today(now)
   const plans = data.plans.filter((p) => occurs(p, date))
   const minute = minutesOfDay(now)
@@ -25,10 +27,9 @@ export function recommendations(data: Journal, now: Date, options = timerTasks(d
   const energy = signal(data.signals.energy)
   const motivation = signal(data.signals.motivation)
   const focus = signal(data.signals.focus)
-  const work = data.entries
-    .filter((e) => e.date === date && !e.activity.rest)
-    .reduce((s, e) => s + e.duration, 0)
-  const last = data.entries.filter((e) => e.date === date).sort((a, b) => b.start - a.start)[0]
+  const entries = dayEntries(data, date)
+  const work = totalMinutes(entries.filter(e => !e.activity.rest))
+  const last = entries.sort((a, b) => b.start - a.start)[0]
   function rank(option: TimerTask) {
     const { item: a, task: t } = option
     const parts: { reason: string; value: number }[] = []

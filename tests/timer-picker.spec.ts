@@ -40,6 +40,7 @@ test('свайпы по дереву, проект рядом с задачей 
   await expect(page.getByLabel('Начать Релиз')).toHaveCount(0)
   await expect(page.getByLabel('Начать Документация')).toHaveCount(0)
   await page.goto('./')
+  await page.getByRole('button', { name: 'Начать задачу', exact: true }).click()
   const card = picker(page)
   const title = card.locator('h2')
   const input = await page.context().newCDPSession(page)

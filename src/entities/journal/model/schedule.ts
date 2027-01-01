@@ -1,6 +1,15 @@
 import { Temporal } from 'temporal-polyfill'
-import { canStartDay, deviceTimeZone, hasOpenDay, local, localInstant, today, zonedTime } from './day'
+import {
+  canStartDay,
+  deviceTimeZone,
+  hasOpenDay,
+  local,
+  localInstant,
+  today,
+  zonedTime,
+} from './day'
 import type { Journal } from './schema'
+import { selectedTimers } from './intervals'
 import { closeDayTimers, syncPomodoro, togglePause, unfinished } from './timer'
 
 export type DaySchedule = Pick<Journal, 'morning' | 'evening' | 'autoEnd' | 'timeZone'>
@@ -43,18 +52,24 @@ export function dayReminder(data: Journal, now: number): DayReminder | undefined
   if (!data.morning || !canStartDay(data, now)) return
   const date = today(new Date(now), zone)
   const time = localInstant(date + 'T' + data.morning, zone)
-  if (time <= now) return { kind: 'morning', at: local(new Date(time), zone), title: 'Пора начать день' }
+  if (time <= now)
+    return { kind: 'morning', at: local(new Date(time), zone), title: 'Пора начать день' }
 }
 
 // Old journals and restored backups can have a running timer without an open day.
 // Keep it resumable without inventing a day or counting past a missed bedtime.
 export function pauseOutsideDay(data: Journal, now: number) {
-  const last = data.timer?.intervals.at(-1)
-  if (hasOpenDay(data) || last?.[1] !== null) return
-  const cutoff = data.autoEnd ? afterWake(last[0], data.autoEnd, data.timeZone || deviceTimeZone()) : now
-  const end = Math.min(now, cutoff)
-  syncPomodoro(data, end)
-  togglePause(data, end)
+  if (hasOpenDay(data)) return
+  for (const t of selectedTimers(data)) {
+    const last = t.intervals.at(-1)
+    if (last?.[1] !== null) continue
+    const cutoff = data.autoEnd
+      ? afterWake(last[0], data.autoEnd, data.timeZone || deviceTimeZone())
+      : now
+    const end = Math.min(now, cutoff)
+    if (t === data.timer) syncPomodoro(data, end)
+    togglePause(data, end, t.id)
+  }
 }
 
 export function autoEndDay(data: Journal, now: number, justEnabled = false) {

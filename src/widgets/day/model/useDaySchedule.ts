@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import {
+  selectedTimers,
   dailySnapshot,
   autoEndDay,
   canStartDay,
@@ -71,7 +72,8 @@ export function useDaySchedule(data: Journal) {
     if (generate) void update((d) => createDueRepeats(d, Date.now()))
   }, [generate, date, tick])
   const due = dueDayEnd(data, now)
-  const outsideDay = !hasOpenDay(data) && data.timer?.intervals.at(-1)?.[1] === null
+  const outsideDay =
+    !hasOpenDay(data) && selectedTimers(data).some((t) => t.intervals.at(-1)?.[1] === null)
   const reminder = dayReminder(data, now)
   const permission = 'Notification' in window ? Notification.permission : undefined
   useEffect(() => {

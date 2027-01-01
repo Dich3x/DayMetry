@@ -32,11 +32,14 @@ import {
   completionReason,
   draftTaskCopy,
   repeatLabel,
+  startRestriction,
+  startLabel,
+  startOrder,
+  local,
   timerTasks,
   timeLabel,
   timerLabel,
   timerClock,
-  intervalTime,
   recordedTaskTimes,
   hasOpenDay,
   taskStatusLabels,
@@ -87,8 +90,11 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
   const [collapsed, setCollapsed] = useState<string[]>([])
   const visibleLists = lists.filter((list) => !status.length || status.includes(list.status))
   const timers = new Map(unfinished(data).map((timer) => [timer.activity.taskId, timer]))
-  const options = useMemo(() => timerTasks(data), [data])
-  const totals = useMemo(() => recordedTaskTimes(data.entries), [data.entries])
+  const minute = Math.floor(Date.now() / 60000)
+  const when = local(new Date(minute * 60000), data.timeZone)
+  const options = useMemo(() => timerTasks(data, minute * 60000), [data, minute])
+  const second = data.timer ? Math.floor(Date.now() / 1000) : 0
+  const totals = useMemo(() => recordedTaskTimes(data.entries, unfinished(data)), [data, second])
   const required = useMemo(() => requiredWork(tasksForCompletion(data)), [data])
   const eligible = data.tasks.filter(
     (t) =>
@@ -106,6 +112,37 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         a.project.localeCompare(b.project) ||
         (a.project ? a.rank - b.rank : 0),
   )
+  function reason(t: Task) {
+    return (
+      (t.status === 'В планах' ? startRestriction(t, when) : undefined) ??
+      completionReason(required.parents.get(t.id))
+    )
+  }
+  function renderTask(t: Task) {
+    return (
+      <TaskRow
+        key={t.id}
+        data={data}
+        project={project}
+        start={start}
+        stop={stop}
+        task={t}
+        choice={options.get(t.id)?.item}
+        timer={timers.get(t.id)}
+        totalMs={totals.get(t.id) ?? 0}
+        reason={reason(t)}
+        complete={() => setFinishing(t.id)}
+        open={() => (canEdit ? edit({ task: t }) : select(t.id))}
+        copy={() =>
+          edit({
+            task: draftTaskCopy(completeData(data).tasks, t),
+            copy: true,
+          })
+        }
+        showPlanned={showPlanned}
+      />
+    )
+  }
   function showPlanned() {
     setCollapsed((values) => values.filter((s) => s !== 'В планах'))
     filterStatus((values) =>
@@ -195,11 +232,28 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
       <ProgressGrid count={visibleLists.length}>
         {visibleLists.map(({ status: id, title, empty }) => {
           const items = rows.filter((t) => t.status === id)
+          if (id === 'В планах') {
+            const date = when.slice(0, 10)
+            items.sort((a, b) => {
+              const x = startOrder(a, date),
+                y = startOrder(b, date)
+              return x < y ? -1 : x > y ? 1 : 0
+            })
+          }
+          const groups = new Map<string, Task[]>()
+          for (const t of items) {
+            const key = id === 'В планах' ? (t.repeatOf ?? t.id) : t.id
+            const group = groups.get(key) ?? []
+            // Keep the source accessible when an older diary contains multiple open copies.
+            if (t.id === key) group.unshift(t)
+            else group.push(t)
+            groups.set(key, group)
+          }
           return (
             <ProgressList
               key={id}
               title={title}
-              count={items.length}
+              count={groups.size}
               expanded={!collapsed.includes(id)}
               toggle={() => setCollapsed(toggleOption(collapsed, id))}
               empty={
@@ -208,29 +262,19 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                   : empty
               }
             >
-              {items.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  data={data}
-                  project={project}
-                  start={start}
-                  stop={stop}
-                  task={t}
-                  choice={options.get(t.id)?.item}
-                  timer={timers.get(t.id)}
-                  recordedMs={totals.get(t.id) ?? 0}
-                  reason={completionReason(required.parents.get(t.id))}
-                  complete={() => setFinishing(t.id)}
-                  open={() => (canEdit ? edit({ task: t }) : select(t.id))}
-                  copy={() =>
-                    edit({
-                      task: draftTaskCopy(completeData(data).tasks, t),
-                      copy: true,
-                    })
-                  }
-                  showPlanned={showPlanned}
-                />
-              ))}
+              {Array.from(groups, ([id, [first, ...rest]]) =>
+                rest.length ? (
+                  <div key={id}>
+                    {renderTask(first)}
+                    <details className="ml-3 text-sm">
+                      <summary>Другие открытые повторы · {rest.length}</summary>
+                      {rest.map(renderTask)}
+                    </details>
+                  </div>
+                ) : (
+                  renderTask(first)
+                ),
+              )}
             </ProgressList>
           )
         })}
@@ -239,7 +283,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
         <TaskCompletion
           data={data}
           task={target}
-          reason={completionReason(required.parents.get(target.id))}
+          reason={reason(target)}
           timer={timers.get(target.id)}
           close={() => setFinishing('')}
         />
@@ -267,6 +311,7 @@ export function TaskList({ data, start, stop, project }: TaskListProps) {
                 details.assignee,
                 details.horizon,
                 details.due,
+                startLabel(details),
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -306,7 +351,7 @@ function TaskRow({
   choice,
   reason,
   timer,
-  recordedMs,
+  totalMs,
   open,
   complete,
   copy,
@@ -316,7 +361,7 @@ function TaskRow({
   choice?: Activity
   reason?: string
   timer?: Timer
-  recordedMs: number
+  totalMs: number
   open: () => void
   complete: () => void
   copy: () => void
@@ -326,8 +371,6 @@ function TaskRow({
   const current = data.timer?.activity
   const paused = timer && timer.intervals.at(-1)?.[1] !== null
   const running = timer && !paused
-  // Previous days of a running timer are already in the journal.
-  const totalMs = recordedMs + (timer ? intervalTime(timer.intervals, Date.now()) : 0)
   return (
     <div className="entry task-row">
       <span className="task-row-icon symbol" style={{ color: t.color || 'var(--accent)' }}>
@@ -336,6 +379,7 @@ function TaskRow({
       <div className="min-w-0 grow">
         <button className="w-full text-left" onClick={open}>
           <b>{t.title}</b>
+          {startLabel(t) && <small className="text-accent font-medium">{startLabel(t)}</small>}
           {timer && (
             <small className={'task-row-timer ' + (running ? 'text-accent' : 'task-row-paused')}>
               {running ? <CirclePlay size={15} /> : <CirclePause size={15} />}{' '}
@@ -393,12 +437,13 @@ function TaskRow({
           <button
             className="link mt-1"
             disabled={!canEdit || !!reason}
-            aria-label={'Завершить досрочно ' + t.title}
+            aria-label={(t.habit ? 'Выполнить ' : 'Завершить досрочно ') + t.title}
             aria-description={reason}
             aria-haspopup="dialog"
             onClick={complete}
           >
-            {reason ? <LockKeyhole size={14} /> : <Flag size={14} />} Завершить досрочно
+            {reason ? <LockKeyhole size={14} /> : <Flag size={14} />}{' '}
+            {t.habit ? 'Выполнить' : 'Завершить досрочно'}
           </button>
         )}
         {t.status !== 'Готово' && reason && <small>{reason}</small>}

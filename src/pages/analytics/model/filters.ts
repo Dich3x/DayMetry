@@ -1,4 +1,4 @@
-import { matchesGroups, type Journal, type Entry } from '@/entities/journal'
+import { scheduleEntries, matchesGroups, type Journal, type Entry } from '@/entities/journal'
 export const emptyFilters: Record<
   'groups' | 'activities' | 'projects' | 'tasks' | 'methods' | 'versions',
   string[]
@@ -21,9 +21,9 @@ export function filterEntries(data: Journal, f: Filters): Entry[] {
       )
       .map((t) => t.id),
   )
-  return data.entries.filter((e) => {
+  return scheduleEntries(data).filter((e) => {
     if (!matchesGroups(e.activity, f.groups)) return false
-    if (f.activities.length && !f.activities.includes(e.activity.title)) return false
+    if (f.activities.length && !f.activities.includes(activityKey(e))) return false
     if (!f.projects.length && !f.tasks.length) return true
     return (
       e.associations?.some(
@@ -35,4 +35,8 @@ export function filterEntries(data: Journal, f: Filters): Entry[] {
       Object.keys(e.links ?? {}).some((id) => tasks.has(id))
     )
   })
+}
+
+export function activityKey(e: Entry) {
+  return e.activity.id ?? 'title:' + e.activity.title
 }

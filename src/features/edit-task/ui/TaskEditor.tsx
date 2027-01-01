@@ -11,6 +11,9 @@ import {
   parentRestriction,
   parentConflict,
   completionConflict,
+  scheduleHabit,
+  startRestriction,
+  local,
   taskStatusLabels,
   today,
   workedTaskIds,
@@ -79,6 +82,9 @@ export function TaskEditor({
   const source = parentId ? 'Из основной задачи' : projectId ? 'Из проекта' : ''
   const selected = activity ? data.catalog.find((a) => a.title === activity) : inherited
   const [repeat, setRepeat] = useState(t?.repeat)
+  const [habit, setHabit] = useState(!!t?.habit && (!!t.repeatOf || t.repeat?.mode === 'auto'))
+  const date = today(new Date(), data.timeZone)
+  const sourceTask = t?.repeatOf && data.tasks.find((row) => row.id === t.repeatOf)
   const locked = copy || t?.status === 'Готово'
   const hasWork = t && workedTaskIds(completeData(data)).has(t.id)
   const [error, warn] = useState('')
@@ -97,6 +103,21 @@ export function TaskEditor({
           !repeat.frequency.days.length
         )
           return warn('Выберите хотя бы один день недели для повторов.')
+        const startFrom = String(fields.startFrom || '') || undefined
+        const startUntil = String(fields.startUntil || '') || undefined
+        if (startFrom && startUntil && startFrom > startUntil)
+          return warn('Начало диапазона должно быть не позже его конца.')
+        if (repeat?.mode === 'auto' && repeat.frequency.kind === 'intraday') {
+          const times = repeat.frequency.times
+          if (times.some((time, i) => i > 0 && times[i - 1] >= time))
+            return warn('Укажите разные часы повторов по возрастанию.')
+          if (
+            times.some(
+              (time) => (startFrom && time < startFrom) || (startUntil && time > startUntil),
+            )
+          )
+            return warn('Время повторов должно попадать в диапазон старта.')
+        }
         const result = task.safeParse({
           ...fields,
           parent: parentId,
@@ -111,6 +132,12 @@ export function TaskEditor({
             : readTimeLimits(fd)),
           pomodoro,
           repeat,
+          repeatOf: t?.repeatOf,
+          habit: habit || undefined,
+          startsOn: t?.repeatOf || habit ? t?.startsOn : undefined,
+          slotTime: t?.repeatOf || habit ? t?.slotTime : undefined,
+          startFrom,
+          startUntil,
           energy: Number(fields.energy ?? t?.energy ?? 5),
           focus: Number(fields.focus ?? t?.focus ?? 5),
           dependencies: [
@@ -120,6 +147,7 @@ export function TaskEditor({
         })
         if (!result.success) return warn('Проверьте поля задачи.')
         const item = result.data
+        if (t?.status !== 'В работе') scheduleHabit(item)
         let reason: string | undefined
         await update((d) => {
           const current = d.tasks.find((x) => x.id === item.id)
@@ -127,10 +155,15 @@ export function TaskEditor({
             copy
               ? !!current
               : current?.status !== t?.status ||
+                current?.repeatOf !== t?.repeatOf ||
                 JSON.stringify(current?.repeat) !== JSON.stringify(t?.repeat)
           ) {
             reason = 'Задача изменилась. Откройте её заново.'
             return
+          }
+          if (item.status === 'В работе' && current?.status !== 'В работе') {
+            reason = startRestriction(item, local(new Date(), d.timeZone))
+            if (reason) return
           }
           reason = taskError(d.tasks, item)
           if (reason) return
@@ -297,15 +330,65 @@ export function TaskEditor({
             </datalist>
           </label>
         </div>
-        <RepeatFields
-          date={today(new Date(), data.timeZone)}
-          initial={t?.repeat}
-          value={repeat}
-          change={(value) => {
-            setRepeat(value)
-            warn('')
-          }}
-        />
+        {t?.repeatOf ? (
+          <small>
+            {habit ? 'Привычка' : 'Повтор'}
+            {sourceTask && ' · Настройки серии в задаче «' + sourceTask.title + '»'}
+          </small>
+        ) : (
+          <label className="choice">
+            <input
+              type="checkbox"
+              checked={habit}
+              onChange={(e) => {
+                const enabled = e.target.checked
+                setHabit(enabled)
+                if (enabled && repeat?.mode !== 'auto')
+                  setRepeat({
+                    mode: 'auto',
+                    frequency: { kind: 'daily' },
+                    from: date,
+                    limit: null,
+                    created: 0,
+                  })
+                if (!enabled && (t?.habit || !t?.repeat)) setRepeat(undefined)
+                warn('')
+              }}
+            />
+            Привычка
+          </label>
+        )}
+        {habit && (
+          <small>
+            После выполнения в «Не начаты» появится следующий повтор. До назначенного дня и времени
+            он будет заблокирован.
+          </small>
+        )}
+        <div className="fields task-editor-grid">
+          <label>
+            Начать не раньше
+            <input type="time" name="startFrom" defaultValue={t?.startFrom} />
+          </label>
+          <label>
+            Начать не позже
+            <input type="time" name="startUntil" defaultValue={t?.startUntil} />
+          </label>
+        </div>
+        <small>
+          Обе границы включены. Время в поясе расписания. Уже запущенная задача продолжит идти.
+        </small>
+        {!t?.repeatOf && (
+          <RepeatFields
+            date={date}
+            habit={habit}
+            initial={t?.repeat}
+            value={repeat}
+            change={(value) => {
+              setRepeat(value)
+              warn('')
+            }}
+          />
+        )}
       </section>
       <section className="task-editor-section stack" aria-label="Время">
         <h3>Время</h3>
